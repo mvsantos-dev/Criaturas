@@ -20,10 +20,12 @@ const strips = new Map<string, Raster>();
 for (const folder of readdirSync(ROOT)) {
   if (folder.includes('.')) continue;
   for (const file of readdirSync(`${ROOT}/${folder}`)) {
-    if (file.endsWith('.png')) strips.set(file.split('--')[1]!, readRaster(`${ROOT}/${folder}/${file}`, 4));
+    if (file.endsWith('.png'))
+      strips.set(file.split('--')[1]!, readRaster(`${ROOT}/${folder}/${file}`, 4));
   }
 }
-const framesOf = (strip: Raster): number => Math.round((strip.width + CELL_GAP) / (CELL_W + CELL_GAP));
+const framesOf = (strip: Raster): number =>
+  Math.round((strip.width + CELL_GAP) / (CELL_W + CELL_GAP));
 
 const paint = (key: string, look: Look, stage: number = STAGE.adult): Raster => {
   const strip = strips.get(key)!;
@@ -45,7 +47,8 @@ describe('a pose é lida em todos os quadros', () => {
       for (let f = 0; f < framesOf(strip); f++) {
         total += 1;
         const pose = readPose(strip, f);
-        if (!pose || pose.parts.filter((p) => p === PART.head).length < 20) missing.push(`${key}:${f}`);
+        if (!pose || pose.parts.filter((p) => p === PART.head).length < 20)
+          missing.push(`${key}:${f}`);
       }
     }
     expect(total).toBeGreaterThan(1100);
@@ -61,7 +64,8 @@ describe('a pose é lida em todos os quadros', () => {
       let pale = 0;
       for (let i = 0; i < image.data.length; i += 4) {
         const right = (i / 4) % CELL_OUT_W > 28;
-        if (right && image.data[i + 3]! > 0 && [...image.data.slice(i, i + 3)].join() === PALE) pale += 1;
+        if (right && image.data[i + 3]! > 0 && [...image.data.slice(i, i + 3)].join() === PALE)
+          pale += 1;
       }
       expect(pale, `${key}: sobrou boneco`).toBeLessThan(8);
     }
@@ -70,7 +74,9 @@ describe('a pose é lida em todos os quadros', () => {
 
 describe('o corpo vem do genoma, o gesto vem da folha', () => {
   it('a mesma aparência dá sempre exatamente o mesmo desenho', () => {
-    expect([...paint('idle', ANCESTRAL_LOOK).data]).toEqual([...paint('idle', ANCESTRAL_LOOK).data]);
+    expect([...paint('idle', ANCESTRAL_LOOK).data]).toEqual([
+      ...paint('idle', ANCESTRAL_LOOK).data,
+    ]);
   });
 
   it('cada orelha, cauda, crista e pelagem muda a silhueta', () => {
@@ -107,7 +113,9 @@ describe('o corpo vem do genoma, o gesto vem da folha', () => {
 
   it('filhote de chifre ainda não tem chifre', () => {
     const horned: Look = { ...ANCESTRAL_LOOK, ears: EARS.antlers };
-    expect(inked(paint('idle', horned, STAGE.baby))).toBeLessThan(inked(paint('idle', horned)) * 0.9);
+    expect(inked(paint('idle', horned, STAGE.baby))).toBeLessThan(
+      inked(paint('idle', horned)) * 0.9,
+    );
   });
 });
 

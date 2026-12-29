@@ -11,6 +11,8 @@ import {
 import { createUtilityBrain } from '@ai';
 import {
   AmbientResource,
+  BiomeResource,
+  biomeAt,
   ambientSystem,
   createWorld,
   Item,
@@ -127,7 +129,7 @@ export interface AppInstance {
   dispose(): void;
 }
 
-const WORLD_CONFIG = { width: 900, height: 900 } as const;
+const WORLD_CONFIG = { width: 1300, height: 1300 } as const;
 const WORLD_SEED = 1337;
 /**
  * UMA. O mundo começa com a primeira criatura da espécie — sem sexo, sem par e
@@ -137,15 +139,15 @@ const INITIAL_CREATURES = 1;
 /** População a partir da qual a espécie ganha machos e fêmeas. */
 const SEXUAL_THRESHOLD = 30;
 const FIXED_DT = 1 / 20;
-const PLANT_CAPACITY = 512;
-const ITEM_CAPACITY = 256;
-const CREATURE_CAPACITY = 128;
+const PLANT_CAPACITY = 768;
+const ITEM_CAPACITY = 384;
+const CREATURE_CAPACITY = 192;
 const STATS_INTERVAL_FRAMES = 10;
 /** Segundos que a tela fica acesa quando o jogador cutuca a máquina. */
 const COMPUTER_FLASH = 4;
 
 export function createApp(rootElement: HTMLElement): AppInstance {
-  const world = createWorld(WORLD_CONFIG, WORLD_SEED);
+  const world = createWorld(WORLD_CONFIG, WORLD_SEED, { biomes: true });
   // Sem sexo: a espécie começa assexuada e só ganha machos e fêmeas quando
   // a população cruzar o limiar.
   // E começa DENTRO DE UM OVO. A primeira coisa que o jogador vê não é uma
@@ -155,6 +157,7 @@ export function createApp(rootElement: HTMLElement): AppInstance {
     ageFraction: 0.05,
     asEgg: true,
     ancestral: true,
+    near: { x: WORLD_CONFIG.width / 2 + 45, y: WORLD_CONFIG.height / 2 + 45, radius: 70 },
   });
   world.setResource(BrainResource, createUtilityBrain());
   world.setResource(PlayerResource, { x: 0, y: 0, present: false });
@@ -172,6 +175,7 @@ export function createApp(rootElement: HTMLElement): AppInstance {
   });
   chronicle(world, 'genesis', 'O jardim ganhou seu primeiro ovo', true);
   const terrain = world.getResource(TerrainResource);
+  const biomes = world.getResource(BiomeResource);
   const scenery = world.getResource(SceneryResource);
   const ambient = world.getResource(AmbientResource);
   const weather = world.getResource(WeatherResource);
@@ -877,7 +881,7 @@ export function createApp(rootElement: HTMLElement): AppInstance {
 
     void renderer.mount(container).then(() => {
       if (cancelled) return;
-      renderer.setTerrain(terrain, WATER, WORLD_SEED);
+      renderer.setTerrain(terrain, WATER, WORLD_SEED, (x, y) => biomeAt(biomes, x, y));
       renderer.setScenery(scenery);
       renderer.setProps(props);
       // O jogo abre OLHANDO para o primeiro ovo. Sem isto ele nasce em algum
@@ -904,8 +908,37 @@ export function createApp(rootElement: HTMLElement): AppInstance {
   const music = createMusic();
   music.start();
 
+  /**
+   * AS SETAS PASSEIAM PELO JARDIM. São cinco lugares agora, e ir de um ao outro
+   * arrastando com o botão do meio é coisa que ninguém descobre sozinho.
+   */
+  const held = new Set<string>();
+  const steer = (): void => {
+    const axis = (minus: string, plus: string): number =>
+      (held.has(plus) ? 1 : 0) - (held.has(minus) ? 1 : 0);
+    activeRenderer?.steer(axis('ArrowLeft', 'ArrowRight'), axis('ArrowUp', 'ArrowDown'));
+  };
+  const onKeyUp = (event: KeyboardEvent): void => {
+    if (held.delete(event.key)) steer();
+  };
+  // Trocar de aba com a seta apertada não pode deixar a câmera andando sozinha.
+  const onBlur = (): void => {
+    held.clear();
+    steer();
+  };
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onBlur);
+
   const onKeyDown = (event: KeyboardEvent): void => {
     const state = store.getState();
+    // Quem está escrevendo um nome não está dando ordem ao jogo.
+    if (event.target instanceof HTMLInputElement) return;
+    if (event.key.startsWith('Arrow')) {
+      event.preventDefault();
+      held.add(event.key);
+      steer();
+      return;
+    }
     if (event.key === 'm' || event.key === 'M') {
       music.toggleMute();
       return;
@@ -944,6 +977,8 @@ export function createApp(rootElement: HTMLElement): AppInstance {
   return {
     dispose(): void {
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
       music.dispose();
       loop.stop();
       root.unmount();

@@ -210,7 +210,10 @@ function soften(parts: Uint8Array, hx: number, hy: number): void {
     return true;
   };
 
-  for (const [a, b, outer] of [[2, 4, 2], [7, 9, 9]] as const) {
+  for (const [a, b, outer] of [
+    [2, 4, 2],
+    [7, 9, 9],
+  ] as const) {
     const mid = a + 1;
     const squint =
       at(outer, 2) === PART.dark && at(mid, 2) === PART.white && row(a, b, 3, PART.head);
@@ -235,7 +238,12 @@ function soften(parts: Uint8Array, hx: number, hy: number): void {
 
   if (!row(3, 8, 5, PART.mouth)) {
     // Sorriso fechado: liga os cantos ao meio, senão são três sujeirinhas.
-    if (at(3, 5) === PART.mouth && at(8, 5) === PART.mouth && at(5, 6) === PART.mouth && at(4, 6) === PART.head) {
+    if (
+      at(3, 5) === PART.mouth &&
+      at(8, 5) === PART.mouth &&
+      at(5, 6) === PART.mouth &&
+      at(4, 6) === PART.head
+    ) {
       set(4, 6, PART.mouth);
       set(7, 6, PART.mouth);
     }
@@ -263,7 +271,11 @@ function soften(parts: Uint8Array, hx: number, hy: number): void {
 }
 
 const isAntenna = (c: number, u: number, v: number): boolean =>
-  c === BULB ? v <= -2 : c === WHITE ? v <= -2 : c === BODY && ((u >= 2 && u <= 3) || (u >= 8 && u <= 9));
+  c === BULB
+    ? v <= -2
+    : c === WHITE
+      ? v <= -2
+      : c === BODY && ((u >= 2 && u <= 3) || (u >= 8 && u <= 9));
 
 /** Pelas bochechas; e, quando uma lágrima as cobre, pelos botões do macacão. */
 function findFace(color: (x: number, y: number) => number): [number, number] | null {

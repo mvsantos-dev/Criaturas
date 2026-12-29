@@ -164,7 +164,11 @@ export class CreatureMemory {
       // é criado — medido: uma criatura meio minuto parada num lugar continuava
       // sem conhecer aquele lugar, e um jardim de sessenta bichos tinha seis
       // cantos conhecidos ao todo. Pisar num lugar é saber que ele existe.
-      this.traces.set(subject, { valence: 0, strength: Math.max(weight, FIRST_VISIT), encounters: 1 });
+      this.traces.set(subject, {
+        valence: 0,
+        strength: Math.max(weight, FIRST_VISIT),
+        encounters: 1,
+      });
       return;
     }
     trace.strength = Math.min(1, trace.strength + weight);

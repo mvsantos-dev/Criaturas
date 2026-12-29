@@ -5,13 +5,14 @@ import { generateTerrain, isWaterAt, findNearestWater } from './terrain';
 import { TerrainResource } from './terrainResource';
 import { spawnPlant } from './plant';
 import { registerItems, spawnFruit, spawnTrinket, spawnBoulder, BOULDER_RADIUS } from './items';
-import { SceneryResource, generateScenery, placeComputer } from './scenery';
+import { LANDMARK_CLEARING, SceneryResource, generateScenery, placeComputer } from './scenery';
 import { WeatherResource, createWeather } from './weather';
 import { DayNightResource, createDayNight } from './dayNight';
 import { AmbientResource, createAmbient } from './ambient';
 import { PropsResource, generateProps } from './props';
 import { largestOpenRegion, type Blocker } from './connectivity';
 import { countFor } from './density';
+import { BiomeResource, generateBiomes } from './biomes';
 
 /**
  * Célula do terreno.
@@ -34,11 +35,16 @@ const BOULDER_BLOCK = BOULDER_RADIUS + 4;
 /** Quantas células de 20px uma pedra legitimamente ocupa, com folga. */
 const BOULDER_FOOTPRINT_CELLS = 6;
 
+export interface WorldOptions {
+  /** Com lugares diferentes, ou um gramado só — que é o jardim dos testes antigos. */
+  biomes?: boolean;
+}
+
 /**
  * Monta um mundo da Etapa 2: terreno com lagos + uma população inicial de
  * plantas semeada em solo. Tudo derivado da seed → reprodutível.
  */
-export function createWorld(config: WorldConfig, seed: number): World {
+export function createWorld(config: WorldConfig, seed: number, options: WorldOptions = {}): World {
   const world = new World(config, createRng(seed));
   world.register(Transform);
   world.register(Sprite);
@@ -46,23 +52,32 @@ export function createWorld(config: WorldConfig, seed: number): World {
 
   registerItems(world);
 
-  const terrain = generateTerrain(config.width, config.height, TERRAIN_CELL_SIZE, world.rng);
+  const biomes = options.biomes ? generateBiomes(config.width, config.height, seed) : undefined;
+  if (biomes) world.setResource(BiomeResource, biomes);
+
+  const terrain = generateTerrain(
+    config.width,
+    config.height,
+    TERRAIN_CELL_SIZE,
+    world.rng,
+    biomes,
+  );
   world.setResource(TerrainResource, terrain);
 
-  const scenery = generateScenery(terrain, config.width, config.height, seed);
+  const scenery = generateScenery(terrain, config.width, config.height, seed, biomes);
   // A máquina de ensinar palavras já vem com o jardim. Ela é do jogador, não da
   // natureza: é a única coisa ali que ninguém plantou.
-  placeComputer(scenery, terrain, config.width, config.height);
+  placeComputer(scenery, terrain, config.width, config.height, biomes ? LANDMARK_CLEARING + 1 : 0);
   world.setResource(SceneryResource, scenery);
   world.setResource(WeatherResource, createWeather());
   world.setResource(DayNightResource, createDayNight());
   world.setResource(
     AmbientResource,
-    createAmbient(config.width, config.height, seed, (x, y) => isWaterAt(terrain, x, y)),
+    createAmbient(config.width, config.height, seed, (x, y) => isWaterAt(terrain, x, y), biomes),
   );
   world.setResource(
     PropsResource,
-    generateProps(terrain, scenery, config.width, config.height, seed),
+    generateProps(terrain, scenery, config.width, config.height, seed, biomes),
   );
 
   // Objetos soltos: o jardim já começa com coisas para mexer.

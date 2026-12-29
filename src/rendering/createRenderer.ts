@@ -1,10 +1,14 @@
 import { Application, Container, Graphics, Matrix, Sprite, Text, Texture } from 'pixi.js';
 import {
   ANCESTRAL_LOOK,
+  BIOME,
+  BUSH,
   EGG_CRACK_AT,
   INTENT_NAMES,
   MOOD,
+  ROCK,
   TILE,
+  TREE,
   WORD_TEXT,
   clamp,
   createRng,
@@ -21,23 +25,16 @@ import { FACING, headingOf, type Heading } from './textures/tintimSheet';
 import { AnimationController } from './anim/AnimationController';
 import { loadClipCatalog, type ClipCatalog } from './anim/clipCatalog';
 import { eggFrameAt } from './creature/eggPainter';
-import {
-  DRESSED_ANCHOR_X,
-  DRESSED_ANCHOR_Y,
-  EGG_ANCHOR_Y,
-  Wardrobe,
-} from './creature/wardrobe';
+import { DRESSED_ANCHOR_X, DRESSED_ANCHOR_Y, EGG_ANCHOR_Y, Wardrobe } from './creature/wardrobe';
 import { PRIORITY, PROP_IN_THE_WORLD, type CreatureSignals } from './anim/states';
 import { loadTerrainArt } from './textures/terrainSheet';
-import {
-  makeDustTexture,
-  makeLeafTextures,
-  makeResourceTextures,
-  makeSandTexture,
-  makeSceneryTextures,
-  makeWaterTextures,
-  type SceneryTextures,
-} from './textures/world';
+import { makeDustTexture, makeResourceTextures, makeSceneryTextures } from './textures/world';
+import { GROUND_PIXEL, paintGround } from './ground/paintGround';
+import { paintCloud, paintSkyBands } from './ground/paintSky';
+import { FLORA_PIXEL, paintBushes, paintRocks, paintTrees } from './flora/paintFlora';
+import { paintAir, paintDetails } from './flora/paintDetails';
+import { footOf, rasterTexture } from './pixel/rasterTexture';
+import type { Raster } from './creature/pose';
 import { loadBallTextures, loadIconTextures } from './textures/toolIcons';
 import { makeFeedbackTextures, type FeedbackKind } from './textures/feedback';
 import { makeHandTextures, type HandState } from './textures/hand';
@@ -78,13 +75,30 @@ export interface AmbientView {
   kind: number;
   x: number;
   y: number;
+  vx: number;
+  vy: number;
   phase: number;
   resting: number;
 }
 
 export interface Renderer {
   mount(container: HTMLElement): Promise<void>;
-  setTerrain(grid: TileGrid, waterValue: number, seed: number): void;
+  /**
+   * Pinta o chão inteiro. `biomeAt` diz de que lugar é cada ponto; um jardim sem
+   * biomas é campo de ponta a ponta.
+   */
+  setTerrain(
+    grid: TileGrid,
+    waterValue: number,
+    seed: number,
+    biomeAt?: (x: number, y: number) => number,
+  ): void;
+  /** O jardim visto de cima, em miniatura — para o mapa da interface. */
+  miniature(width: number): HTMLCanvasElement | null;
+  /** Empurra a câmera enquanto valer (−1..1 em cada eixo da TELA). */
+  steer(x: number, y: number): void;
+  /** O pedaço de mundo que está na tela, em coordenadas projetadas. */
+  viewport(): { isoX: number; isoY: number; width: number; height: number };
   setScenery(pieces: readonly ScenerySpot[]): void;
   /** Detalhes do jardim: grama, flores, pedrinhas, troncos, juncos... */
   setProps(props: readonly PropView[]): void;
@@ -173,7 +187,7 @@ export interface PropView {
   phase: number;
 }
 
-const BACKGROUND_COLOR = 0x2b4a3a;
+const BACKGROUND_COLOR = 0x8cc3ed;
 const SELECTION_COLOR = 0x9be0b4;
 /**
  * Raios, em fração do tamanho da criatura, medidos NO MUNDO.
@@ -186,10 +200,24 @@ const SHADOW_RADIUS = 0.44;
 const RING_RADIUS = 0.95;
 const SHADOW_COLOR = 0x101408;
 const PIXEL_SCALE = 0.8;
-const LEAF_COUNT = 36;
-const WATER_FRAME_MS = 220;
-/** A que distância abaixo do pé procuramos água, para saber se há reflexo. */
-const REFLECTION_PROBE = 18;
+/** Coisinhas no ar ao mesmo tempo, na vista inteira. */
+const AIR_COUNT = 64;
+const WATER_FRAME_MS = 340;
+/** Zoom da abertura e do mais perto que se chega, em pixels de tela por pixel de mundo. */
+const OPENING_ZOOM = 5.4;
+const CLOSEST_ZOOM = 14;
+const FARTHEST_ZOOM = 0.86;
+/** Velocidade da câmera nas setas, em pixels de tela por segundo. */
+const STEER_SPEED = 620;
+/** Nuvens abaixo da ilha, e o quanto elas acompanham a câmera (0 = coladas nela). */
+const CLOUD_COUNT = 26;
+const CLOUD_PARALLAX = 0.45;
+const CLOUD_PIXEL = 4;
+/**
+ * A que distância abaixo do pé procuramos água, para saber se há reflexo. É
+ * medida nos DOIS eixos do mundo, porque na tela "abaixo" é a diagonal dele.
+ */
+const REFLECTION_PROBES = [10, 22, 36, 52];
 /** O reflexo é uma silhueta escura na água, não uma cópia clara dela. */
 const REFLECTION_TINT = 0x3a6b92;
 const NIGHT_COLOR = 0x131c38;
@@ -208,12 +236,20 @@ const PROP_LOG = 6;
 const PROP_REED = 9;
 /** Quadros de vento por segundo. Lento: é brisa, não ventania. */
 const WIND_SPEED = 3.5;
-/** Os três gramados da folha, na ordem em que ela os traz. */
-const GRASS_LIGHT = 0;
-const GRASS_MID = 1;
-const GRASS_DARK = 2;
-/** Água rasa da margem: mais clara que o fundo do lago. */
-const SHALLOW_TINT = 0xb9e2f2;
+/** A luz de cada lugar sobre o mesmo capim. */
+const GRASS_TINT: Record<number, number> = {
+  [BIOME.forest]: 0x9db98a,
+  [BIOME.wetland]: 0xa3ad84,
+  [BIOME.desert]: 0xf2d79a,
+  [BIOME.snow]: 0xc4dcd6,
+};
+const PROP_FROST_TUFT = 11;
+const PROP_DRY_TUFT = 12;
+const PROP_FERN = 13;
+const PROP_TOADSTOOL = 14;
+const PROP_BONES = 15;
+const PROP_PETAL = 16;
+const PROP_ICE_FLOE = 17;
 /** O quanto o arco-íris é achatado em relação a um semicírculo perfeito. */
 const RAINBOW_SQUASH = 0.62;
 
@@ -246,11 +282,32 @@ function breathOf(t: number, seed: number): number {
  * ponto que ela é plantada na casa — errar aqui faz a árvore pairar.
  */
 const FOOT_ANCHOR: Record<ScenerySpot['kind'], number> = {
-  tree: 0.94,
-  rock: 0.88,
-  bush: 0.87,
+  tree: 0.985,
+  rock: 0.96,
+  bush: 0.95,
   computer: 0.92,
 };
+
+/** Uma peça de cenário pronta para a tela: os quadros, o pé e o tamanho do pixel. */
+interface PieceArt {
+  frames: Texture[];
+  foot: number;
+  scale: number;
+  /** Luz própria à noite, se tiver. */
+  glow?: { color: number; radius: number; rise: number };
+}
+
+/** O que acende quando escurece. */
+const GLOWING: ReadonlyArray<{
+  kind: ScenerySpot['kind'];
+  variant: number;
+  color: number;
+  radius: number;
+  rise: number;
+}> = [
+  { kind: 'rock', variant: ROCK.crystal, color: 0x8fc4ff, radius: 1.3, rise: 26 },
+  { kind: 'bush', variant: BUSH.blueMushroom, color: 0x7ab0ff, radius: 0.95, rise: 18 },
+];
 
 /**
  * Onde fica o meio da tela do computador, contando do topo da textura, e a
@@ -316,7 +373,7 @@ const TOOL_HOLD_Y = HAND_SCREEN * 0.42;
 const HAND_ART = 20;
 
 /** Props altos dividem camada com as criaturas (grama alta, tronco, junco). */
-const TALL_PROP_KINDS = new Set([0, 6, 9]);
+const TALL_PROP_KINDS = new Set([0, 6, 9, 13, 15]);
 const isTall = (kind: number): boolean => TALL_PROP_KINDS.has(kind);
 
 /**
@@ -359,6 +416,8 @@ interface CreatureSlot {
   sprite: Sprite;
   /** O sprite de baixo, onde a animação que está saindo termina de sumir. */
   fading: Sprite;
+  /** O reflexo dela na água, quando ela está na beira. */
+  mirror: Sprite;
   anim: AnimationController;
   /** Ainda na casca? O ovo tem folha, âncora e escala próprias. */
   isEgg: boolean;
@@ -391,21 +450,44 @@ interface Feedback {
   kind: FeedbackKind;
 }
 
-interface Leaf {
+interface Drift {
+  sprite: Sprite;
+  /** Onde vai pousar, em coordenadas do mundo. */
+  x: number;
+  y: number;
+  /** Altura acima do chão, em pixels de tela. */
+  z: number;
+  fall: number;
+  sway: number;
+  phase: number;
+  /** Segundos deitada no chão antes de sumir. */
+  rest: number;
+}
+
+interface Cloud {
   sprite: Sprite;
   x: number;
   y: number;
-  vy: number;
-  sway: number;
-  phase: number;
-  spin: number;
+  speed: number;
 }
 
 export function createRenderer(options: RendererOptions): Renderer {
   let app: Application | null = null;
   let worldLayer: Container | null = null;
-  let sandLayer: Container | null = null;
-  let waterLayer: Container | null = null;
+  let bedLayer: Container | null = null;
+  let landLayer: Container | null = null;
+  let foamSprite: Sprite | null = null;
+  let skySprite: Sprite | null = null;
+  let cloudLayer: Container | null = null;
+  let sceneryShadowG: Graphics | null = null;
+  let glowTexture: Texture | null = null;
+  let groundCanvas: HTMLCanvasElement | null = null;
+  let biomeOf: (x: number, y: number) => number = () => BIOME.meadow;
+  let groundOrigin = { x: 0, y: 0 };
+  const steering = { x: 0, y: 0 };
+  let airTextures: Texture[][] = [];
+  const clouds: Cloud[] = [];
+  const lamps: Array<{ sprite: Sprite; phase: number }> = [];
   let decorationLayer: Container | null = null;
   let resourceLayer: Container | null = null;
   let itemLayer: Container | null = null;
@@ -435,8 +517,8 @@ export function createRenderer(options: RendererOptions): Renderer {
   const wardrobe = new Wardrobe();
   let resourceTextures: Texture[] = [];
   let waterFrames: Texture[] = [];
-  let leafTextures: Texture[] = [];
-  let scenery: SceneryTextures | null = null;
+  /** O desenho de cada peça de cenário: por tipo e por variante. */
+  let pieceArt: Map<string, PieceArt> | null = null;
 
   /**
    * A câmera vive em coordenadas JÁ PROJETADAS. Guardá-la em cartesiano faria
@@ -453,13 +535,15 @@ export function createRenderer(options: RendererOptions): Renderer {
 
   const creatureSlots = new Map<number, CreatureSlot>();
   const resourceSprites: Sprite[] = [];
-  const waterSprites: Array<{ sprite: Sprite; phase: number }> = [];
-  const leaves: Leaf[] = [];
+  const drifts: Drift[] = [];
   const dust: Dust[] = [];
   const dustPool: Sprite[] = [];
   const itemSprites: Sprite[] = [];
   const feedback: Feedback[] = [];
-  let propTextures: Texture[][] = [];
+  /** Por tipo e variante de detalhe, os quadros de vento dele. */
+  let propArt: Texture[][][] = [];
+  /** Pixels de mundo por pixel de desenho de cada tipo de detalhe. */
+  const propScale: number[] = [];
   const tallProps: Array<{ sprite: Sprite; view: PropView }> = [];
   const treeSprites: Array<{ sprite: Sprite; phase: number; shake: number }> = [];
   /**
@@ -470,15 +554,13 @@ export function createRenderer(options: RendererOptions): Renderer {
    * que é a cara de um papel de parede se repetindo; com ela, cada árvore tem
    * o seu tempo e o mato parece mato.
    */
-  /** Ciclos de vento por tipo de cenário e por variante. */
-  let sceneryWind: Record<string, Texture[][]> = {};
-  /** E por tipo de prop — o índice é o `PROP` de @world. */
-  let propWind: Array<Texture[] | undefined> = [];
   const windy: Array<{ sprite: Sprite; frames: Texture[]; phase: number }> = [];
   /** Um por peça de cenário, na MESMA ordem de `sceneryList`: é o que permite
    *  levantar do chão exatamente a árvore que o dedo pegou. */
   const sceneryEntries: Array<{
     sprite: Sprite;
+    /** A escala do desenho adulto; `scale` é ela vezes o crescimento. */
+    base: number;
     scale: number;
     growth: number;
     /** Retângulo que o sprite ocupa na tela, medido a partir do PÉ da peça. */
@@ -916,6 +998,77 @@ export function createRenderer(options: RendererOptions): Renderer {
     return found;
   }
 
+  /** O desenho de uma peça. O jardim antigo sorteava de 0 a 3: 2 e 3 repetem 0 e 1. */
+  function artOf(piece: ScenerySpot): PieceArt {
+    const found =
+      pieceArt?.get(`${piece.kind}${piece.variant}`) ??
+      pieceArt?.get(`${piece.kind}${piece.variant % 2}`) ??
+      pieceArt?.get(`${piece.kind}0`);
+    if (!found) throw new Error(`Cenário sem desenho: ${piece.kind} ${piece.variant}`);
+    return found;
+  }
+
+  /** Há água logo abaixo deste ponto, do jeito que se vê na tela? */
+  function nearWater(x: number, y: number): boolean {
+    const probe = waterProbe;
+    return !!probe && REFLECTION_PROBES.some((d) => probe(x + d, y + d));
+  }
+
+  /** O reflexo de uma criatura na beira d'água: a mesma pose, virada. */
+  function reflect(slot: CreatureSlot, x: number, y: number, lift: number): void {
+    const { mirror, sprite, container } = slot;
+    mirror.visible = lift < 1 && nearWater(x, y);
+    if (!mirror.visible) return;
+    mirror.texture = sprite.texture;
+    mirror.anchor.copyFrom(sprite.anchor);
+    mirror.position.copyFrom(container.position);
+    mirror.scale.set(container.scale.x, -container.scale.y * 0.94);
+    mirror.skew.x = Math.sin(elapsed * 1.9 + slot.phase) * 0.07;
+    mirror.alpha = 0.5;
+  }
+
+  /** Um clarão redondo em degraus, para o que brilha à noite. */
+  function makeGlowTexture(): Texture {
+    const size = 48;
+    const data = new Uint8ClampedArray(size * size * 4).fill(255);
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const d = Math.hypot(x - size / 2 + 0.5, y - size / 2 + 0.5) / (size / 2);
+        const step = Math.ceil(Math.max(0, 1 - d) * 6) / 6;
+        data[(y * size + x) * 4 + 3] = Math.round(step * step * 150);
+      }
+    }
+    const texture = rasterTexture({ width: size, height: size, data });
+    return texture;
+  }
+
+  /** Sorteia onde uma pétala (ou floco, ou folha) vai cair, dentro da vista. */
+  function scatter(drift: Drift, left: number, top: number, width: number, height: number): void {
+    for (let tries = 0; tries < 6; tries++) {
+      const point = unIso(left + Math.random() * width, top + Math.random() * height);
+      const inside =
+        point.x > 0 && point.y > 0 && point.x < options.worldWidth && point.y < options.worldHeight;
+      if (!inside) continue;
+      const place = biomeOf(point.x, point.y);
+      const set = airTextures[place];
+      if (!set || set.length === 0) return;
+      drift.sprite.texture = set[Math.floor(Math.random() * set.length)]!;
+      drift.sprite.scale.set(FLORA_PIXEL * (0.7 + Math.random() * 0.4));
+      drift.x = point.x;
+      drift.y = point.y;
+      drift.z = 60 + Math.random() * 130;
+      // Floco desce devagar, areia passa correndo de lado.
+      drift.fall =
+        place === BIOME.desert ? 14 : place === BIOME.wetland ? 6 : 18 + Math.random() * 14;
+      drift.sway = place === BIOME.desert ? 90 : 10 + Math.random() * 12;
+      drift.rest = 1.6;
+      return;
+    }
+    drift.rest = 0.4;
+    drift.z = 0;
+    drift.sprite.texture = Texture.EMPTY;
+  }
+
   /** A casa está livre para receber a peça que está sendo arrastada? */
   function tileAcceptsDrop(col: number, row: number, ignoreIndex: number): boolean {
     if (col < 0 || row < 0 || col >= tileCols(options.worldWidth)) return false;
@@ -987,7 +1140,7 @@ export function createRenderer(options: RendererOptions): Renderer {
       if (!app) return;
       const anchorX = (sx - app.screen.width / 2) / camera.zoom + camera.isoX;
       const anchorY = (sy - app.screen.height / 2) / camera.zoom + camera.isoY;
-      camera.zoom = clamp(camera.zoom * factor, fitZoom * 0.8, fitZoom * 10);
+      camera.zoom = clamp(camera.zoom * factor, fitZoom * FARTHEST_ZOOM, fitZoom * CLOSEST_ZOOM);
       camera.isoX = anchorX - (sx - app.screen.width / 2) / camera.zoom;
       camera.isoY = anchorY - (sy - app.screen.height / 2) / camera.zoom;
     };
@@ -1161,47 +1314,75 @@ export function createRenderer(options: RendererOptions): Renderer {
       }
 
       resourceTextures = makeResourceTextures();
-      waterFrames = makeWaterTextures();
-      leafTextures = makeLeafTextures();
       dustTexture = makeDustTexture();
       feedbackTextures = makeFeedbackTextures();
       handTextures = makeHandTextures();
       ambientTextures = makeAmbientTextures();
-      propTextures = makePropTextures();
+      const drawnProps = makePropTextures();
       rainTextures = makeRainTextures();
-      scenery = makeSceneryTextures(createRng(7));
+      airTextures = paintAir().map((specks) => specks.map(rasterTexture));
+      const computer = makeSceneryTextures(createRng(7)).computer[0]!;
 
       // A FOLHA DO TERRENO, desenhada à mão: o chão, as árvores, as moitas e o
       // mato — cada um com os seis quadros de vento dele.
       const art = await loadTerrainArt();
 
-      // O DESENHO DO CENÁRIO PASSA A SER A FOLHA.
+      // O CENÁRIO: A FOLHA PARA O CAMPO, O PINTOR PARA O RESTO DO MUNDO.
       //
-      // O procedural fica só onde a folha não chegou: o computador, que não é
-      // natureza e não foi desenhado nela. Árvore, moita e pedra vêm da mão do
-      // artista, com os quadros de vento junto.
-      const trees = [art.wind.tree, art.wind.fruitTree];
-      const bushes = [art.wind.bush, art.wind.mushroom];
-      sceneryWind = { tree: trees, bush: bushes, rock: [[art.statics.rock]], computer: [] };
-      scenery = {
-        ...scenery,
-        tree: trees.map((frames) => frames[0]!),
-        bush: bushes.map((frames) => frames[0]!),
-        rock: [art.statics.rock],
+      // Carvalho, moita, pedra e cogumelo são os desenhados à mão. Pinheiro,
+      // cacto, chorão, palmeira, bétula e a cerejeira a folha não trouxe — são
+      // pintados na mesma densidade de pixel. O computador não é natureza e
+      // continua sendo o dele.
+      const art2 = new Map<string, PieceArt>();
+      const drawn = (kind: ScenerySpot['kind'], variant: number, frames: Texture[]): void => {
+        art2.set(`${kind}${variant}`, { frames, foot: FOOT_ANCHOR[kind], scale: PIXEL_SCALE });
       };
+      drawn('tree', TREE.oak, art.wind.tree);
+      drawn('tree', TREE.fruitOak, art.wind.fruitTree);
+      drawn('bush', BUSH.green, art.wind.bush);
+      drawn('bush', BUSH.redMushroom, art.wind.mushroom);
+      drawn('rock', ROCK.gray, [art.statics.rock]);
+      drawn('computer', 0, [computer]);
+      const painted = (kind: ScenerySpot['kind'], set: Map<number, Raster[]>): void => {
+        for (const [variant, frames] of set) {
+          const glow = GLOWING.find((g) => g.kind === kind && g.variant === variant);
+          art2.set(`${kind}${variant}`, {
+            frames: frames.map(rasterTexture),
+            foot: footOf(frames[0]!),
+            scale: FLORA_PIXEL,
+            ...(glow ? { glow } : {}),
+          });
+        }
+      };
+      painted('tree', paintTrees());
+      painted('bush', paintBushes());
+      painted('rock', paintRocks());
+      pieceArt = art2;
 
-      // E O MATO TAMBÉM. O procedural continua nas peças que a folha não traz
-      // — pedrinha, raiz, folha caída, musgo, vitória-régia, concha —, e essas
-      // são justamente as que não balançam.
-      propWind = [];
-      propWind[PROP_GRASS_TALL] = art.wind.tallGrass;
-      propWind[PROP_GRASS_LOW] = art.wind.grass;
-      propWind[PROP_FLOWER] = art.wind.flower;
-      propWind[PROP_REED] = art.wind.reed;
-      propTextures = propTextures.map((variants, kind) =>
-        propWind[kind] ? [propWind[kind]![0]!] : variants,
-      );
-      propTextures[PROP_LOG] = [art.statics.log];
+      // E O MATO TAMBÉM: o da folha onde ela traz, o dos biomas onde não.
+      const details = paintDetails();
+      const textures = (variants: Raster[][]): Texture[][] =>
+        variants.map((frames) => frames.map(rasterTexture));
+      propArt = drawnProps.map((variants) => variants.map((texture) => [texture]));
+      propArt[PROP_GRASS_TALL] = [art.wind.tallGrass];
+      propArt[PROP_GRASS_LOW] = [art.wind.grass];
+      propArt[PROP_REED] = [art.wind.reed];
+      propArt[PROP_LOG] = [[art.statics.log]];
+      const bySpecies: ReadonlyArray<readonly [number, Raster[][]]> = [
+        [PROP_FLOWER, details.flowers],
+        [PROP_FROST_TUFT, details.frostTuft],
+        [PROP_DRY_TUFT, details.dryTuft],
+        [PROP_FERN, details.fern],
+        [PROP_TOADSTOOL, details.toadstool],
+        [PROP_BONES, details.bones],
+        [PROP_PETAL, details.petal],
+        [PROP_ICE_FLOE, details.iceFloe],
+      ];
+      for (const [kind, variants] of bySpecies) {
+        propArt[kind] = textures(variants);
+        propScale[kind] = FLORA_PIXEL;
+      }
+
       // AS ANIMAÇÕES DA CRIATURA — a pasta inteira, mas SEM SEGURAR O JARDIM.
       //
       // São 223 tiras. Esperá-las para só então montar o chão, as árvores e o
@@ -1233,64 +1414,38 @@ export function createRenderer(options: RendererOptions): Renderer {
       const root = new Container();
       root.sortableChildren = false;
 
-      // O PISO.
-      //
-      // Um sprite quadrado por casa do piso, desenhado no container do chão —
-      // que carrega a matriz isométrica. Ou seja: aqui só existem quadrados, e é
-      // o Pixi que os entrega em losango. As variantes são sorteadas com semente
-      // fixa, então o mesmo mundo tem sempre o mesmo gramado.
-      //
-      // E a casa do piso NÃO é a casa do tabuleiro. O tabuleiro (`TILE`) é regra
-      // de jogo: uma árvore por casa, uma pedra por casa, é ele que a peça
-      // arrastada procura. O piso é desenho, e desenhado na mesma medida ele
-      // fica com cara de tabuleiro de xadrez gigante — losangos enormes, a
-      // criatura minúscula em cima de um deles. Miúdo, o chão vira textura: a
-      // grade some para o fundo e o bicho volta a ser o assunto da tela.
-      // O CHÃO É DESENHADO À MÃO, UM LOSANGO POR CASA.
-      //
-      // E fica numa camada EM PÉ, não na do chão. Os losangos da folha já vêm
-      // desenhados em perspectiva; passá-los pela matriz isométrica seria
-      // projetar duas vezes e transformar cada casa num rombo torto. Aqui só a
-      // POSIÇÃO é projetada — que é a mesma regra das árvores e das criaturas.
-      //
-      // A casa do piso é a casa do TABULEIRO: a arte foi desenhada nessa
-      // medida (96×48 para uma casa de 50, uma diferença de quatro por cento
-      // que a escala resolve), e é por isso que a árvore preenche a casa dela
-      // como no papel.
-      const tiles = new Container();
-      const tileRng = createRng(0x7a11e);
-      const gridCols = Math.ceil(options.worldWidth / TILE);
-      const gridRows = Math.ceil(options.worldHeight / TILE);
-      const tileArt = art.tiles;
-      // Um pelinho maior que a casa: sem essa sobra fica uma linha de fundo
-      // aparecendo entre um losango e o vizinho.
-      const tileScale = ((TILE * 2) / (tileArt[0]?.width ?? 96)) * 1.02;
-      // XADREZ, como antes: as claras e as escuras se alternam pela paridade
-      // da casa e o sorteio só escolhe QUAL. É o que faz o gramado ler como
-      // padrão em vez de borrão.
-      const claras = [GRASS_LIGHT, GRASS_MID];
-      const escuras = [GRASS_MID, GRASS_DARK];
-      for (let row = 0; row < gridRows; row++) {
-        for (let col = 0; col < gridCols; col++) {
-          const paridade = (col + row) % 2 === 0 ? claras : escuras;
-          const texture = tileArt[paridade[tileRng.int(paridade.length)]!];
-          if (!texture) continue;
-          const sprite = new Sprite(texture);
-          sprite.anchor.set(0.5, 0.5);
-          sprite.scale.set(tileScale);
-          const cx = (col + 0.5) * TILE;
-          const cy = (row + 0.5) * TILE;
-          sprite.position.set(isoX(cx, cy), isoY(cx, cy));
-          tiles.addChild(sprite);
-        }
+      // O CHÃO não se monta aqui: ele é um desenho só, pintado em `setTerrain`,
+      // quando o mundo diz onde há água e de que lugar é cada pedaço. São dois
+      // andares — o leito do lago embaixo, a terra furada em cima — e entre os
+      // dois vive o reflexo.
+      const bed = new Container();
+      const land = new Container();
+      const cloudsLayer = new Container();
+      const sky = new Sprite(rasterTexture(paintSkyBands()));
+      instance.stage.addChild(sky);
+      skySprite = sky;
+
+      const cloudRng = createRng(99);
+      const cloudTextures = Array.from({ length: 7 }, (_unused, i) => rasterTexture(paintCloud(i)));
+      for (let i = 0; i < CLOUD_COUNT; i++) {
+        const sprite = new Sprite(cloudTextures[i % cloudTextures.length]!);
+        const near = cloudRng.next();
+        sprite.scale.set(CLOUD_PIXEL * (0.7 + near * 0.8));
+        sprite.alpha = 0.55 + near * 0.4;
+        cloudsLayer.addChild(sprite);
+        clouds.push({
+          sprite,
+          x: cloudRng.range(-1, 1),
+          y: (i + cloudRng.next()) / CLOUD_COUNT,
+          speed: 3 + near * 7,
+        });
       }
 
       // Onde a peça arrastada vai pousar. Desenhado como quadrado, some como
       // losango aceso em volta da casa.
       const tileCursor = new Graphics();
-      const sand = new Container();
-      const water = new Container();
       const reflections = new Container();
+      const sceneryShadows = new Graphics();
       const hiddenItems = new Container();
       const resources = new Container();
       const groundProps = new Container();
@@ -1320,7 +1475,7 @@ export function createRenderer(options: RendererOptions): Renderer {
       ground.setFromMatrix(
         new Matrix(ISO_MATRIX.a, ISO_MATRIX.b, ISO_MATRIX.c, ISO_MATRIX.d, 0, 0),
       );
-      ground.addChild(sand, water, reflections, ripplesG, puddles, tileCursor, shadows, selection);
+      ground.addChild(sceneryShadows, ripplesG, puddles, tileCursor, shadows, selection);
 
       // O QUE FICA EM PÉ não é inclinado — só a POSIÇÃO é projetada. Uma
       // criatura girada 45 graus não é isométrica, é uma criatura tombada.
@@ -1332,7 +1487,10 @@ export function createRenderer(options: RendererOptions): Renderer {
       upright.addChild(groundProps, hiddenItems, resources, creatures, itemsLayer, marqueeRect);
 
       root.addChild(
-        tiles,
+        cloudsLayer,
+        bed,
+        reflections,
+        land,
         ground,
         upright,
         ambient,
@@ -1346,24 +1504,14 @@ export function createRenderer(options: RendererOptions): Renderer {
       );
       instance.stage.addChild(root);
 
-      // Partículas de folhas.
-      const leafRng = createRng(42);
-      for (let i = 0; i < LEAF_COUNT; i++) {
-        const texture = leafTextures[leafRng.int(leafTextures.length)]!;
-        const sprite = new Sprite(texture);
+      // O que está no ar: pétala, folha, floco, areia, pólen. Nascem todas
+      // "vencidas" — o primeiro quadro sorteia onde cada uma cai, já dentro da
+      // vista e já no sotaque do lugar.
+      for (let i = 0; i < AIR_COUNT; i++) {
+        const sprite = new Sprite();
         sprite.anchor.set(0.5);
-        sprite.alpha = 0.85;
-        const leaf: Leaf = {
-          sprite,
-          x: leafRng.range(0, options.worldWidth),
-          y: leafRng.range(0, options.worldHeight),
-          vy: leafRng.range(8, 22),
-          sway: leafRng.range(6, 16),
-          phase: leafRng.range(0, 6.28),
-          spin: leafRng.range(-1, 1),
-        };
         particles.addChild(sprite);
-        leaves.push(leaf);
+        drifts.push({ sprite, x: 0, y: 0, z: 0, fall: 0, sway: 0, phase: i, rest: -1 });
       }
 
       app = instance;
@@ -1382,8 +1530,11 @@ export function createRenderer(options: RendererOptions): Renderer {
       weatherTint = tint;
       worldLayer = root;
       tileCursorG = tileCursor;
-      sandLayer = sand;
-      waterLayer = water;
+      bedLayer = bed;
+      landLayer = land;
+      cloudLayer = cloudsLayer;
+      sceneryShadowG = sceneryShadows;
+      glowTexture = makeGlowTexture();
       // `decorations` deixou de ser camada própria: aponta para a ordenada.
       decorationLayer = creatures;
       resourceLayer = resources;
@@ -1397,77 +1548,93 @@ export function createRenderer(options: RendererOptions): Renderer {
       attachInput(instance.canvas);
     },
 
-    setTerrain(grid: TileGrid, waterValue: number, seed: number): void {
-      if (!sandLayer || !waterLayer || !decorationLayer || !scenery) return;
+    setTerrain(
+      grid: TileGrid,
+      waterValue: number,
+      seed: number,
+      biomeAt: (x: number, y: number) => number = () => BIOME.meadow,
+    ): void {
+      if (!bedLayer || !landLayer) return;
       const { cols, rows, cellSize, cells } = grid;
-      const isWater = (cx: number, cy: number): boolean =>
-        cx >= 0 && cy >= 0 && cx < cols && cy < rows && cells[cy * cols + cx] === waterValue;
-
-      waterProbe = (x, y) => {
+      const isWater = (x: number, y: number): boolean => {
         const cx = Math.floor(x / cellSize);
         const cy = Math.floor(y / cellSize);
-        return isWater(cx, cy);
+        return cx >= 0 && cy >= 0 && cx < cols && cy < rows && cells[cy * cols + cx] === waterValue;
       };
+      waterProbe = isWater;
+      biomeOf = biomeAt;
 
-      const sandTexture = makeSandTexture(seed);
-      const waterScale = cellSize / 16;
-      // A mancha de areia é maior que a célula de propósito: as vizinhas se
-      // sobrepõem e o miolo da praia fica sólido, só a borda externa desbota.
-      const sandScale = (cellSize / 20) * 2.2;
-      const shoreRng = createRng(seed ^ 0x5ea);
-
-      // Areia (margem): células perto de água. Água por cima.
-      for (let cy = 0; cy < rows; cy++) {
-        for (let cx = 0; cx < cols; cx++) {
-          const water = isWater(cx, cy);
-          const nearWater =
-            water ||
-            isWater(cx - 1, cy) ||
-            isWater(cx + 1, cy) ||
-            isWater(cx, cy - 1) ||
-            isWater(cx, cy + 1) ||
-            isWater(cx - 1, cy - 1) ||
-            isWater(cx + 1, cy + 1) ||
-            isWater(cx - 1, cy + 1) ||
-            isWater(cx + 1, cy - 1);
-          if (nearWater) {
-            const s = new Sprite(sandTexture);
-            s.anchor.set(0.5);
-            // Espelhar e girar a areia quebra a escadinha: a margem deixa de
-            // repetir o mesmo canto quadrado célula após célula.
-            s.position.set(cx * cellSize + cellSize / 2, cy * cellSize + cellSize / 2);
-            s.scale.set(
-              shoreRng.chance(0.5) ? sandScale : -sandScale,
-              shoreRng.chance(0.5) ? sandScale : -sandScale,
-            );
-            // Uma faixa de areia um pouco maior avança sobre a grama, para a
-            // borda não terminar num degrau perfeito.
-            s.scale.x *= 1 + shoreRng.range(0, 0.22);
-            s.scale.y *= 1 + shoreRng.range(0, 0.22);
-            sandLayer.addChild(s);
-          }
-          if (water) {
-            const s = new Sprite(waterFrames[0]);
-            s.anchor.set(0.5);
-            s.position.set(cx * cellSize + cellSize / 2, cy * cellSize + cellSize / 2);
-            s.scale.set(shoreRng.chance(0.5) ? waterScale : -waterScale, waterScale);
-            // Raso na margem, fundo no meio: é o que dá volume ao lago.
-            const shallow =
-              !isWater(cx - 1, cy) ||
-              !isWater(cx + 1, cy) ||
-              !isWater(cx, cy - 1) ||
-              !isWater(cx, cy + 1);
-            if (shallow) s.tint = SHALLOW_TINT;
-            waterSprites.push({ sprite: s, phase: shoreRng.int(8) });
-            waterLayer.addChild(s);
-          }
-        }
+      const art = paintGround({
+        width: options.worldWidth,
+        height: options.worldHeight,
+        isWater,
+        biomeAt,
+        seed,
+        hub: { x: options.worldWidth / 2, y: options.worldHeight / 2 },
+      });
+      const lay = (layer: Container, texture: Texture): Sprite => {
+        const sprite = new Sprite(texture);
+        sprite.position.set(art.originX, art.originY);
+        sprite.scale.set(GROUND_PIXEL);
+        layer.addChild(sprite);
+        return sprite;
+      };
+      for (const layer of [bedLayer, landLayer]) {
+        for (const old of layer.removeChildren())
+          old.destroy({ texture: true, textureSource: true });
       }
+      const bedTexture = rasterTexture(art.bed);
+      const landTexture = rasterTexture(art.base);
+      waterFrames = art.water.map(rasterTexture);
+      lay(bedLayer, bedTexture);
+      lay(landLayer, landTexture);
+      foamSprite = lay(landLayer, waterFrames[0]!);
+
+      // A miniatura sai do mesmo desenho: o mapa da interface é o jardim visto
+      // de longe, não uma legenda dele.
+      groundCanvas = document.createElement('canvas');
+      groundCanvas.width = art.base.width;
+      groundCanvas.height = art.base.height;
+      const ctx = groundCanvas.getContext('2d');
+      for (const texture of [bedTexture, landTexture]) {
+        ctx?.drawImage(texture.source.resource as HTMLCanvasElement, 0, 0);
+      }
+      groundOrigin = { x: art.originX, y: art.originY };
+    },
+
+    miniature(width: number): HTMLCanvasElement | null {
+      if (!groundCanvas) return null;
+      const small = document.createElement('canvas');
+      small.width = width;
+      small.height = Math.round((width * groundCanvas.height) / groundCanvas.width);
+      const ctx = small.getContext('2d');
+      if (!ctx) return null;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(groundCanvas, 0, 0, small.width, small.height);
+      small.dataset.originX = String(groundOrigin.x);
+      small.dataset.originY = String(groundOrigin.y);
+      small.dataset.span = String(groundCanvas.width * GROUND_PIXEL);
+      return small;
+    },
+
+    steer(x: number, y: number): void {
+      steering.x = x;
+      steering.y = y;
+    },
+
+    viewport() {
+      return {
+        isoX: camera.isoX,
+        isoY: camera.isoY,
+        width: (app?.screen.width ?? 0) / camera.zoom,
+        height: (app?.screen.height ?? 0) / camera.zoom,
+      };
     },
 
     /** Desenha o cenário que o MUNDO possui (as árvores que dão frutas). */
     setScenery(pieces: readonly ScenerySpot[]): void {
-      if (!decorationLayer || !scenery) return;
+      if (!decorationLayer || !pieceArt) return;
 
       // Tira da camada SÓ o que este método pôs ali.
       //
@@ -1487,28 +1654,32 @@ export function createRenderer(options: RendererOptions): Renderer {
         screenLabel.text.destroy();
         screenLabel = null;
       }
-      reflectionLayer?.removeChildren();
+      for (const mirror of reflections) mirror.sprite.destroy();
+      for (const lamp of lamps) lamp.sprite.destroy();
+      lamps.length = 0;
+      sceneryShadowG?.clear();
       treeSprites.length = 0;
       reflections.length = 0;
       sceneryEntries.length = 0;
       windy.length = 0;
       sceneryList = pieces;
       for (const piece of pieces) {
-        const variants = scenery[piece.kind];
-        const texture = variants[piece.variant % variants.length]!;
+        const look = artOf(piece);
+        const texture = look.frames[0]!;
         const sprite = new Sprite(texture);
         // Âncora no PÉ da peça, não no meio: é o pé que encosta na casa, e é
         // em torno dele que a árvore balança. Cada tipo tem o seu, porque a
         // sombra está desenhada em alturas diferentes nas texturas.
-        sprite.anchor.set(0.5, FOOT_ANCHOR[piece.kind]);
-        const scale = PIXEL_SCALE * growthScale(piece.growth);
+        sprite.anchor.set(0.5, look.foot);
+        const scale = look.scale * growthScale(piece.growth);
         sprite.scale.set(scale);
         sprite.position.set(isoX(piece.x, piece.y), isoY(piece.x, piece.y));
         sprite.zIndex = isoDepth(piece.x, piece.y);
         decorationLayer.addChild(sprite);
-        const anchorY = FOOT_ANCHOR[piece.kind];
+        const anchorY = look.foot;
         sceneryEntries.push({
           sprite,
+          base: look.scale,
           scale,
           growth: piece.growth,
           halfWidth: (texture.width * scale) / 2,
@@ -1521,10 +1692,32 @@ export function createRenderer(options: RendererOptions): Renderer {
         // O ciclo de vento daquela peça, se ela tiver um. A defasagem sai da
         // POSIÇÃO: duas árvores vizinhas balançam quase juntas, uma do outro
         // lado do jardim balança em outro tempo — é o vento atravessando.
-        const cycles = sceneryWind[piece.kind];
-        const frames = cycles?.[piece.variant % Math.max(1, cycles.length)];
-        if (frames && frames.length > 1) {
+        const { frames } = look;
+        if (frames.length > 1) {
           windy.push({ sprite, frames, phase: (piece.x * 0.7 + piece.y * 1.3) * 0.05 });
+        }
+
+        // A SOMBRA DELA NO CHÃO. Sem isto uma árvore é um adesivo: é a mancha
+        // embaixo que diz que ela tem peso e que está ali, e não na frente.
+        const spread = Math.min(46, texture.width * scale * (piece.kind === 'tree' ? 0.24 : 0.3));
+        // Tronco pisa num ponto; moita e pedra deitam no chão, e a mancha entra
+        // para baixo delas.
+        const sink = piece.kind === 'tree' ? 2 : -spread * 0.34;
+        sceneryShadowG
+          ?.circle(piece.x + sink, piece.y + sink, spread)
+          .fill({ color: SHADOW_COLOR, alpha: 0.12 })
+          .circle(piece.x + sink, piece.y + sink, spread * 0.7)
+          .fill({ color: SHADOW_COLOR, alpha: 0.12 });
+
+        if (look.glow && glowLayer && glowTexture) {
+          const light = new Sprite(glowTexture);
+          light.anchor.set(0.5);
+          light.scale.set(look.glow.radius);
+          light.tint = look.glow.color;
+          light.blendMode = 'add';
+          light.position.set(sprite.position.x, sprite.position.y - look.glow.rise);
+          glowLayer.addChildAt(light, 0);
+          lamps.push({ sprite: light, phase: piece.x * 0.03 });
         }
 
         if (piece.kind === 'computer') {
@@ -1548,13 +1741,13 @@ export function createRenderer(options: RendererOptions): Renderer {
           screenLabel = { text: label, piece, width: SCREEN_WIDTH * scale, showing: -1 };
         }
 
-        // Quem está na beira aparece de cabeça para baixo na água. Só quem
-        // está na beira: reflexo em cima da grama não seria reflexo nenhum.
-        if (reflectionLayer && waterProbe?.(piece.x, piece.y + REFLECTION_PROBE)) {
+        // Quem está na beira aparece de cabeça para baixo na água. O desenho vai
+        // por baixo da terra: só se vê o que cair no furo do lago.
+        if (reflectionLayer && nearWater(piece.x, piece.y)) {
           const mirror = new Sprite(texture);
-          mirror.anchor.set(0.5, FOOT_ANCHOR[piece.kind]);
+          mirror.anchor.set(0.5, look.foot);
           mirror.scale.set(scale, -scale);
-          mirror.position.set(piece.x, piece.y);
+          mirror.position.copyFrom(sprite.position);
           mirror.tint = REFLECTION_TINT;
           mirror.alpha = 0.45;
           reflectionLayer.addChild(mirror);
@@ -1564,23 +1757,30 @@ export function createRenderer(options: RendererOptions): Renderer {
     },
 
     setProps(props: readonly PropView[]): void {
-      if (!groundPropLayer || !creatureLayer || propTextures.length === 0) return;
+      if (!groundPropLayer || !creatureLayer || propArt.length === 0) return;
       groundPropLayer.removeChildren();
+      for (const tall of tallProps) tall.sprite.destroy();
       tallProps.length = 0;
       // Os props somem junto com a camada; o cenário tem lista própria e é
       // remontado noutro lugar, então aqui só saem os que são de prop.
       for (let i = windy.length - 1; i >= 0; i--) {
-        if (!windy[i]!.sprite.parent) windy.splice(i, 1);
+        if (windy[i]!.sprite.destroyed || !windy[i]!.sprite.parent) windy.splice(i, 1);
       }
 
       for (const prop of props) {
-        const variants = propTextures[prop.kind];
+        const variants = propArt[prop.kind];
         if (!variants || variants.length === 0) continue;
-        const sprite = new Sprite(variants[prop.variant % variants.length]!);
+        const frames = variants[prop.variant % variants.length]!;
+        const sprite = new Sprite(frames[0]!);
+        sprite.scale.set(propScale[prop.kind] ?? 1);
+        // O capim da folha é o do campo, verde-limão. Na mata e no brejo a luz é
+        // outra, e o mesmo desenho escurece junto com o chão.
+        if (prop.kind <= PROP_GRASS_LOW || prop.kind === PROP_REED) {
+          sprite.tint = GRASS_TINT[biomeOf(prop.x, prop.y)] ?? 0xffffff;
+        }
         sprite.anchor.set(0.5, 0.9);
         sprite.position.set(isoX(prop.x, prop.y), isoY(prop.x, prop.y));
-        const frames = propWind[prop.kind];
-        if (frames && frames.length > 1) {
+        if (frames.length > 1) {
           windy.push({ sprite, frames, phase: prop.phase });
         }
         if (isTall(prop.kind)) {
@@ -1796,7 +1996,7 @@ export function createRenderer(options: RendererOptions): Renderer {
         // jogador não tinha como saber que aquilo era o começo do jogo. Em 3,8
         // o ovo é o assunto da tela, o lago aparece atrás dele e as árvores
         // emolduram — e o resto do jardim continua a um arrastar de distância.
-        camera.zoom = fitZoom * 3.8;
+        camera.zoom = fitZoom * OPENING_ZOOM;
         cameraReady = true;
       }
 
@@ -1810,6 +2010,24 @@ export function createRenderer(options: RendererOptions): Renderer {
             camera.isoY = isoY(followX, followY);
             break;
           }
+        }
+      }
+
+      // AS SETAS. Velocidade em pixels de TELA: de perto ou de longe, o jardim
+      // passa debaixo dos olhos no mesmo ritmo.
+      if (steering.x !== 0 || steering.y !== 0) {
+        camera.isoX += (steering.x * STEER_SPEED * dt) / camera.zoom;
+        camera.isoY += (steering.y * STEER_SPEED * dt) / camera.zoom;
+      }
+      // A câmera não sai da ilha: perder o jardim de vista num céu vazio é um
+      // jeito bobo de o jogo parecer quebrado.
+      {
+        const spot = unIso(camera.isoX, camera.isoY);
+        const x = clamp(spot.x, 0, options.worldWidth);
+        const y = clamp(spot.y, 0, options.worldHeight);
+        if (x !== spot.x || y !== spot.y) {
+          camera.isoX = isoX(x, y);
+          camera.isoY = isoY(x, y);
         }
       }
 
@@ -1836,14 +2054,25 @@ export function createRenderer(options: RendererOptions): Renderer {
       const viewLeft = camera.isoX - viewWidth / 2;
       const viewTop = camera.isoY - viewHeight / 2;
 
-      // Água animada. Cada célula anda no seu próprio compasso: sem isso o
-      // lago inteiro pisca junto e vira uma bandeira listrada.
-      if (waterFrames.length > 0 && waterSprites.length > 0) {
-        const frame = Math.floor((elapsed * 1000) / WATER_FRAME_MS);
-        for (let i = 0; i < waterSprites.length; i++) {
-          const cell = waterSprites[i]!;
-          cell.sprite.texture = waterFrames[(frame + cell.phase) % waterFrames.length]!;
+      // O CÉU cobre a tela, não o mundo; as nuvens ficam entre os dois.
+      if (skySprite) {
+        skySprite.width = screenWidth;
+        skySprite.height = screenHeight;
+      }
+      if (cloudLayer) {
+        const span = options.worldWidth + options.worldHeight;
+        cloudLayer.position.set(camera.isoX * CLOUD_PARALLAX, camera.isoY * CLOUD_PARALLAX);
+        for (const cloud of clouds) {
+          cloud.x += (cloud.speed * dt) / span;
+          if (cloud.x > 1.15) cloud.x = -1.3;
+          cloud.sprite.position.set(cloud.x * span, (cloud.y * 1.5 - 0.45) * span * 0.62);
         }
+      }
+
+      // A água: quatro quadros de brilho e espuma sobre o leito.
+      if (foamSprite && waterFrames.length > 0) {
+        foamSprite.texture =
+          waterFrames[Math.floor((elapsed * 1000) / WATER_FRAME_MS) % waterFrames.length]!;
       }
 
       // Recursos (plantas).
@@ -1913,9 +2142,14 @@ export function createRenderer(options: RendererOptions): Renderer {
           sprite.anchor.set(DRESSED_ANCHOR_X, DRESSED_ANCHOR_Y);
           container.addChild(fading, sprite);
           creatureLayer.addChild(container);
+          const mirror = new Sprite();
+          mirror.visible = false;
+          mirror.tint = REFLECTION_TINT;
+          reflectionLayer?.addChild(mirror);
           slot = {
             container,
             sprite,
+            mirror,
             fading,
             anim: new AnimationController({
               has: (key) => clips.has(key),
@@ -1982,6 +2216,7 @@ export function createRenderer(options: RendererOptions): Renderer {
             isoY(cx, cy) + size * GROUND_CONTACT * ISO_SQUASH,
           );
           slot.container.zIndex = isoDepth(cx, cy);
+          reflect(slot, cx, cy, 0);
           slot.seen = frameId;
           const eggFoot = size * GROUND_CONTACT * ISO_SQUASH;
           shadowG
@@ -2113,6 +2348,7 @@ export function createRenderer(options: RendererOptions): Renderer {
         );
         slot.container.zIndex = isoDepth(cx, cy) + (lift > 0.5 ? LIFT_DEPTH_BONUS : 0);
 
+        reflect(slot, cx, cy, lift);
         slot.seen = frameId;
 
         // O PÉ DELA, em coordenadas do mundo.
@@ -2158,6 +2394,7 @@ export function createRenderer(options: RendererOptions): Renderer {
         if (slot.seen !== frameId) {
           creatureLayer.removeChild(slot.container);
           slot.container.destroy({ children: true });
+          slot.mirror.destroy();
           creatureSlots.delete(id);
         }
       }
@@ -2413,7 +2650,7 @@ export function createRenderer(options: RendererOptions): Renderer {
         const piece = sceneryList[i];
         if (!piece || piece.growth === entry.growth) continue;
         entry.growth = piece.growth;
-        const grown = PIXEL_SCALE * growthScale(piece.growth);
+        const grown = entry.base * growthScale(piece.growth);
         // A muda cresce e o ALVO cresce junto: se a caixa ficasse com o
         // tamanho de quando ela nasceu, a árvore adulta seria clicável só no
         // pedacinho onde a muda estava.
@@ -2559,7 +2796,7 @@ export function createRenderer(options: RendererOptions): Renderer {
           let sprite = ambientSprites[i];
           if (!sprite) {
             sprite = new Sprite();
-            sprite.anchor.set(0.5);
+            sprite.anchor.set(0.5, being.kind > FIREFLY_KIND ? 0.95 : 0.5);
             // O vaga-lume é a própria luz: fica por cima da escuridão.
             (being.kind === FIREFLY_KIND ? (glowLayer ?? ambientLayer) : ambientLayer).addChild(
               sprite,
@@ -2584,6 +2821,13 @@ export function createRenderer(options: RendererOptions): Renderer {
             sprite.scale.set(1 + pulse * 0.5);
           } else {
             sprite.alpha = being.kind <= 1 ? 1 - input.rain : 1;
+            // Olha para onde vai. Os desenhos novos têm o pixel do mundo; os
+            // antigos são miúdos e crescem um pouco para não sumir na grama.
+            const across = being.vx - being.vy;
+            const size = being.kind > FIREFLY_KIND ? FLORA_PIXEL : 1.5;
+            const side =
+              Math.abs(across) < 0.5 ? Math.sign(sprite.scale.x) || 1 : Math.sign(across);
+            sprite.scale.set(side * size, size);
           }
         }
         for (let i = input.ambient.length; i < ambientSprites.length; i++) {
@@ -2674,18 +2918,28 @@ export function createRenderer(options: RendererOptions): Renderer {
         particle.sprite.alpha = particle.life * 1.1;
       }
 
-      // Folhas caindo.
-      for (let i = 0; i < leaves.length; i++) {
-        const leaf = leaves[i]!;
-        leaf.y += leaf.vy * dt;
-        leaf.phase += dt;
-        const drawX = leaf.x + Math.sin(leaf.phase) * leaf.sway;
-        if (leaf.y > options.worldHeight + 8) {
-          leaf.y = -8;
-          leaf.x = Math.random() * options.worldWidth;
+      // O QUE ESTÁ NO AR: cai, balança, pousa, descansa um instante e some — e
+      // renasce em outro ponto da vista, no que for daquele lugar.
+      for (const drift of drifts) {
+        drift.phase += dt;
+        if (drift.z > 0) {
+          drift.z = Math.max(0, drift.z - drift.fall * dt);
+        } else {
+          drift.rest -= dt;
+          if (drift.rest <= 0) scatter(drift, viewLeft, viewTop, viewWidth, viewHeight);
         }
-        leaf.sprite.position.set(isoX(drawX, leaf.y), isoY(drawX, leaf.y));
-        leaf.sprite.rotation += leaf.spin * dt;
+        const wave = Math.sin(drift.phase * 1.3) * drift.sway;
+        drift.sprite.position.set(
+          isoX(drift.x, drift.y) + (wave * drift.z) / 120,
+          isoY(drift.x, drift.y) - drift.z,
+        );
+        drift.sprite.alpha = drift.z > 0 ? 0.92 : clamp(drift.rest / 1.6, 0, 1) * 0.9;
+      }
+
+      // As luzes de noite: cristal e cogumelo azul acendem com a escuridão.
+      for (const lamp of lamps) {
+        const pulse = 0.82 + Math.sin(elapsed * 1.4 + lamp.phase) * 0.18;
+        lamp.sprite.alpha = clamp((input.darkness - 0.15) / 0.6, 0, 1) * pulse;
       }
     },
 
@@ -2693,8 +2947,9 @@ export function createRenderer(options: RendererOptions): Renderer {
       destroyed = true;
       creatureSlots.clear();
       resourceSprites.length = 0;
-      waterSprites.length = 0;
-      leaves.length = 0;
+      drifts.length = 0;
+      clouds.length = 0;
+      lamps.length = 0;
       dust.length = 0;
       dustPool.length = 0;
       ambientSprites.length = 0;
@@ -2709,8 +2964,13 @@ export function createRenderer(options: RendererOptions): Renderer {
         app.destroy(true, { children: true });
         app = null;
         worldLayer = null;
-        sandLayer = null;
-        waterLayer = null;
+        bedLayer = null;
+        landLayer = null;
+        foamSprite = null;
+        skySprite = null;
+        cloudLayer = null;
+        sceneryShadowG = null;
+        groundCanvas = null;
         decorationLayer = null;
         resourceLayer = null;
         shadowG = null;

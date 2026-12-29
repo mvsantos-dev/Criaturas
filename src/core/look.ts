@@ -120,9 +120,4 @@ export const PATTERN_LABEL: readonly string[] = [
   'máscara',
   'sardas',
 ];
-export const COAT_LABEL: readonly string[] = [
-  'pelo curto',
-  'pelo fofo',
-  'pelo de lã',
-  'pele lisa',
-];
+export const COAT_LABEL: readonly string[] = ['pelo curto', 'pelo fofo', 'pelo de lã', 'pele lisa'];

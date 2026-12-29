@@ -100,7 +100,11 @@ export function rampOf(rgb: number): Ramp {
   const step = (dl: number, dc: number, toward: number, t: number): number =>
     oklch(clamp(l + dl, 0.05, 0.99), c * dc, hueToward(h, toward, t));
   return {
-    line: oklch(clamp(l * 0.36, 0.14, 0.36), Math.min(c * 0.7, 0.09), hueToward(h, SHADE_HUE, 0.18)),
+    line: oklch(
+      clamp(l * 0.36, 0.14, 0.36),
+      Math.min(c * 0.7, 0.09),
+      hueToward(h, SHADE_HUE, 0.18),
+    ),
     deep: step(-0.21, 0.92, SHADE_HUE, 0.13),
     shade: step(-0.105, 1, SHADE_HUE, 0.07),
     base: rgb,

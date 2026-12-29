@@ -65,7 +65,15 @@ export function paintEgg(look: Look): Raster {
         const spotted = spots.some((s) => Math.hypot(x - s.x, y - s.y) < s.r);
         const ramp = spotted ? spot : shell;
         const color =
-          d < 0.22 ? ramp.shine : d < 0.62 ? ramp.light : d < 0.98 ? ramp.base : d < 1.28 ? ramp.shade : ramp.deep;
+          d < 0.22
+            ? ramp.shine
+            : d < 0.62
+              ? ramp.light
+              : d < 0.98
+                ? ramp.base
+                : d < 1.28
+                  ? ramp.shade
+                  : ramp.deep;
         put(x, y - (above ? lifted : 0), color);
       }
     }

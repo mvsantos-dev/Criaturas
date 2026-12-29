@@ -2,6 +2,8 @@ import { clamp01, subjects, tileColOf, tileRowOf, tileCols, tileRows } from '@co
 import { Transform, type World } from '@engine';
 import { Creature, Emotions, Memory, Mind } from '@creatures';
 import {
+  BiomeResource,
+  treeVariantFor,
   Item,
   PropsResource,
   SceneryResource,
@@ -122,7 +124,12 @@ export function plantSeed(
   const scenery = world.getResource(SceneryResource);
   // Muda: variante frutífera, para a árvore que o jogador plantou ser a que
   // alimenta o jardim. Timer cheio — a primeira fruta vem depois de crescer.
-  scenery.push(makePiece('tree', col, row, 2, world.rng.range(40, 90), 0.12));
+  //
+  // E da árvore QUE NASCE ALI: a mesma semente vira cacto no deserto e pinheiro
+  // na serra. É o lugar que decide, não o bolso do jogador.
+  const biomes = world.hasResource(BiomeResource) ? world.getResource(BiomeResource) : null;
+  const variant = biomes ? treeVariantFor(biomes, x, y, world.rng.next()) : 2;
+  scenery.push(makePiece('tree', col, row, variant, world.rng.range(40, 90), 0.12));
 
   world.destroyEntity(itemId);
   notice(world, scenery[scenery.length - 1]!.x, scenery[scenery.length - 1]!.y, 110);

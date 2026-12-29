@@ -112,7 +112,10 @@ export function alphaReader(path: string): (x: number, y: number) => number {
  * É o que o pintor de corpos recebe no jogo — lido de um canvas lá, do disco
  * aqui. Assim o teste pinta as 1115 imagens de verdade.
  */
-export function readRaster(path: string, scale: number): {
+export function readRaster(
+  path: string,
+  scale: number,
+): {
   width: number;
   height: number;
   data: Uint8Array;

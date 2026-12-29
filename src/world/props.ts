@@ -1,5 +1,6 @@
-import { TAU, clamp, createRng } from '@core';
+import { BIOME, TAU, TREE, clamp, createRng } from '@core';
 import { defineResource, type System } from '@engine';
+import { biomeAt, type BiomeMap } from './biomes';
 import { isWaterAt, type Terrain } from './terrain';
 import { countFor } from './density';
 import type { SceneryPiece } from './scenery';
@@ -17,7 +18,35 @@ export const PROP = {
   lilyPad: 8,
   reed: 9,
   shell: 10,
+  // --- Os que só existem fora do campo -----------------------------------
+  frostTuft: 11,
+  dryTuft: 12,
+  fern: 13,
+  toadstool: 14,
+  bones: 15,
+  petal: 16,
+  iceFloe: 17,
 } as const;
+
+/** As flores, por lugar. A zero é a da folha desenhada à mão. */
+export const FLOWER = {
+  pink: 0,
+  daisy: 1,
+  tulip: 2,
+  cornflower: 3,
+  sunflower: 4,
+  snowdrop: 5,
+  desertBloom: 6,
+  bluebell: 7,
+  iris: 8,
+} as const;
+const MEADOW_FLOWERS = [
+  FLOWER.pink,
+  FLOWER.daisy,
+  FLOWER.tulip,
+  FLOWER.cornflower,
+  FLOWER.sunflower,
+] as const;
 
 export type PropKind = (typeof PROP)[keyof typeof PROP];
 
@@ -79,6 +108,52 @@ interface Rng {
 }
 
 /**
+ * O MESMO DETALHE, NO SOTAQUE DO LUGAR.
+ *
+ * O gerador continua pensando em "um tufo aqui, uma flor ali"; o que muda de um
+ * bioma para o outro é o que essas palavras querem dizer. Um tufo na serra é
+ * capim com geada, no deserto é palha — e, no mais das vezes, é nada. Devolve
+ * `null` quando ali não nasce.
+ */
+function localized(
+  kind: number,
+  biome: number,
+  variant: number,
+  rng: Rng,
+): readonly [number, number] | null {
+  const grass = kind === PROP.grassLow || kind === PROP.grassTall;
+  const litter = kind === PROP.fallenLeaf || kind === PROP.moss || kind === PROP.root;
+  switch (biome) {
+    case BIOME.snow:
+      if (grass) return rng.chance(0.42) ? [PROP.frostTuft, variant] : null;
+      if (kind === PROP.flower) return rng.chance(0.4) ? [PROP.flower, FLOWER.snowdrop] : null;
+      if (kind === PROP.lilyPad) return [PROP.iceFloe, variant];
+      if (litter || kind === PROP.reed || kind === PROP.shell) return null;
+      return [kind, variant];
+    case BIOME.desert:
+      if (grass) return rng.chance(0.34) ? [PROP.dryTuft, variant] : null;
+      if (kind === PROP.flower) return rng.chance(0.3) ? [PROP.flower, FLOWER.desertBloom] : null;
+      if (kind === PROP.log) return [PROP.bones, variant];
+      if (litter || kind === PROP.lilyPad) return null;
+      return [kind, variant];
+    case BIOME.forest:
+      if (grass && rng.chance(0.45)) return [PROP.fern, variant];
+      if (grass && rng.chance(0.12)) return [PROP.toadstool, variant];
+      if (kind === PROP.flower) return [PROP.flower, FLOWER.bluebell];
+      return [kind, variant];
+    case BIOME.wetland:
+      if (kind === PROP.grassLow && rng.chance(0.25)) return [PROP.grassTall, variant];
+      if (kind === PROP.flower) return [PROP.flower, FLOWER.iris];
+      return [kind, variant];
+    default:
+      if (kind === PROP.flower) {
+        return [PROP.flower, MEADOW_FLOWERS[variant % MEADOW_FLOWERS.length]!];
+      }
+      return [kind, variant];
+  }
+}
+
+/**
  * Gera o jardim.
  *
  * A vegetação nasce em **grupos** — clareiras floridas, trilhas de pedrinhas,
@@ -91,6 +166,7 @@ export function generateProps(
   width: number,
   height: number,
   seed: number,
+  biomes?: BiomeMap,
 ): Prop[] {
   const rng: Rng = createRng(seed ^ 0x9a2d1c);
   const props: Prop[] = [];
@@ -104,7 +180,14 @@ export function generateProps(
 
   const add = (kind: number, x: number, y: number, variant = 0): void => {
     if (x < 2 || y < 2 || x > width - 2 || y > height - 2) return;
-    props.push({ kind, x, y, variant, sway: 0, phase: rng.range(0, TAU) });
+    let what = kind;
+    let shape = variant;
+    if (biomes) {
+      const local = localized(kind, biomeAt(biomes, x, y), variant, rng);
+      if (!local) return;
+      [what, shape] = local;
+    }
+    props.push({ kind: what, x, y, variant: shape, sway: 0, phase: rng.range(0, TAU) });
   };
 
   const onLand = (x: number, y: number): boolean => !isWaterAt(terrain, x, y);
@@ -158,6 +241,24 @@ export function generateProps(
   // Raízes, musgo e folhas caídas dão a impressão de que a árvore está ali
   // há muito tempo.
   for (const piece of scenery) {
+    if (piece.kind === 'tree' && biomes && piece.variant === TREE.cherry) {
+      // Um tapete de pétalas, mais denso perto do tronco, e um anel de flores.
+      for (let i = 0; i < 110; i++) {
+        const angle = rng.range(0, TAU);
+        const reach = Math.pow(rng.next(), 0.7) * 92;
+        const x = piece.x + Math.cos(angle) * reach;
+        const y = piece.y + Math.sin(angle) * reach;
+        if (onLand(x, y)) add(PROP.petal, x, y, rng.int(3));
+      }
+      for (let i = 0; i < 34; i++) {
+        const angle = rng.range(0, TAU);
+        const reach = rng.range(70, 135);
+        const x = piece.x + Math.cos(angle) * reach;
+        const y = piece.y + Math.sin(angle) * reach;
+        if (onLand(x, y)) add(PROP.flower, x, y, rng.pick(MEADOW_FLOWERS));
+      }
+      continue;
+    }
     if (piece.kind === 'tree') {
       // Raízes coladas ao tronco: longe demais viram gravetos soltos.
       for (let i = 0; i < 2; i++) {

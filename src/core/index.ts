@@ -20,6 +20,8 @@ export {
 export { TINTIM } from './tintim';
 export * from './color';
 export * from './look';
+export * from './flora';
+export * from './noise';
 export { EGG_CRACK_AT } from './egg';
 export { TOOL, TOOL_COUNT, TOOL_NAMES, TOOL_HINTS, ICON, ICON_COUNT } from './tools';
 export type { ToolId } from './tools';

@@ -1,4 +1,4 @@
-import { TAU, clamp, createRng } from '@core';
+import { BIOME, TAU, clamp, createRng } from '@core';
 import { defineResource, type System } from '@engine';
 import { SceneryResource } from './scenery';
 import { TerrainResource } from './terrainResource';
@@ -6,6 +6,7 @@ import { isWaterAt } from './terrain';
 import { WeatherResource } from './weather';
 import { DayNightResource } from './dayNight';
 import { countFor } from './density';
+import { BiomeResource, biomeAt, type BiomeMap } from './biomes';
 
 export const AMBIENT_BUTTERFLY = 0;
 export const AMBIENT_BEE = 1;
@@ -15,6 +16,12 @@ export const AMBIENT_FISH = 4;
 export const AMBIENT_DRAGONFLY = 5;
 export const AMBIENT_FROG = 6;
 export const AMBIENT_FIREFLY = 7;
+// Os que só existem num jardim com lugares: cada um mora no seu.
+export const AMBIENT_HARE = 8;
+export const AMBIENT_PENGUIN = 9;
+export const AMBIENT_LIZARD = 10;
+export const AMBIENT_TURTLE = 11;
+export const AMBIENT_SQUIRREL = 12;
 
 export interface AmbientBeing {
   kind: number;
@@ -41,16 +48,74 @@ export const AmbientResource = defineResource<AmbientBeing[]>('Ambient');
 // borboletas, abelhas, pássaros, bichinhos, peixes, libélulas, rãs, vaga-lumes
 /** Quantos de cada tipo num mundo 1000×1000. */
 const COUNTS_BASE = [14, 8, 5, 4, 10, 6, 5, 22];
-const SPEEDS = [16, 26, 34, 30, 22, 40, 20, 14];
+const SPEEDS = [16, 26, 34, 30, 22, 40, 20, 14, 46, 13, 58, 6, 42];
+
+/**
+ * ONDE CADA UM MORA, quando o jardim tem lugares.
+ *
+ * Uma borboleta na neve não é um bug, é uma mentira pequena — e são as mentiras
+ * pequenas que fazem um lugar parecer pintado. Aqui a lebre é da serra, o
+ * lagarto é da areia, a rã é do brejo, e o jogador reconhece onde está pelo
+ * bicho que passa, antes de reparar no chão.
+ */
+const FAUNA: ReadonlyArray<{ kind: number; count: number; homes: readonly number[] }> = [
+  { kind: AMBIENT_BUTTERFLY, count: 16, homes: [BIOME.meadow, BIOME.forest] },
+  { kind: AMBIENT_BEE, count: 9, homes: [BIOME.meadow] },
+  { kind: AMBIENT_BIRD, count: 7, homes: [] },
+  { kind: AMBIENT_CRITTER, count: 3, homes: [BIOME.meadow] },
+  { kind: AMBIENT_FISH, count: 14, homes: [] },
+  { kind: AMBIENT_DRAGONFLY, count: 7, homes: [BIOME.meadow, BIOME.forest, BIOME.wetland] },
+  { kind: AMBIENT_FROG, count: 8, homes: [BIOME.wetland, BIOME.forest] },
+  { kind: AMBIENT_FIREFLY, count: 30, homes: [BIOME.forest, BIOME.wetland, BIOME.meadow] },
+  { kind: AMBIENT_HARE, count: 4, homes: [BIOME.snow] },
+  { kind: AMBIENT_PENGUIN, count: 6, homes: [BIOME.snow] },
+  { kind: AMBIENT_LIZARD, count: 5, homes: [BIOME.desert] },
+  { kind: AMBIENT_TURTLE, count: 4, homes: [BIOME.wetland] },
+  { kind: AMBIENT_SQUIRREL, count: 5, homes: [BIOME.forest] },
+];
+const homesOf = (kind: number): readonly number[] =>
+  FAUNA.find((entry) => entry.kind === kind)?.homes ?? [];
+
+/** Quem anda no chão, e portanto não atravessa lago. */
+const walks = (kind: number): boolean =>
+  kind === AMBIENT_CRITTER || (kind >= AMBIENT_HARE && kind <= AMBIENT_SQUIRREL);
 
 export function createAmbient(
   width: number,
   height: number,
   seed: number,
   isWater?: (x: number, y: number) => boolean,
+  biomes?: BiomeMap,
 ): AmbientBeing[] {
   const rng = createRng(seed ^ 0xa11b1e);
   const beings: AmbientBeing[] = [];
+  if (biomes && isWater) {
+    const swims = (kind: number): boolean => kind === AMBIENT_FISH || kind === AMBIENT_DRAGONFLY;
+    for (const { kind, count, homes } of FAUNA) {
+      const howMany = countFor(count, width, height, 2);
+      for (let i = 0; i < howMany; i++) {
+        let x = width / 2;
+        let y = height / 2;
+        for (let tries = 0; tries < 900; tries++) {
+          x = rng.range(20, width - 20);
+          y = rng.range(20, height - 20);
+          if (homes.length > 0 && !homes.includes(biomeAt(biomes, x, y))) continue;
+          if (swims(kind) !== isWater(x, y)) continue;
+          // Rã e pinguim nascem na beira.
+          const shy = kind === AMBIENT_FROG || kind === AMBIENT_PENGUIN;
+          if (shy && tries < 700) {
+            const reach = kind === AMBIENT_FROG ? 20 : 55;
+            if (!isWater(x + reach, y) && !isWater(x - reach, y) && !isWater(x, y + reach))
+              continue;
+          }
+          break;
+        }
+        const phase = rng.range(0, TAU);
+        beings.push({ kind, x, y, vx: 0, vy: 0, phase, resting: 0, targetX: x, targetY: y });
+      }
+    }
+    return beings;
+  }
   for (let kind = 0; kind < COUNTS_BASE.length; kind++) {
     const howMany = countFor(COUNTS_BASE[kind]!, width, height, 2);
     for (let i = 0; i < howMany; i++) {
@@ -107,6 +172,7 @@ export const ambientSystem: System = {
     const cycle = world.getResource(DayNightResource);
     const night = cycle.darkness > 0.5;
     const inWater = (x: number, y: number): boolean => isWaterAt(terrain, x, y);
+    const biomes = world.hasResource(BiomeResource) ? world.getResource(BiomeResource) : null;
 
     for (const being of beings) {
       // Vaga-lumes só existem de noite; borboletas e abelhas, só de dia.
@@ -130,7 +196,14 @@ export const ambientSystem: System = {
             : being.kind === AMBIENT_FROG
               ? rng.range(2, 6)
               : rng.range(1.5, being.kind === AMBIENT_BIRD ? 7 : 4);
-        pickTarget(being, scenery, rng, config.width, config.height, raining, inWater);
+        const settled = biomes && pickHomeTarget(being, biomes, rng, config, inWater);
+        if (!settled) {
+          pickTarget(being, scenery, rng, config.width, config.height, raining, inWater);
+        }
+        if (being.kind === AMBIENT_TURTLE) being.resting = rng.range(3, 12);
+        if (being.kind === AMBIENT_LIZARD) being.resting = rng.range(2, 9);
+        if (being.kind === AMBIENT_PENGUIN) being.resting = rng.range(1, 6);
+        if (being.kind === AMBIENT_HARE) being.resting = rng.range(0.8, 5);
         continue;
       }
 
@@ -149,6 +222,44 @@ export const ambientSystem: System = {
     }
   },
 };
+
+/**
+ * O próximo passeio de quem tem casa: perto, no mesmo lugar, e em terra firme.
+ * Devolve falso para quem não tem casa (ou é da água) — esse segue a regra antiga.
+ */
+function pickHomeTarget(
+  being: AmbientBeing,
+  biomes: BiomeMap,
+  rng: { range(min: number, max: number): number },
+  world: { width: number; height: number },
+  inWater: (x: number, y: number) => boolean,
+): boolean {
+  const homes = homesOf(being.kind);
+  const wanders =
+    walks(being.kind) ||
+    being.kind === AMBIENT_BUTTERFLY ||
+    being.kind === AMBIENT_BEE ||
+    being.kind === AMBIENT_FIREFLY;
+  if (!wanders || homes.length === 0) return false;
+  const reach = walks(being.kind) ? 85 : 150;
+  for (let i = 0; i < 10; i++) {
+    const x = clamp(being.x + rng.range(-reach, reach), 6, world.width - 6);
+    const y = clamp(being.y + rng.range(-reach, reach), 6, world.height - 6);
+    if (!homes.includes(biomeAt(biomes, x, y))) continue;
+    // Quem anda não atravessa lago — nem o destino, nem o meio do caminho.
+    if (walks(being.kind)) {
+      let wet = false;
+      for (let t = 0.2; t <= 1 && !wet; t += 0.2) {
+        wet = inWater(being.x + (x - being.x) * t, being.y + (y - being.y) * t);
+      }
+      if (wet) continue;
+    }
+    being.targetX = x;
+    being.targetY = y;
+    return true;
+  }
+  return false;
+}
 
 function pickTarget(
   being: AmbientBeing,

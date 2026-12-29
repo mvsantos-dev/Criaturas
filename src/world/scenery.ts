@@ -1,4 +1,8 @@
 import {
+  BIOME,
+  BUSH,
+  ROCK,
+  TREE,
   createRng,
   tileCenterX,
   tileCenterY,
@@ -10,6 +14,7 @@ import {
   type Rng,
 } from '@core';
 import { defineResource } from '@engine';
+import { biomeAt, type BiomeMap } from './biomes';
 import { isWaterAt, type Terrain } from './terrain';
 
 /**
@@ -155,6 +160,8 @@ export function placeComputer(
   terrain: Terrain,
   width: number,
   height: number,
+  /** Casas em volta do meio que são de outra coisa — a cerejeira, por exemplo. */
+  keepOut = 0,
 ): SceneryPiece | null {
   const cols = tileCols(width);
   const rows = tileRows(height);
@@ -180,6 +187,7 @@ export function placeComputer(
         if (!free(col, row)) continue;
         if (demanding && !isolated(col, row)) continue;
         const distance = Math.hypot(col - midCol, row - midRow);
+        if (distance < keepOut) continue;
         if (!best || distance < best.distance) best = { col, row, distance };
       }
     }
@@ -197,11 +205,84 @@ export function placeComputer(
   return machine;
 }
 
+/**
+ * O QUE NASCE EM CADA LUGAR.
+ *
+ * Pesos, não receitas: a mata é cheia e o deserto é quase vazio, mas nos dois
+ * há árvore — porque é das árvores que cai fruta, e um lugar sem fruta não é
+ * difícil, é morto.
+ */
+interface Flora {
+  /** Fração das casas ocupadas. */
+  occupancy: number;
+  tree: readonly number[];
+  bush: readonly number[];
+  rock: readonly number[];
+  /** Sorteio do que a casa recebe. */
+  kinds: readonly SceneryKind[];
+}
+const FLORA: Record<number, Flora> = {
+  [BIOME.meadow]: {
+    occupancy: 0.2,
+    tree: [TREE.oak, TREE.fruitOak, TREE.fruitOak, TREE.birch],
+    bush: [BUSH.green, BUSH.green, BUSH.redMushroom],
+    rock: [ROCK.gray],
+    kinds: ['tree', 'tree', 'bush', 'bush', 'rock'],
+  },
+  [BIOME.forest]: {
+    occupancy: 0.8,
+    tree: [TREE.oak, TREE.oak, TREE.fruitOak, TREE.pine, TREE.pine, TREE.birch],
+    bush: [BUSH.fern, BUSH.fern, BUSH.redMushroom, BUSH.blueMushroom],
+    rock: [ROCK.mossy],
+    kinds: ['tree', 'tree', 'tree', 'bush', 'bush', 'rock'],
+  },
+  [BIOME.snow]: {
+    occupancy: 0.4,
+    tree: [TREE.snowyPine, TREE.snowyPine, TREE.snowyPine, TREE.deadwood],
+    bush: [BUSH.snowy],
+    rock: [ROCK.snowy, ROCK.snowy, ROCK.crystal],
+    kinds: ['tree', 'tree', 'tree', 'rock', 'bush'],
+  },
+  [BIOME.desert]: {
+    occupancy: 0.27,
+    tree: [TREE.cactus, TREE.cactus, TREE.cactus, TREE.deadwood],
+    bush: [BUSH.agave, BUSH.dry],
+    rock: [ROCK.sandstone],
+    kinds: ['tree', 'tree', 'rock', 'bush', 'bush'],
+  },
+  [BIOME.wetland]: {
+    occupancy: 0.44,
+    tree: [TREE.willow, TREE.willow, TREE.willow, TREE.deadwood],
+    bush: [BUSH.fern, BUSH.blueMushroom, BUSH.green],
+    rock: [ROCK.mossy],
+    kinds: ['tree', 'tree', 'bush', 'bush', 'rock'],
+  },
+};
+/** À beira d'água do deserto só há uma árvore possível. */
+const OASIS_TREE = TREE.palm;
+/** Casas em volta da cerejeira que ficam vazias: ela é para ser vista de longe. */
+export const LANDMARK_CLEARING = 2;
+
+/** O que se planta neste ponto — a semente que o jogador enterra pergunta isto. */
+export function treeVariantFor(
+  biomes: BiomeMap | null,
+  x: number,
+  y: number,
+  dice: number,
+): number {
+  if (!biomes) return TREE.fruitOak + 1;
+  const { tree } = FLORA[biomeAt(biomes, x, y)]!;
+  // Ninguém planta uma árvore morta.
+  const alive = tree.filter((variant) => variant !== TREE.deadwood);
+  return alive[Math.floor(dice * alive.length) % alive.length]!;
+}
+
 export function generateScenery(
   terrain: Terrain,
   width: number,
   height: number,
   seed: number,
+  biomes?: BiomeMap,
 ): SceneryPiece[] {
   const rng: Rng = createRng(seed ^ 0x51ce7e);
   const cols = tileCols(width);
@@ -231,10 +312,37 @@ export function generateScenery(
     !occupied(col, row - 1) &&
     !occupied(col, row + 1);
 
-  const place = (kind: SceneryKind, col: number, row: number): void => {
-    pieces.push(makePiece(kind, col, row, rng.int(4), rng.range(8, 40)));
+  const place = (kind: SceneryKind, col: number, row: number, shore = false): void => {
+    let variant = rng.int(4);
+    if (biomes && kind !== 'computer') {
+      const biome = biomeAt(biomes, tileCenterX(col), tileCenterY(row));
+      variant =
+        shore && kind === 'tree' && biome === BIOME.desert
+          ? OASIS_TREE
+          : rng.pick(FLORA[biome]![kind]);
+    }
+    pieces.push(makePiece(kind, col, row, variant, rng.range(8, 40)));
     taken[row * cols + col] = 1;
   };
+  /** O que o lugar daquela casa costuma receber; sem biomas, vale a regra antiga. */
+  const floraOf = (col: number, row: number): Flora | null =>
+    biomes ? FLORA[biomeAt(biomes, tileCenterX(col), tileCenterY(row))]! : null;
+
+  // ---- A cerejeira --------------------------------------------------------
+  // Uma só, no meio do campo, sozinha. Todo lugar de que se tem saudade tem uma
+  // árvore que é DAQUELE lugar; esta é a deste. A primeira nasce à sombra dela.
+  if (biomes) {
+    const col = Math.floor(cols / 2);
+    const row = Math.floor(rows / 2);
+    if (tileOnLand(terrain, col, row)) {
+      pieces.push(makePiece('tree', col, row, TREE.cherry, 20));
+      for (let r = row - LANDMARK_CLEARING; r <= row + LANDMARK_CLEARING; r++) {
+        for (let c = col - LANDMARK_CLEARING; c <= col + LANDMARK_CLEARING; c++) {
+          if (c >= 0 && r >= 0 && c < cols && r < rows) taken[r * cols + c] = 1;
+        }
+      }
+    }
+  }
 
   // ---- Primeiro a margem -----------------------------------------------
   // A copa debruçada sobre a água é o que aparece de cabeça para baixo nela.
@@ -246,7 +354,7 @@ export function generateScenery(
       if (tileOnLand(terrain, col, row + 1)) continue; // a casa da frente não é água
       if (!isolated(col, row)) continue;
       if (!rng.chance(SHORE_CHANCE)) continue;
-      place(rng.chance(0.65) ? 'tree' : 'bush', col, row);
+      place(rng.chance(0.65) ? 'tree' : 'bush', col, row, true);
     }
   }
 
@@ -256,8 +364,9 @@ export function generateScenery(
     for (let col = 0; col < cols; col++) {
       if (occupied(col, row) || !tileOnLand(terrain, col, row)) continue;
       if (!isolated(col, row)) continue;
-      if (!rng.chance(OCCUPANCY)) continue;
-      place(rng.pick(kinds), col, row);
+      const flora = floraOf(col, row);
+      if (!rng.chance(flora?.occupancy ?? OCCUPANCY)) continue;
+      place(rng.pick(flora?.kinds ?? kinds), col, row);
     }
   }
 

@@ -124,6 +124,130 @@ export function makeAmbientTextures(): Texture[][] {
     return b.toTexture();
   };
 
+  // --- A FAUNA DE CADA LUGAR ---------------------------------------------------
+  // Desenhada em letras: num bicho de doze pixels cada um deles é uma decisão, e
+  // uma elipse não decide nada. Dois quadros: andando e parado.
+  const stamp = (rows: readonly string[], ink: Record<string, number>): Texture => {
+    const b = new PixelBuffer(Math.max(...rows.map((row) => row.length)), rows.length);
+    rows.forEach((row, y) =>
+      [...row].forEach((ch, x) => {
+        const rgb = ink[ch];
+        if (rgb !== undefined) b.set(x, y, rgb);
+      }),
+    );
+    return b.toTexture();
+  };
+  const HARE = { w: 0xffffff, s: 0xc9d9ea, d: 0x8fa9c4, p: 0xf2b6c4, k: 0x2a2f3e };
+  const hare = [
+    stamp(
+      [
+        '.......w.w.',
+        '......wpwp.',
+        '...www.www.',
+        '.wwwwwwwkw.',
+        'wwwwwwwwwp.',
+        '.ssswwssw..',
+        'dd...d...d.',
+      ],
+      HARE,
+    ),
+    stamp(
+      [
+        '.......w.w.',
+        '......wpwp.',
+        '......wpwp.',
+        '..wwwwwwww.',
+        '.wwwwwwwkw.',
+        'wswwwwwwwp.',
+        '.sswwwsss..',
+        '..dd..dd...',
+      ],
+      HARE,
+    ),
+  ];
+  const PENGUIN = { k: 0x27304a, b: 0x3e4b6e, w: 0xffffff, s: 0xcfdcec, o: 0xf09a3a, e: 0x10141f };
+  const penguin = [
+    stamp(
+      [
+        '..kkk..',
+        '.kbkkk.',
+        '.kwwew.',
+        '.kwwwoo',
+        'kkwwwk.',
+        'kbwwwkk',
+        'k.wwwsk',
+        '.kwwws.',
+        '..sss..',
+        '.oo.oo.',
+      ],
+      PENGUIN,
+    ),
+    stamp(
+      [
+        '..kkk..',
+        '.kbkkk.',
+        '.kwwew.',
+        '.kwwwoo',
+        '.kwwwk.',
+        '.bwwwk.',
+        '.bwwwk.',
+        '.kwwws.',
+        '..sss..',
+        '.oo.oo.',
+      ],
+      PENGUIN,
+    ),
+  ];
+  const LIZARD = { g: 0xd98b3e, d: 0xa85f2a, l: 0xf0b264, k: 0x2b1c18 };
+  const lizard = [
+    stamp(
+      ['....d...d....', '..d..gggg.ggk', 'dd.gglglgglgg', '...ggggggg...', '....d...d....'],
+      LIZARD,
+    ),
+    stamp(
+      ['.....d.d.....', '.....gggg.ggk', 'dddgglglgglgg', '...ggggggg...', '.....d.d.....'],
+      LIZARD,
+    ),
+  ];
+  const TURTLE = { s: 0x5d7a3a, l: 0x86a552, d: 0x3b5226, g: 0x9ab86a, k: 0x20261a };
+  const turtle = [
+    stamp(
+      ['...llll....', '..lslsls...', '.lslslsls.g', '.ssdsdsdsgk', 'gddddddddg.', '.gg...gg...'],
+      TURTLE,
+    ),
+    stamp(
+      ['...llll....', '..lslsls...', '.lslslsls..', '.ssdsdsdsg.', '.dddddddgk.', '..gg.gg....'],
+      TURTLE,
+    ),
+  ];
+  const SQUIRREL = { r: 0xb5602c, l: 0xdc8c48, d: 0x7d3d1c, w: 0xf6dfc0, k: 0x24160f };
+  const squirrel = [
+    stamp(
+      [
+        '.ll........',
+        'lrrl...r...',
+        'lrrr..rrkr.',
+        '.rrr.rrrrw.',
+        '..rrrrrww..',
+        '...drrrw...',
+        '..dd...dd..',
+      ],
+      SQUIRREL,
+    ),
+    stamp(
+      [
+        '..lll......',
+        '.lrrrl..r..',
+        '.lrrrr.rrk.',
+        '..rrrrrrrw.',
+        '...rrrrw...',
+        '...rrrww...',
+        '...dd.dd...',
+      ],
+      SQUIRREL,
+    ),
+  ];
+
   return [
     [butterfly(true), butterfly(false)],
     [bee(true), bee(false)],
@@ -133,6 +257,11 @@ export function makeAmbientTextures(): Texture[][] {
     [dragonfly(true), dragonfly(false)],
     [frog(true), frog(false)],
     [firefly(true), firefly(false)],
+    hare,
+    penguin,
+    lizard,
+    turtle,
+    squirrel,
   ];
 }
 

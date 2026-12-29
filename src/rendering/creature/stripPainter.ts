@@ -1,15 +1,15 @@
+import { COAT, CREST, EARS, PATTERN, TAIL, blend, rampOf, type Look, type Ramp } from '@core';
 import {
-  COAT,
-  CREST,
-  EARS,
-  PATTERN,
-  TAIL,
-  blend,
-  rampOf,
-  type Look,
-  type Ramp,
-} from '@core';
-import { CELL_GAP, CELL_H, CELL_W, HEAD_H, HEAD_W, PART, TILT, type Pose, type Raster } from './pose';
+  CELL_GAP,
+  CELL_H,
+  CELL_W,
+  HEAD_H,
+  HEAD_W,
+  PART,
+  TILT,
+  type Pose,
+  type Raster,
+} from './pose';
 
 /**
  * O PINTOR DE CORPOS.
@@ -205,7 +205,8 @@ function drawEars(cell: Cell, pose: Pose, p: Paint): void {
   for (const ear of list) {
     let art = ear.art;
     // Orelha alta de filhote é mais curta, e murcha quando ela se encolhe.
-    const drop = (p.stage === STAGE.baby && art.length > 5 ? 2 : 0) + (pose.tilt === TILT.low ? 1 : 0);
+    const drop =
+      (p.stage === STAGE.baby && art.length > 5 ? 2 : 0) + (pose.tilt === TILT.low ? 1 : 0);
     if (drop > 0 && art.length - drop >= 2 && ear.foot < 3) {
       art = [art[0]!, ...art.slice(1 + drop)];
     }
@@ -386,7 +387,11 @@ function drawCoat(cell: Cell, pose: Pose, p: Paint): void {
   const { headX: hx, headY: hy } = pose;
   const right = hx + HEAD_W - 1;
   if (p.look.coat === COAT.fluffy) {
-    for (const [v, out] of [[2, 1], [4, 2], [5, 1]] as const) {
+    for (const [v, out] of [
+      [2, 1],
+      [4, 2],
+      [5, 1],
+    ] as const) {
       for (let k = 1; k <= out; k++) {
         cell.put(hx - k, hy + v, p.skin.light, p.skin.line);
         cell.put(right + k, hy + v, p.skin.shade, p.skin.line);
@@ -406,9 +411,11 @@ function drawCoat(cell: Cell, pose: Pose, p: Paint): void {
     }
     for (const u of [0, 1, 2, 4, 5, 6, 7, 9, 10, 11]) {
       cell.put(hx + u, hy - 1, wool.light, wool.line);
-      if (u === 1 || u === 5 || u === 6 || u === 10) cell.put(hx + u, hy - 2, wool.shine, wool.line);
+      if (u === 1 || u === 5 || u === 6 || u === 10)
+        cell.put(hx + u, hy - 2, wool.shine, wool.line);
     }
-    for (let u = 0; u < HEAD_W; u++) cell.put(hx + u, hy, u % 3 === 2 ? wool.shade : wool.base, wool.line);
+    for (let u = 0; u < HEAD_W; u++)
+      cell.put(hx + u, hy, u % 3 === 2 ? wool.shade : wool.base, wool.line);
   }
 }
 
@@ -417,7 +424,11 @@ function marked(p: Paint, u: number, v: number): boolean {
   switch (p.look.pattern) {
     case PATTERN.spots:
       // A mancha no olho é o que se reconhece de longe; as outras acompanham.
-      return (u >= 6 && u <= 10 && v <= 3) || (u <= 1 && v >= 4 && v <= 5) || (v >= 7 && (u + v) % 5 === 0);
+      return (
+        (u >= 6 && u <= 10 && v <= 3) ||
+        (u <= 1 && v >= 4 && v <= 5) ||
+        (v >= 7 && (u + v) % 5 === 0)
+      );
     case PATTERN.stripes:
       return (
         (v === 0 && (u === 3 || u === 5 || u === 6 || u === 8)) ||
@@ -624,7 +635,11 @@ export function paintStrip(
   cut: number = CELL_W,
 ): Raster {
   const width = CELL_OUT_W * poses.length;
-  const out: Raster = { width, height: CELL_OUT_H, data: new Uint8ClampedArray(width * CELL_OUT_H * 4) };
+  const out: Raster = {
+    width,
+    height: CELL_OUT_H,
+    data: new Uint8ClampedArray(width * CELL_OUT_H * 4),
+  };
   poses.forEach((pose, i) => paintFrame(out, i, strip, i, pose, look, stage, cut));
   return out;
 }

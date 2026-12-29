@@ -16,7 +16,15 @@ import { BREATHE, FRAME, RUN_CYCLE, WALK_CYCLE, frameFor } from './textures/tint
  * o único defeito que este projeto não pode ter.
  */
 
-const base = { mood: 0, pose: POSE.none, moving: false, speed: 0, carrying: false, step: 0, breath: 0 };
+const base = {
+  mood: 0,
+  pose: POSE.none,
+  moving: false,
+  speed: 0,
+  carrying: false,
+  step: 0,
+  breath: 0,
+};
 
 describe('a folha conta o que a criatura está sentindo', () => {
   it('parada e sem nada acontecendo, ela RESPIRA', () => {
@@ -28,7 +36,9 @@ describe('a folha conta o que a criatura está sentindo', () => {
   });
 
   it('andando, percorre o ciclo de passos; correndo, o de corrida', () => {
-    const walked = WALK_CYCLE.map((_, i) => frameFor({ ...base, moving: true, speed: 20, step: i }));
+    const walked = WALK_CYCLE.map((_, i) =>
+      frameFor({ ...base, moving: true, speed: 20, step: i }),
+    );
     expect(walked).toEqual([...WALK_CYCLE]);
     // O ciclo dá a volta: o passo 4 é o mesmo que o passo 0.
     expect(frameFor({ ...base, moving: true, speed: 20, step: 4 })).toBe(WALK_CYCLE[0]);
@@ -94,7 +104,14 @@ describe('a folha conta o que a criatura está sentindo', () => {
     for (let mood = 0; mood < 13; mood++) {
       for (let pose = 0; pose < 19; pose++) {
         for (const moving of [false, true]) {
-          const frame = frameFor({ ...base, mood, pose, moving, speed: moving ? 40 : 0, breath: 1.7 });
+          const frame = frameFor({
+            ...base,
+            mood,
+            pose,
+            moving,
+            speed: moving ? 40 : 0,
+            breath: 1.7,
+          });
           expect(frame, `humor ${mood} pose ${pose}`).toBeGreaterThanOrEqual(0);
           expect(frame, `humor ${mood} pose ${pose}`).toBeLessThan(42);
         }

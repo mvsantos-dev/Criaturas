@@ -1,6 +1,7 @@
-import { TAU, type Rng } from '@core';
+import { BIOME, TAU, type Rng } from '@core';
 import type { TileGrid } from '@engine';
 import { countFor } from './density';
+import { biomeAt, type BiomeMap } from './biomes';
 
 export const GROUND = 0;
 export const WATER = 1;
@@ -27,12 +28,67 @@ const countWater = (cells: Uint8Array): number => {
   return total;
 };
 
+/**
+ * A água de cada lugar.
+ *
+ * O campo tem um lago de verdade, perto do meio: é onde a primeira nasce, e ela
+ * tem de poder beber. O brejo são muitas poças; a serra tem dois lagos de
+ * degelo; no deserto há um oásis só — e é essa falta, mais que o calor, que faz
+ * dele um lugar difícil.
+ */
+const PONDS: ReadonlyArray<{ kind: number; count: number; min: number; max: number }> = [
+  { kind: BIOME.meadow, count: 2, min: 58, max: 84 },
+  { kind: BIOME.forest, count: 3, min: 48, max: 76 },
+  { kind: BIOME.snow, count: 3, min: 54, max: 92 },
+  { kind: BIOME.desert, count: 2, min: 42, max: 58 },
+  { kind: BIOME.wetland, count: 7, min: 38, max: 66 },
+];
+/** Terra firme entre dois lagos: dois lagos encostados partem o jardim em dois. */
+const POND_GAP = 46;
+/** E entre o lago e a borda do mundo, pela mesma razão. */
+const EDGE_GAP = 60;
+
+function placePonds(
+  width: number,
+  height: number,
+  rng: Rng,
+  biomes: BiomeMap,
+): Array<{ x: number; y: number; radius: number }> {
+  const ponds: Array<{ x: number; y: number; radius: number }> = [];
+  // O primeiro não é sorteado: fica a um passeio curto da cerejeira.
+  const angle = rng.range(0, TAU);
+  ponds.push({
+    x: width / 2 + Math.cos(angle) * 205,
+    y: height / 2 + Math.sin(angle) * 205,
+    radius: 96,
+  });
+  for (const plan of PONDS) {
+    const count = Math.max(1, Math.round((plan.count * width * height) / 1_700_000));
+    for (let placed = 0, tries = 0; placed < count && tries < 400; tries++) {
+      const radius = rng.range(plan.min, plan.max);
+      const x = rng.range(EDGE_GAP + radius, width - EDGE_GAP - radius);
+      const y = rng.range(EDGE_GAP + radius, height - EDGE_GAP - radius);
+      if (biomeAt(biomes, x, y) !== plan.kind) continue;
+      // A clareira da cerejeira fica seca.
+      if (Math.hypot(x - width / 2, y - height / 2) < radius + 90) continue;
+      const clear = ponds.every(
+        (other) => Math.hypot(other.x - x, other.y - y) > (other.radius + radius) * 1.18 + POND_GAP,
+      );
+      if (!clear) continue;
+      ponds.push({ x, y, radius });
+      placed += 1;
+    }
+  }
+  return ponds;
+}
+
 /** Gera um terreno com alguns lagos circulares, de forma determinística (via RNG). */
 export function generateTerrain(
   width: number,
   height: number,
   cellSize: number,
   rng: Rng,
+  biomes?: BiomeMap,
 ): Terrain {
   const cols = Math.max(1, Math.ceil(width / cellSize));
   const rows = Math.max(1, Math.ceil(height / cellSize));
@@ -46,10 +102,10 @@ export function generateTerrain(
    * grade, vira uma escadinha simétrica que denuncia na hora que aquilo é um
    * programa desenhando.
    */
-  const digPond = (): void => {
-    const centerX = rng.range(cols * 0.15, cols * 0.85);
-    const centerY = rng.range(rows * 0.15, rows * 0.85);
-    const radius = rng.range(POND_MIN_RADIUS, POND_MAX_RADIUS) / cellSize;
+  const digPond = (spot?: { x: number; y: number; radius: number }): void => {
+    const centerX = spot ? spot.x / cellSize : rng.range(cols * 0.15, cols * 0.85);
+    const centerY = spot ? spot.y / cellSize : rng.range(rows * 0.15, rows * 0.85);
+    const radius = (spot?.radius ?? rng.range(POND_MIN_RADIUS, POND_MAX_RADIUS)) / cellSize;
 
     // Três ondulações de frequências diferentes dão um contorno irregular sem
     // parecer ruído puro.
@@ -58,7 +114,11 @@ export function generateTerrain(
     // de água e não acha mais a saída.
     const waveA = { freq: 2 + rng.int(2), phase: rng.range(0, TAU), depth: rng.range(0.06, 0.13) };
     const waveB = { freq: 4 + rng.int(3), phase: rng.range(0, TAU), depth: rng.range(0.03, 0.07) };
-    const waveC = { freq: 7 + rng.int(4), phase: rng.range(0, TAU), depth: rng.range(0.015, 0.035) };
+    const waveC = {
+      freq: 7 + rng.int(4),
+      phase: rng.range(0, TAU),
+      depth: rng.range(0.015, 0.035),
+    };
 
     const reach = Math.ceil(radius * 1.4);
     for (let y = Math.floor(centerY - reach); y <= centerY + reach; y++) {
@@ -78,6 +138,11 @@ export function generateTerrain(
       }
     }
   };
+
+  if (biomes) {
+    for (const spot of placePonds(width, height, rng, biomes)) digPond(spot);
+    return { cols, rows, cellSize, cells };
+  }
 
   const minPonds = countFor(MIN_PONDS_BASE, width, height, 2);
   const maxPonds = countFor(MAX_PONDS_BASE, width, height, 3);
