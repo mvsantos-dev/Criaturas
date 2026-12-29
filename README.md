@@ -22,25 +22,46 @@ onde vivem vai mudando o corpo delas.
   uma amiga. Quem ainda não entende as palavras entende o corpo.
 - **Ofícios**: elas descobrem para que serve um graveto ou uma semente, e ensinam
   umas às outras. Também aprendem olhando você.
-- **O jardim espera**: ele se guarda sozinho neste navegador e fica parado
-  enquanto você está fora.
+- **Um computador como o de 1996**: a tela mostra um verbo, você aperta para repetir,
+  e quem está na frente tenta dizer. Sai torto; você repete até sair certo.
+- **Dá para ser cruel, e elas não esquecem**: pedra que cai do céu, tapa, rugido, uma
+  fera. Quem apanha aprende o que não fazer; quem apanha demais obedece por pavor.
+- **Corpo de verdade**: hormônios, venenos, três doenças, cinco ervas que curam — e
+  imunidade que se lembra.
+- **Os trasgos**, o outro povo: moram no brejo, roubam comida e ovo, batem em quem
+  está só. E dá para ensinar um deles a ser outra coisa.
+- **Laços**: amizade, rivalidade e admiração têm começo, motivo e fim.
+- **Um mundo coberto de névoa**, que elas abrem andando. Cada lugar traz máquinas:
+  vitrola, balanço, fogueira, chocadeira, portais.
+- **Mutações raras**, ovos que se esperam, uma enciclopédia que só escreve o que você
+  viu, e a vida de cada uma contada por ela.
+- **Laboratório**: um fio de pelo basta para combinar genes, até de quem já morreu.
+- **Correio**: uma criatura cabe num link ou numa figura, e vai morar no jardim de outra
+  pessoa. Volta com carimbos e sotaque.
+- **Mods**: comidas, presentes, nomes, palavras e regras num arquivo de texto, sem
+  código. O manual é [`docs/MODS.md`](./docs/MODS.md).
+- **O jardim espera**: ele se guarda sozinho neste navegador. Enquanto você está fora
+  anda um pouco, conta o que houve quando você volta, e ninguém morre sem você.
 
-| Gesto                              | O que faz                                  |
-| ---------------------------------- | ------------------------------------------ |
-| tocar numa criatura                | abre o painel dela                         |
-| com o coração, passar devagar nela | carinho (ou calor, se for um ovo)          |
-| `1` a `8`                          | escolhe o que está na sua mão              |
-| `Q` a `P`                          | escolhe um poder                           |
-| botão direito                      | manda quem está escolhida fazer algo ali   |
-| arrastar um objeto                 | plantar, esconder, dar na mão, arremessar  |
-| arrastar no chão                   | escolhe um grupo; tocar no chão manda ir   |
-| setas, ou tocar no mapinha         | passeia pela ilha                          |
-| `F`                                | acompanha quem está no painel              |
-| `N`                                | visita a próxima criatura                  |
-| `esc`                              | larga o que está na mão, depois a seleção  |
-| `H`                                | o livro: história, árvore da vida, jardins |
-| `espaço`, `+`, `-`                 | pausa, acelera, desacelera                 |
-| `M`                                | som                                        |
+| Gesto                              | O que faz                                 |
+| ---------------------------------- | ----------------------------------------- |
+| tocar numa criatura                | abre o painel dela                        |
+| com o coração, passar devagar nela | carinho (ou calor, se for um ovo)         |
+| `1` a `8`                          | escolhe o que está na sua mão             |
+| `Q` a `P`                          | escolhe um poder                          |
+| `Z` `X` `C` `V`                    | pedra, tapa, rugido, fera                 |
+| `A`, `B`                           | os remédios, a caixa de máquinas          |
+| botão direito                      | manda quem está escolhida fazer algo ali  |
+| arrastar um objeto                 | plantar, esconder, dar na mão, arremessar |
+| arrastar no chão                   | escolhe um grupo; tocar no chão manda ir  |
+| setas, ou tocar no mapinha         | passeia pela ilha                         |
+| `F`                                | acompanha quem está no painel             |
+| `N`                                | visita a próxima criatura                 |
+| `esc`                              | larga o que está na mão, depois a seleção |
+| `H`                                | o livro: história, famílias, enciclopédia |
+| `L`, `K`, `J`                      | laboratório, correio, mods                |
+| `espaço`, `+`, `-`                 | pausa, acelera, desacelera                |
+| `M`                                | som                                       |
 
 `?seed=42` no endereço abre um jardim de visita, que não é guardado.
 

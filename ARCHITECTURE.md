@@ -734,6 +734,86 @@ quatro, conversa. É a recompensa de ensinar.
 A voz que se ouve (`audio/soundscape.ts`) sai do corpo: tamanho, orelhas e genes
 decidem altura e timbre. Filhas soam parecido com as mães.
 
+### Bater também ensina
+
+O jogo de 1996 deixava ser cruel, e era isso que dava peso a ser gentil. Pedra, tapa,
+rugido e fera (`stones`, `terror`, `beast`) seguem três regras:
+
+- **Nenhum é um botão de dano.** Uma pedra é uma pedra: prender alguém é pôr pedras em
+  volta, e "estar presa" é uma coisa que ELA descobre (`captivity`). A mesma roda de
+  pedras protege da fera, porque a fera também não atravessa pedra.
+- **Carinho e tapa julgam a ÚLTIMA coisa que ela fez**, se for na hora. É o único jeito de
+  ensinar comportamento, e erra quem demora.
+- **Medo passa; pavor tem dono** (`dread`). Quem tem pavor obedece, e nunca mais encosta
+  a cabeça na sua mão por vontade própria até ele gastar. Funciona, e é triste: as duas
+  coisas são de propósito.
+
+### O computador ensina verbos, você ensina nomes
+
+`computer` copia o de _Creatures_: desenho, palavra, repetir, trocar, escrever outra. Os
+catorze primeiros verbos são os catorze do original. Nome de coisa a máquina não ensina:
+isso é apontar. A palavra que você reescreve vale no jardim inteiro (`vocabulary`), e quem
+já sabia a antiga reaprende.
+
+### Um sentimento de cada vez
+
+Fome, sono, medo, tédio, solidão e dor correm juntos, mas `felt` escolhe UM, e é ele que
+decide o desenho no balão, o som e a linha na ficha. Três lugares contando histórias
+diferentes seria pior que nenhum.
+
+### O sangue fica no meio
+
+Entre a causa e o efeito há uma substância (`blood`, `core/chemistry`). O susto solta
+adrenalina, e é ela que faz correr; o cogumelo deixa um veneno, e é ele que cobra. Por isso
+há o que fazer no meio: erva, estômago forte, imunidade. Só existe substância que muda algo
+que se VÊ. Doença e defesa são dois bichos que crescem um atrás do outro, e a defesa lembra.
+
+### Os trasgos não são criaturas
+
+O outro povo (`trasgos`) tem nome, genes, manias que se educam — e **não** tem o componente
+`Creature`. Vinte sistemas perguntam "quem é do jardim?", e a resposta não pode mudar.
+
+### Laço é entre duas
+
+Gostar é um número na memória de UMA. Amizade e rivalidade (`ties`) só existem se as duas
+quiserem, têm data e podem acabar. Rivalidade precisou de motivo: medido, setenta criaturas
+tinham cem amizades e nenhuma briga, porque não havia o que disputar. Agora há três coisas:
+a mesma fruta, a mesma amiga, o meu canto.
+
+### O que o jogador ainda não tem
+
+- **Névoa** (`regions`): quatro dos cinco lugares começam cobertos, e quem abre são elas,
+  estando lá. Cada um deixa máquinas na caixa (`machines`, `stock`).
+- **Raridade** (`genetics/rarity`): escondida no genoma como recessiva, aparece no neto. Ovo
+  de rara demora quase o dobro: um ovo atrasado é a melhor propaganda dele.
+- **Enciclopédia** (`discoveries`): o que ninguém viu é um ponto de interrogação com pista.
+- **Ausência** (`absence`): um minuto lá para cada seis aqui, no máximo um dia. Ninguém
+  morre sem você.
+
+### O laboratório, e por que ninguém morre nele
+
+No original a máquina de juntar genes matava as duas criaturas. Aqui basta um fio de pelo
+(`lab`, `genetics/splice`), que não envelhece: quem morreu na terceira geração pode ser avó
+na trigésima. Escolher um gene a dedo é possível e custa tempo de ovo.
+
+### O que vem de fora não é de confiança
+
+Duas portas deixam entrar coisa escrita por outra pessoa, e as duas têm o mesmo desenho:
+
+- **O correio** (`core/parcel`, `passport`, `mail`). Não há servidor: a criatura inteira
+  cabe em uns trezentos caracteres, num link ou escondida no PNG do cartão. O leitor devolve
+  número à faixa, descarta letra que nome não tem e som que a boca delas não faz.
+- **Os mods** (`core/mod`, `world/mods`, `simulation/mods`). Um mod é DADO: não há `eval`,
+  nem função, nem endereço para buscar. A leitura não para no primeiro erro, porque quem
+  escreve é gente; ela aproveita o que dá e diz, em português, o que não entendeu.
+
+Um mod mora dentro do jardim que o tem, e cada coisa dele ganha um número de objeto que não
+muda: é por esse número que uma criatura lembra que gosta. Sem mod nenhum, nenhum sorteio a
+mais acontece, e o jardim é, tique a tique, o de sempre (`app/mods.test.ts`).
+
+E há a terceira porta, que somos nós: sílaba sorteada cai em ofensa com frequência. Tudo que
+uma boca inventa passa por `core/rude`.
+
 ### Guardar é não mudar nada
 
 A prova de que o save funciona não é o jardim reaberto se parecer com o fechado: é
@@ -743,8 +823,8 @@ a ordem dos armazéns e o estado do acaso.
 
 - Reabrir é criar um jardim novo com a mesma semente e pôr o guardado por cima. O
   que a versão nova tem e o registro não tinha já nasce no lugar.
-- Enquanto você está fora o tempo não passa. Um jardim que mata bichos porque você
-  foi dormir vira obrigação.
+- Enquanto você está fora o tempo quase não passa, e ninguém morre. Um jardim que mata
+  bichos porque você foi dormir vira obrigação.
 - Um registro que não abre fica onde está; o jogo nunca escreve por cima do que não
   entendeu.
 - Duas abas: a primeira tem a tranca (`navigator.locks`) e guarda; a outra avisa.
@@ -757,7 +837,7 @@ Registrado aqui para não se perder, na ordem em que muda mais a experiência:
   nascimento; deveriam derivar lentamente conforme o que a criatura vive.
 - **Emoções que faltam**: vergonha, ansiedade, amor, ciúmes, nojo.
 - **Estações do ano.** Há dia/noite e chuva; falta o ano inteiro.
-- **Genoma maior.** São 26 genes; a filosofia pede centenas, e nenhum puramente
+- **Genoma maior.** São 30 genes; a filosofia pede centenas, e nenhum puramente
   cosmético.
 - **O cursor mudando por gesto** (mão aberta, fechada, carinho, empurrão, apontar).
 - **Levar um jardim para outro navegador.** O save mora no navegador em que foi

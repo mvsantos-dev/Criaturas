@@ -590,9 +590,10 @@ export const useUiStore = create<UiState>((set) => ({
   setBroods: (broods) => set({ broods }),
   setComeback: (comeback) => set({ comeback }),
   setRival: (rival) => set({ rival }),
-  setLab: (lab) => set({ lab }),
-  setMail: (mail) => set({ mail }),
-  setMods: (mods) => set({ mods }),
+  // Uma janela por vez: abrir uma fecha as outras duas.
+  setLab: (lab) => set(lab ? { lab, mail: null, mods: null } : { lab }),
+  setMail: (mail) => set(mail ? { mail, lab: null, mods: null } : { mail }),
+  setMods: (mods) => set(mods ? { mods, lab: null, mail: null } : { mods }),
   nextMoment: () => set((state) => ({ moments: state.moments.slice(1) })),
   setSpeech: (speech) => set((state) => ({ speech: { ...state.speech, ...speech } })),
 }));

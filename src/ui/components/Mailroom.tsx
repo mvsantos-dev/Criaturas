@@ -17,8 +17,11 @@ import { whenOf } from './when';
  */
 type Desk = 'send' | 'take' | 'away';
 
+/** Dentro de outra página o endereço não é o do jogo, e um link levaria a lugar nenhum. */
+const framed = window.self !== window.top;
 const linkOf = (code: string): string =>
-  `${window.location.origin}${window.location.pathname}#visita=${code}`;
+  framed ? code : `${window.location.origin}${window.location.pathname}#visita=${code}`;
+const THE_LINK = framed ? 'o código' : 'o link';
 
 export function MailButton() {
   const open = useUiStore((state) => state.mail !== null);
@@ -279,7 +282,7 @@ function Postcard({
       />
       <div className="mail__ways">
         <button type="button" className="pixbtn pixbtn--word lab__go" onClick={() => void copy()}>
-          {done === 'copied' ? 'link copiado' : 'copiar o link'}
+          {done === 'copied' ? 'copiado' : `copiar ${THE_LINK}`}
         </button>
         <button type="button" className="pixbtn pixbtn--word" onClick={save}>
           {done === 'saved' ? 'cartão baixado' : 'baixar o cartão'}
@@ -499,7 +502,7 @@ function Away({ sent }: { sent: readonly LetterView[] }) {
                   .catch(() => setSaid(linkOf(one.code)))
               }
             >
-              {copied === one.uid ? 'copiado' : 'copiar o link'}
+              {copied === one.uid ? 'copiado' : `copiar ${THE_LINK}`}
             </button>
             <button
               type="button"
