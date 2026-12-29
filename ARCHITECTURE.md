@@ -57,7 +57,7 @@ verificada automaticamente pelo ESLint (`eslint-plugin-boundaries`).
 
 | Módulo         | Responsabilidade                                                                 | Depende de                         |
 | -------------- | -------------------------------------------------------------------------------- | ---------------------------------- |
-| **core**       | Math (vetores 2D), RNG semeado, spatial hash, grade do tabuleiro, memória associativa e vocabulário | nada                               |
+| **core**       | Math (vetores 2D), RNG semeado, spatial hash, tabuleiro, memória, vocabulário, e o corpo e o rosto das criaturas (`figure`, `faces`) | nada                               |
 | **engine**     | ECS (entidades/componentes/sistemas), loop de timestep fixo, snapshots           | core                               |
 | **world**      | Terreno, recursos, plantas, clima, temperatura, dia/noite, estações              | core, engine                       |
 | **creatures**  | Componentes de criatura e blueprint de montagem                                  | core, engine                       |
@@ -65,7 +65,7 @@ verificada automaticamente pelo ESLint (`eslint-plugin-boundaries`).
 | **ai**         | Interface `Brain` (percepção→intenção) e implementações plugáveis                | core, engine, creatures            |
 | **simulation** | Sistemas que aplicam as regras a cada tick; define o snapshot                    | core, engine, world, creatures, genetics, ai |
 | **rendering**  | Adapter PixiJS: desenha o snapshot, câmera, interpolação, pooling de sprites     | core, engine, assets               |
-| **audio**      | Música de fundo (e, adiante, a voz sintetizada das criaturas)                     | core, assets                       |
+| **audio**      | Música, som de cada lugar e voz das criaturas, tudo sintetizado menos a música     | core, assets                       |
 | **ui**         | React + Zustand: HUD, inspetor, painéis, controles                               | core, engine, simulation           |
 | **save**       | Serialização e persistência em IndexedDB (inclui a seed)                          | core, engine, world                |
 | **app**        | Composition root: instancia e conecta tudo                                        | todas                              |
@@ -574,6 +574,58 @@ vista; morrendo de sede, ela sabe atravessar o jardim. Com isso o jardim deixou
 de encolher no primeiro minuto: a população **cresce** de 34 para ~60 em trinta
 minutos, e a companhia subiu de 92% para 96–99%.
 
+### Cinco lugares, e o corpo que cada um escolhe
+
+Num gramado igual de ponta a ponta não há motivo para ninguém ser diferente. O
+mapa ganhou quatro cantos em volta do campo (`world/biomes.ts`), e o que os
+separa, para uma criatura, é a TEMPERATURA.
+
+A pressão é uma só, em `simulation/climate.ts`: pelo esquenta, pele nua refresca,
+e quem passa frio ou calor demais **não se reproduz**. Ninguém é proibido de ir a
+lugar nenhum e ninguém é escolhido; só vai sobrando mais de quem combina. Medido
+em uma hora de jardim: de dez a quinze povos, com as peludas concentradas na
+serra.
+
+`simulation/lineages.ts` dá nome a uma forma quando quatro criaturas vivas a têm,
+e guarda de qual forma ela saiu. É a árvore da vida do livro.
+
+### Um corpo só, desenhado num lugar só
+
+`core/figure.ts` desenha a criatura a partir do `Look` (o que o genoma diz do
+corpo). O jardim, o ovo e o retrato do painel usam a mesma função, e por isso não
+há como mostrarem bichos diferentes. O gesto continua vindo da folha: `pose.ts` lê
+onde está a cabeça e as mãos em cada quadro, e a figura é vestida ali.
+
+**A cara é a original, e isso é regra.** Cor chapada, sem contorno, sem sombreado,
+olho de três por três. Já se tentou dar volume a ela, e o autor pediu de volta. O
+que cresceu foi a emoção: a folha tinha o mesmo rosto para triste, bravo, doente e
+comendo; `core/faces.ts` tem vinte e um, no mesmo traço. Um teste compara o
+ancestral com a folha, pixel por pixel.
+
+### A voz de dentro
+
+`simulation/innerVoice.ts` responde o que ela quer dizer, e o que muda é se ela
+CONSEGUE: sem palavra nenhuma aparece o gesto; com a palavra certa, ela pede; com
+quatro, conversa. É a recompensa de ensinar.
+
+A voz que se ouve (`audio/soundscape.ts`) sai do corpo: tamanho, orelhas e genes
+decidem altura e timbre. Filhas soam parecido com as mães.
+
+### Guardar é não mudar nada
+
+A prova de que o save funciona não é o jardim reaberto se parecer com o fechado: é
+os dois viverem a MESMA vida depois. `app/garden.test.ts` vive dois minutos em cada
+um e exige igualdade. Isso obriga a guardar o que ninguém vê: a fila de ids livres,
+a ordem dos armazéns e o estado do acaso.
+
+- Reabrir é criar um jardim novo com a mesma semente e pôr o guardado por cima. O
+  que a versão nova tem e o registro não tinha já nasce no lugar.
+- Enquanto você está fora o tempo não passa. Um jardim que mata bichos porque você
+  foi dormir vira obrigação.
+- Um registro que não abre fica onde está; o jogo nunca escreve por cima do que não
+  entendeu.
+- Duas abas: a primeira tem a tranca (`navigator.locks`) e guarda; a outra avisa.
+
 ### O que a filosofia ainda cobra
 
 Registrado aqui para não se perder, na ordem em que muda mais a experiência:
@@ -582,19 +634,17 @@ Registrado aqui para não se perder, na ordem em que muda mais a experiência:
   nascimento; deveriam derivar lentamente conforme o que a criatura vive.
 - **Emoções que faltam**: vergonha, ansiedade, amor, ciúmes, nojo.
 - **Estações do ano.** Há dia/noite e chuva; falta o ano inteiro.
-- **Genoma maior.** São ~20 genes; a filosofia pede centenas, e nenhum
-  puramente cosmético.
-- **Carregar no colo** e o cursor mudando por gesto (mão aberta, fechada,
-  carinho, empurrão, apontar).
-- **Save/Load** (`src/save/` ainda vazio): um mundo que conta histórias por
-  centenas de horas precisa sobreviver a fechar a aba.
+- **Genoma maior.** São 26 genes; a filosofia pede centenas, e nenhum puramente
+  cosmético.
+- **O cursor mudando por gesto** (mão aberta, fechada, carinho, empurrão, apontar).
+- **Levar um jardim para outro navegador.** O save mora no navegador em que foi
+  feito; exportar para um arquivo é o passo que falta.
 
 ### Rumo à v1.0
 
 - GOAP (planejamento orientado a objetivos) sobre a camada de rotinas.
 - Redes neurais simples + Algoritmo Genético (o cérebro passa a evoluir no DNA).
 - Performance: simulação em Web Worker, pooling e spatial partitioning endurecidos.
-- Save/Load em IndexedDB (`src/save/` ainda vazio).
 
 ## 6. Forma de trabalho
 
