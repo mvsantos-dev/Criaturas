@@ -1,4 +1,4 @@
-import { BIOME_IN, WORD, WORD_TEXT, subjects } from '@core';
+import { BIOME_IN, WORD, subjects } from '@core';
 import { Transform, type World } from '@engine';
 import {
   Bio,
@@ -20,6 +20,8 @@ import { COWED, dreadOf } from './dread';
 import { PLEA, pleaOf } from './pleas';
 import { ROUTINE } from './routines';
 import { Plan } from './systems/planSystem';
+import { sayingOf } from './systems/teachingSystem';
+import { wordText } from './vocabulary';
 
 /**
  * O QUE ELA QUER TE DIZER.
@@ -40,7 +42,7 @@ export interface InnerVoice {
 }
 
 /** Com quantas palavras na cabeça elas deixam de ser soltas e viram conversa. */
-const FLUENT = 4;
+const FLUENT = 8;
 /** Segundos que uma frase fica antes de ela pensar noutra coisa. */
 const HOLD = 7;
 
@@ -190,8 +192,14 @@ export function innerVoice(world: World, id: number): InnerVoice {
   if (!words || known === 0) return { text: pick(thought.body), how: 'body' };
   if (known >= FLUENT) return { text: pick(thought.speech), how: 'speech' };
   if (thought.word >= 0 && words.knows(thought.word)) {
-    const word = WORD_TEXT[thought.word]!;
+    const word = wordText(world, thought.word);
     return { text: pick([`${word}?`, `${word}... ${word}!`, `${word}.`]), how: 'words' };
+  }
+  // Não tem o nome da coisa, mas tem o do que está fazendo.
+  const doing = sayingOf(words, world.store(Mind).get(id)?.intent ?? '');
+  if (doing.length > 0) {
+    const said = doing.map((word) => wordText(world, word)).join(' ');
+    return { text: pick([`${said}...`, `${said}.`, `${said}, ${said}.`]), how: 'words' };
   }
   return { text: pick(thought.body), how: 'body' };
 }

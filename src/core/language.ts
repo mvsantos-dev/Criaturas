@@ -29,11 +29,36 @@ export const WORD = {
   danger: 7,
   baby: 8,
   home: 9,
+  // --- OS VERBOS -----------------------------------------------------------
+  // Entram no fim da lista: um jardim guardado antes deles tem as palavras de
+  // cima nos lugares de sempre, e estas começam em zero.
+  push: 10,
+  pull: 11,
+  stop: 12,
+  yes: 13,
+  no: 14,
+  come: 15,
+  run: 16,
+  get: 17,
+  drop: 18,
+  what: 19,
+  left: 20,
+  right: 21,
+  look: 22,
+  eat: 23,
+  drink: 24,
+  play: 25,
+  // --- E mais dois nomes ---------------------------------------------------
+  toy: 26,
+  machine: 27,
 } as const;
 
 export type WordId = (typeof WORD)[keyof typeof WORD];
 
-/** Como cada palavra se escreve. É o que aparece na tela do computador. */
+/**
+ * Como cada palavra se escreve, enquanto você não a rebatiza (`simulation/computer`).
+ * É o que aparece na tela do computador e no balão de quem fala.
+ */
 export const WORD_TEXT: readonly string[] = [
   'fruta',
   'água',
@@ -45,7 +70,105 @@ export const WORD_TEXT: readonly string[] = [
   'perigo',
   'filhote',
   'casa',
+  'empurrar',
+  'puxar',
+  'parar',
+  'sim',
+  'não',
+  'vir',
+  'correr',
+  'pegar',
+  'largar',
+  'o quê',
+  'esquerda',
+  'direita',
+  'olhar',
+  'comer',
+  'beber',
+  'brincar',
+  'brinquedo',
+  'máquina',
 ];
+
+/**
+ * O QUE O COMPUTADOR ENSINA: verbos.
+ *
+ * As catorze primeiras são os catorze conceitos do computador de *Creatures* (1996),
+ * na ordem dele. As três últimas o original só ganhou na continuação — lá, "empurrar
+ * comida" era como se mandava comer. Nome de coisa a máquina não ensina: isso é você,
+ * apontando, e elas, umas às outras.
+ */
+export const CONCEPTS: readonly number[] = [
+  WORD.push,
+  WORD.pull,
+  WORD.stop,
+  WORD.yes,
+  WORD.no,
+  WORD.come,
+  WORD.run,
+  WORD.get,
+  WORD.drop,
+  WORD.what,
+  WORD.left,
+  WORD.right,
+  WORD.sleep,
+  WORD.look,
+  WORD.eat,
+  WORD.drink,
+  WORD.play,
+];
+
+/** Os nomes: o que existe no jardim e se pode apontar. */
+export const NOUNS: readonly number[] = [
+  WORD.food,
+  WORD.water,
+  WORD.toy,
+  WORD.tree,
+  WORD.rock,
+  WORD.home,
+  WORD.machine,
+  WORD.friend,
+  WORD.baby,
+  WORD.player,
+  WORD.danger,
+];
+
+const VERBS: ReadonlySet<number> = new Set(CONCEPTS);
+export const isVerb = (word: number): boolean => VERBS.has(word);
+
+/**
+ * COMO SAI DA BOCA DE QUEM AINDA NÃO SABE.
+ *
+ * Quem está aprendendo repete torto: primeiro só o fim da palavra, depois quase ela
+ * inteira com uma sílaba trocada. É assim que se ouve o progresso sem barra nenhuma — e
+ * é assim que se sabe a hora de insistir mais um pouco.
+ */
+export function babble(text: string, grasp: number, roll: number): string {
+  if (grasp >= KNOWN) return text;
+  const parts = syllables(text);
+  // "rar", e não "rrar": no começo de uma palavra o erre é um só.
+  const last = (parts[parts.length - 1] ?? text).replace(/^rr/, 'r');
+  const near = grasp / KNOWN;
+  if (parts.length === 1) return near < 0.5 ? `${last.slice(0, 2)}…` : `${last}${last.slice(-1)}?`;
+  if (near < 0.34) return `${last}…`;
+  if (near < 0.67) return `${last}-${last}`;
+  const swapped = [...parts];
+  const at = Math.floor(roll * parts.length) % parts.length;
+  swapped[at] = SOFT[Math.floor(roll * 97) % SOFT.length]!;
+  const said = swapped.join('');
+  return said === text ? `${last}-${last}` : said;
+}
+
+const SOFT = ['pu', 'ba', 'mi', 'lu', 'ta', 'ne'] as const;
+
+/** Pedaços que se dizem de uma vez. Não é gramática: é o bastante para gaguejar. */
+function syllables(text: string): string[] {
+  return (
+    text
+      .replace(/\s+/g, '')
+      .match(/[^aeiouáâãéêíóôõú]*[aeiouáâãéêíóôõú]+(?:[rlsnm](?![aeiouáâãéêíóôõúhr]))?/gi) ?? [text]
+  );
+}
 
 export const WORD_COUNT = WORD_TEXT.length;
 
@@ -98,6 +221,12 @@ export class Lexicon {
     const after = Math.min(1, before + amount);
     this.grasp[word] = after;
     return before < KNOWN && after >= KNOWN;
+  }
+
+  /** A palavra mudou de nome: o que ela sabia dela recua, e ela aprende de novo. */
+  blur(word: number, to: number): void {
+    if (word < 0 || word >= WORD_COUNT) return;
+    this.grasp[word] = Math.min(this.grasp[word]!, to);
   }
 
   /** O quanto ela domina a palavra, 0..1. */

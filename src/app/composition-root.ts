@@ -34,7 +34,6 @@ import {
   TOOL,
   TOOL_COUNT,
   WORD,
-  WORD_TEXT,
   deedInfo,
   isDeed,
   isPower,
@@ -46,6 +45,8 @@ import {
 } from '@core';
 import {
   callAttention,
+  theMachine,
+  wordText,
   grabItem,
   moveHeldItem,
   moveCarried,
@@ -118,6 +119,7 @@ import {
   type VoiceFeeling,
 } from '@audio';
 import { feelingOf, throatOf } from './voices';
+import { createClassroomDesk } from './classroom';
 import { createConversation } from './conversation';
 import { readLanguage } from './languageView';
 import { PANEL_ORDERS, errandAt, panelErrand, type Errand, type PanelOrder } from './errands';
@@ -177,7 +179,6 @@ const STATS_INTERVAL_FRAMES = 10;
 /** A etiqueta da mão responde mais depressa que o resto: ela segue o seu olho. */
 const HINT_INTERVAL_FRAMES = 4;
 /** Segundos que a tela fica acesa quando o jogador cutuca a máquina. */
-const COMPUTER_FLASH = 4;
 /** Largura do minimapa em pixels de desenho; na tela, metade disso. */
 const MAP_WIDTH = 360;
 
@@ -560,7 +561,7 @@ export function createApp(
 
   /** Você dizendo o nome de uma coisa, com o balão em cima dela. */
   const pronounce = (word: number, x: number, y: number): void => {
-    const text = WORD_TEXT[word];
+    const text = wordText(world, word);
     if (text) activeRenderer?.say({ text, tone: 'god' }, x, y);
   };
 
@@ -574,6 +575,31 @@ export function createApp(
     onUnderstood: (id) => signal('star', id),
   });
 
+  const desk = createClassroomDesk({
+    world,
+    renderer: () => activeRenderer,
+    selected: () => store.getState().selectedId,
+    hand: () => {
+      const { selectedId } = store.getState();
+      const under = activeRenderer?.underHand();
+      if (under && under.kind !== 'nothing') return under;
+      // Sem mouse não há mão parada em lugar nenhum: vale quem você acompanha.
+      const spot = selectedId === null ? undefined : world.store(Transform).get(selectedId);
+      const [x, y] = activeRenderer?.center() ?? [0, 0];
+      return spot ? { x: spot.x + 26, y: spot.y + 26 } : { x, y };
+    },
+    show: (computer) => store.getState().setComputer(computer),
+    speech: () => store.getState().speech,
+    setSpeech: (speech) => store.getState().setSpeech(speech),
+    signal: (kind, id) => signal(kind, id),
+    note,
+    speakUp,
+    onRenamed: () => {
+      paletteSignature = '';
+      void archive?.keep();
+    },
+  });
+
   const step = (dt: number): void => {
     world.getResource(PlayerResource).hurried = store.getState().speed > 4;
     scheduler.update(world, dt);
@@ -582,8 +608,16 @@ export function createApp(
     // O que foi dito neste tique vira bolha na tela. A simulação registrou
     // "fulana disse lidi vava"; quem transforma isso em imagem é esta camada.
     const said = world.getResource(SpeechResource);
-    for (const utterance of said) converse(utterance);
+    for (const utterance of said) {
+      desk.hear(utterance);
+      converse(utterance);
+    }
     said.length = 0;
+  };
+
+  const screenText = (): string => {
+    const machine = theMachine(world);
+    return machine ? wordText(world, machine.word) : '';
   };
 
   const render = (alpha: number): void => {
@@ -614,6 +648,8 @@ export function createApp(
       darkness: cycle.darkness,
       forces,
       beast: beastOf(world),
+      screenText: screenText(),
+      clear: desk.seated ? (theMachine(world) ?? undefined) : undefined,
     });
     god.tick(1 / 60);
     heavy.tick(1 / 60);
@@ -650,6 +686,7 @@ export function createApp(
       pushStock();
       pushSelected();
       pushPleas();
+      desk.refresh(STATS_INTERVAL_FRAMES / 60);
       emitAmbientSignals();
       pushChronicle();
       pushMap();
@@ -1115,14 +1152,8 @@ export function createApp(
           const spot = turnRock(world, index);
           if (spot.kind !== 'none') activeRenderer?.emit('question', spot.x, spot.y - 14);
         } else if (kind === 'computer') {
-          // Cutucar a máquina acende a tela e passa para a próxima palavra.
-          // É como o jogador descobre para que ela serve: ninguém explica.
-          const machine = scenery[index];
-          if (machine) {
-            machine.word = (machine.word + 1) % WORD_TEXT.length;
-            machine.wordTimer = COMPUTER_FLASH;
-            activeRenderer?.emit('star', machine.x, machine.y - 40);
-          }
+          // Tocar na máquina é sentar na frente dela.
+          desk.sitDown();
         } else {
           pokeProps(world, 0, 0);
         }
@@ -1382,6 +1413,13 @@ export function createApp(
       const id = store.getState().selectedId;
       if (id !== null) command([id], (who) => panelErrand(world, who, key as PanelOrder));
     },
+    pressKey: desk.pressKey,
+    toggleScreen: desk.toggleScreen,
+    leaveComputer: desk.leaveComputer,
+    renameWord: desk.renameWord,
+    speak: desk.speak,
+    openSpeech: desk.openSpeech,
+    confirmNaming: (yes) => desk.confirmNaming(yes),
   });
 
   /**
@@ -1409,6 +1447,10 @@ export function createApp(
   const onEscape = (event: KeyboardEvent): void => {
     if (event.key !== 'Escape' || event.target instanceof HTMLInputElement) return;
     const state = store.getState();
+    if (desk.seated) {
+      desk.leaveComputer();
+      return;
+    }
     if (state.tool === TOOL.hand && state.selectedId !== null && !state.bookOpen) clearSelection();
   };
   // Na captura: antes de o cinto guardar a ferramenta, para não largar as duas de uma vez.

@@ -308,6 +308,8 @@ export interface Mind {
   /** O lado por onde ela está contornando (1 ou -1), e por quanto tempo ainda. */
   side?: number;
   sideFor?: number;
+  /** Segundos em que ela corre, seja o que for que esteja fazendo. */
+  hurry?: number;
 }
 export const Mind = defineComponent<Mind>('Mind');
 

@@ -58,7 +58,8 @@ export type MeaningId = (typeof MEANING)[keyof typeof MEANING];
 
 /** A tradução de cada uma, para quando você já a decifrou. */
 export const MEANING_TEXT: readonly string[] = [
-  ...WORD_TEXT,
+  // Só os nomes de sempre: os verbos da máquina não são da língua delas.
+  ...WORD_TEXT.slice(0, 10),
   'quero',
   'não',
   'bom',

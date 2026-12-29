@@ -1,4 +1,4 @@
-import { createRng, type Rng } from '@core';
+import { PICTURE_HEIGHT, PICTURE_WIDTH, createRng, type Rng } from '@core';
 import type { Texture } from 'pixi.js';
 import { PixelBuffer, mix, shade } from '../pixel/PixelBuffer';
 
@@ -537,59 +537,91 @@ export function makeSceneryTextures(rng: Rng): SceneryTextures {
   /**
    * O COMPUTADOR — a única coisa do jardim que não nasceu ali.
    *
-   * Tudo no mundo é orgânico e arredondado; esta máquina é reta, tem cantos,
-   * tem parafuso e tem uma luz que pisca. A estranheza é de propósito: ela
-   * precisa parecer um objeto POSTO ali, porque é isso que ela é — o único
-   * canal pelo qual algo de fora entra na cabeça das criaturas. E o corpo é
-   * pesado e baixo para ela ser, ao mesmo tempo, um móvel: o jogador vai
-   * arrastá-la pelo jardim escolhendo quem vai aprender a falar.
+   * Tudo no mundo é orgânico e arredondado; esta máquina é reta, tem cantos, grade de
+   * alto-falante e teclado. A estranheza é de propósito: é o único canal pelo qual
+   * algo de fora entra na cabeça delas. O jeito é o dos computadores bege de 1996 —
+   * tela verde funda, quatro botões vermelhos embaixo — porque é desse que ela
+   * descende.
    */
   const computer = (): Texture => {
-    const W = 72;
-    const H = 84;
+    const W = 88;
+    const H = 98;
     const b = new PixelBuffer(W, H);
-    const shell = 0xd8d2c0;
-    const shellDark = shade(shell, 0.7);
-    const shellLight = mix(shell, 0xffffff, 0.35);
-    const screen = 0x1b2a33;
-    const cx = 36;
+    const shell = 0xcfc8b4;
+    const dark = shade(shell, 0.68);
+    const light = mix(shell, 0xffffff, 0.42);
+    const deep = shade(shell, 0.46);
+    const glass = 0x10331d;
+    const cx = 44;
 
-    groundShadow(b, cx, 76, 24);
+    groundShadow(b, cx, 90, 34);
 
-    // Pedestal: um pé grosso, do tipo que não tomba.
-    b.rect(cx - 13, 62, 26, 12, shellDark);
-    b.rect(cx - 13, 62, 26, 2, shell);
-    b.rect(cx - 8, 54, 16, 10, shade(shell, 0.82));
+    // A mesa do teclado, na frente, e o pé por trás dela.
+    b.rect(cx - 15, 66, 30, 12, dark);
+    b.rect(cx - 33, 76, 66, 13, shell);
+    b.rect(cx - 33, 76, 66, 2, light);
+    b.rect(cx - 33, 87, 66, 2, deep);
+    // Teclas, tortinhas: já foram muito apertadas.
+    for (let row = 0; row < 3; row++) {
+      for (let col = 0; col < 13; col++) {
+        const wide = row === 2 && col > 3 && col < 8;
+        b.rect(
+          cx - 29 + col * 4 + row,
+          79 + row * 3 - (col % 5 === 2 ? 1 : 0),
+          wide ? 4 : 3,
+          2,
+          light,
+        );
+      }
+    }
+    // O botão de escrever, sozinho na ponta.
+    b.rect(cx + 26, 79, 5, 7, 0xb8483a);
+    b.rect(cx + 26, 79, 5, 1, 0xe87a62);
 
     // Corpo do monitor.
-    b.rect(cx - 26, 12, 52, 44, shell);
-    b.rect(cx - 26, 12, 52, 3, shellLight);
-    b.rect(cx - 26, 53, 52, 3, shellDark);
-    b.rect(cx - 26, 12, 3, 44, shellLight);
-    b.rect(cx + 23, 12, 3, 44, shellDark);
+    b.rect(cx - 34, 6, 68, 62, shell);
+    b.rect(cx - 32, 4, 64, 2, light);
+    b.rect(cx - 34, 6, 68, 3, light);
+    b.rect(cx - 34, 6, 3, 62, light);
+    b.rect(cx + 31, 6, 3, 62, dark);
+    b.rect(cx - 34, 65, 68, 3, dark);
 
-    // A tela, funda e levemente curva nos cantos.
-    b.rect(cx - 21, 17, 42, 30, shade(screen, 0.7));
-    b.rect(cx - 20, 18, 40, 28, screen);
-    b.rect(cx - 20, 18, 40, 2, mix(screen, 0x6fe0d0, 0.25));
-    // Reflexo diagonal: é o que faz um retângulo escuro virar VIDRO.
-    for (let i = 0; i < 16; i++) {
-      b.rect(cx - 18 + i, 20 + i, 3, 1, mix(screen, 0xffffff, 0.12));
+    // A tela, funda.
+    b.rect(cx - 27, 11, 46, 42, deep);
+    b.rect(cx - 26, 12, 44, 40, shade(glass, 0.6));
+    b.rect(cx - 25, 13, 42, 38, glass);
+    b.rect(cx - 25, 13, 42, 1, mix(glass, 0x8dff9a, 0.25));
+    // Linhas de varredura: é o que faz um retângulo verde virar TELA.
+    for (let y = 15; y < 51; y += 3) b.rect(cx - 25, y, 42, 1, shade(glass, 0.84));
+
+    // Ao lado do vidro: a grade do alto-falante e duas luzes.
+    for (let i = 0; i < 8; i++) b.rect(cx + 22, 14 + i * 3, 7, 1, deep);
+    b.disc(cx + 25.5, 43, 1.7, 0xe0503c);
+    b.disc(cx + 25.5, 48, 1.7, 0x7ce08a);
+
+    // Os botões de baixo: repetir, e as duas setas.
+    [cx - 24, cx - 9, cx + 6].forEach((x) => {
+      b.rect(x, 56, 11, 7, deep);
+      b.rect(x, 56, 11, 6, light);
+    });
+    const red = 0xc03a2c;
+    b.rect(cx - 20, 57, 4, 1, red);
+    b.rect(cx - 21, 58, 1, 2, red);
+    b.rect(cx - 20, 60, 4, 1, red);
+    b.rect(cx - 16, 58, 2, 1, red);
+    for (let i = 0; i < 3; i++) {
+      b.rect(cx - 5 + i, 58 - i + 1, 1, 1 + i * 2 - 1 + (i === 0 ? 1 : 0), red);
+      b.rect(cx + 13 - i, 58 - i + 1, 1, 1 + i * 2 - 1 + (i === 0 ? 1 : 0), red);
     }
 
-    // Luzinha de ligado e os botões.
-    b.disc(cx + 17, 51, 1.8, 0x7ce08a);
-    b.rect(cx - 18, 50, 5, 2, shellDark);
-    b.rect(cx - 10, 50, 5, 2, shellDark);
-
-    // Parafusos nos cantos: detalhe de máquina, coisa que árvore não tem.
-    for (const [px, py] of [
-      [cx - 23, 15],
-      [cx + 21, 15],
-      [cx - 23, 52],
-      [cx + 21, 52],
-    ] as const) {
-      b.set(px, py, shellDark);
+    // Musgo num canto: ela está aqui há mais tempo do que elas.
+    for (let i = 0; i < 26; i++) {
+      const x = cx - 34 + rng.int(10);
+      b.set(
+        x,
+        67 - rng.int(8 - Math.min(7, (x - cx + 34) >> 1)),
+        mix(0x5c8a3c, 0x9cc05a, rng.next()),
+      );
     }
     return b.toTexture();
   };
@@ -600,6 +632,17 @@ export function makeSceneryTextures(rng: Rng): SceneryTextures {
     bush: [bush(0), bush(1)],
     computer: [computer()],
   };
+}
+
+/** Um quadro do desenho que a tela do computador mostra, em fósforo verde. */
+export function makePictureTexture(picture: Uint8Array): Texture {
+  const inks: Record<number, number> = { 1: 0x3f9a55, 2: 0x9dffa8, 3: 0xff9a6a };
+  const b = new PixelBuffer(PICTURE_WIDTH, PICTURE_HEIGHT);
+  picture.forEach((ink, i) => {
+    const color = inks[ink];
+    if (color !== undefined) b.set(i % PICTURE_WIDTH, Math.floor(i / PICTURE_WIDTH), color);
+  });
+  return b.toTexture();
 }
 
 /** Nuvenzinha de poeira dos passos. */

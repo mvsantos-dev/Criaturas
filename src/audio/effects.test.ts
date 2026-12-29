@@ -23,6 +23,8 @@ const ALL: Record<Effect, true> = {
   yelp: true,
   burn: true,
   hug: true,
+  key: true,
+  robot: true,
   step: true,
   munch: true,
   sip: true,

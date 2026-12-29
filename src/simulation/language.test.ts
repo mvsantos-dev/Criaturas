@@ -37,6 +37,7 @@ import {
   teachWord,
   teachingSystem,
 } from './systems/teachingSystem';
+import { computerSystem } from './computer';
 import { ChronicleResource, createChronicle } from './chronicle';
 import { BrainResource } from './brainResource';
 import { PlayerResource } from './player';
@@ -76,6 +77,7 @@ const scheduler = (): SystemScheduler =>
     .add(emotionSystem)
     .add(socialSystem)
     .add(teachingSystem)
+    .add(computerSystem)
     .add(planSystem)
     .add(decisionSystem)
     .add(idleSystem)

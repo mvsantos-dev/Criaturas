@@ -49,6 +49,9 @@ import {
   sagaSystem,
   searchSystem,
   socialSystem,
+  ClassroomResource,
+  computerSystem,
+  createClassroom,
   teachingSystem,
   tongueSystem,
   wonderSystem,
@@ -126,6 +129,7 @@ export function createGarden(seed: number): Garden {
   world.setResource(PlayerResource, { x: 0, y: 0, present: false });
   world.setResource(DeathsResource, []);
   world.setResource(SpeechResource, []);
+  world.setResource(ClassroomResource, createClassroom());
   world.setResource(SpeechwaysResource, createSpeechways());
   world.setResource(DictionaryResource, createDictionary());
   world.setResource(ForcesResource, createForces());
@@ -167,6 +171,7 @@ export function createGarden(seed: number): Garden {
     .add(lineageSystem)
     .add(socialSystem)
     .add(teachingSystem)
+    .add(computerSystem)
     .add(tongueSystem)
     .add(orderSystem)
     // Quem quer falar com você fala antes de se distrair com uma historinha.

@@ -10,7 +10,7 @@ import {
   ROCK,
   TILE,
   TREE,
-  WORD_TEXT,
+  pictogram,
   clamp,
   createRng,
   lerp,
@@ -30,7 +30,12 @@ import { DRESSED_ANCHOR_X, DRESSED_ANCHOR_Y, EGG_ANCHOR_Y, Wardrobe } from './cr
 import { SpeechBubbles, type Speech } from './speechBubbles';
 import { PRIORITY, PROP_IN_THE_WORLD, clipFps, type CreatureSignals } from './anim/states';
 import { loadTerrainArt } from './textures/terrainSheet';
-import { makeDustTexture, makeResourceTextures, makeSceneryTextures } from './textures/world';
+import {
+  makeDustTexture,
+  makePictureTexture,
+  makeResourceTextures,
+  makeSceneryTextures,
+} from './textures/world';
 import {
   GROUND_PIXEL,
   createGroundPainter,
@@ -83,6 +88,10 @@ export interface FrameInput {
   forces: ForcesView;
   /** A fera, se houver uma solta. */
   beast?: BeastView | null;
+  /** A palavra que o computador mostra, do jeito que se diz neste jardim. */
+  screenText?: string;
+  /** Aqui também não pode haver copa na frente: você está usando a máquina. */
+  clear?: { x: number; y: number } | undefined;
 }
 
 /** O que está debaixo da mão, do jeito que se vê na tela. */
@@ -390,7 +399,7 @@ const FOOT_ANCHOR: Record<ScenerySpot['kind'], number> = {
   tree: 0.985,
   rock: 0.96,
   bush: 0.95,
-  computer: 0.92,
+  computer: 0.918,
 };
 
 /** Uma peça de cenário pronta para a tela: os quadros, o pé e o tamanho do pixel. */
@@ -415,12 +424,16 @@ const GLOWING: ReadonlyArray<{
 ];
 
 /**
- * Onde fica o meio da tela do computador, contando do topo da textura, e a
- * largura útil dela. Ficam aqui porque são medidas do DESENHO da máquina — o
+ * Onde fica a tela do computador, contando do topo e do meio da textura: onde o
+ * desenho começa, o meio da linha da palavra, e a largura útil dela. Ficam aqui porque são medidas do DESENHO da máquina — o
  * texto tem de cair dentro do vidro, não em cima da carcaça.
  */
-const SCREEN_CENTER_Y = 32;
-const SCREEN_WIDTH = 38;
+const SCREEN_CENTER_X = 40 - 44;
+const SCREEN_TOP = 14;
+const SCREEN_WIDTH = 40;
+const SCREEN_WORD_Y = 45.5;
+/** O desenho muda de quadro duas vezes por segundo, como tudo que é de fósforo. */
+const PICTURE_BEAT = 0.5;
 
 /**
  * As variantes de objeto que vêm do atlas de ícones, e qual ícone é cada uma.
@@ -691,7 +704,25 @@ export function createRenderer(options: RendererOptions): Renderer {
    * isso, a máquina seria uma caixa piscando e ensinar seria um número subindo
    * em silêncio — o jogador precisa VER a palavra que a criatura está olhando.
    */
-  let screenLabel: { text: Text; piece: ScenerySpot; width: number; showing: number } | null = null;
+  let screenLabel: {
+    text: Text;
+    picture: Sprite;
+    /** A máquina: se ela fica transparente, a tela vai junto. */
+    body: Sprite;
+    piece: ScenerySpot;
+    width: number;
+    showing: string;
+  } | null = null;
+  const pictures = new Map<number, Texture>();
+  const pictureOf = (word: number, beat: 0 | 1): Texture => {
+    const key = word * 2 + beat;
+    let texture = pictures.get(key);
+    if (!texture) {
+      texture = makePictureTexture(pictogram(word, beat));
+      pictures.set(key, texture);
+    }
+    return texture;
+  };
   /** O que está sendo dito em voz alta. */
   let bubbles: SpeechBubbles | null = null;
   const ripples: Array<{ x: number; y: number; life: number }> = [];
@@ -1018,12 +1049,12 @@ export function createRenderer(options: RendererOptions): Renderer {
     halfWidth: number,
     up: number,
     down: number,
+    slack = pickSlack(),
   ): boolean {
     const dx = worldX - footX;
     const dy = worldY - footY;
     const screenX = dx - dy;
     const screenY = (dx + dy) * ISO_SQUASH;
-    const slack = pickSlack();
     return (
       Math.abs(screenX) <= halfWidth * slack &&
       screenY <= down * slack + 2 &&
@@ -1078,21 +1109,27 @@ export function createRenderer(options: RendererOptions): Renderer {
    * pé, onde não há pixel de sprite mas há a promessa da grade.
    */
   function pickScenery(worldX: number, worldY: number): { kind: string; index: number } | null {
-    let best: { kind: string; index: number } | null = null;
-    let bestDepth = -Infinity;
-    for (let i = 0; i < sceneryList.length; i++) {
-      const piece = sceneryList[i]!;
-      const box = sceneryEntries[i];
-      if (!box) continue;
-      if (!insideSprite(worldX, worldY, piece.x, piece.y, box.halfWidth, box.up, box.down))
-        continue;
-      // Várias copas se sobrepõem: ganha a que está desenhada por cima.
-      const depth = isoDepth(piece.x, piece.y);
-      if (depth > bestDepth) {
-        bestDepth = depth;
-        best = { kind: piece.kind, index: i };
+    const under = (slack: number): { kind: string; index: number } | null => {
+      let best: { kind: string; index: number } | null = null;
+      let bestDepth = -Infinity;
+      for (let i = 0; i < sceneryList.length; i++) {
+        const piece = sceneryList[i]!;
+        const box = sceneryEntries[i];
+        if (!box) continue;
+        const { halfWidth, up, down } = box;
+        if (!insideSprite(worldX, worldY, piece.x, piece.y, halfWidth, up, down, slack)) continue;
+        // Várias copas se sobrepõem: ganha a que está desenhada por cima.
+        const depth = isoDepth(piece.x, piece.y);
+        if (depth > bestDepth) {
+          bestDepth = depth;
+          best = { kind: piece.kind, index: i };
+        }
       }
-    }
+      return best;
+    };
+    // A folga do dedo é para quem está quase acertando, e só entra depois: senão a
+    // copa engordada da árvore vizinha rouba o toque dado em cima da pedra.
+    const best = under(1) ?? (pickSlack() > 1 ? under(pickSlack()) : null);
     if (best) return best;
 
     const col = tileColOf(worldX);
@@ -1609,7 +1646,13 @@ export function createRenderer(options: RendererOptions): Renderer {
       drawn('bush', BUSH.green, art.wind.bush);
       drawn('bush', BUSH.redMushroom, art.wind.mushroom);
       drawn('rock', ROCK.gray, [art.statics.rock]);
-      drawn('computer', 0, [computer]);
+      // A tela é a luz do jardim de noite: é por ela que se acha a máquina.
+      art2.set('computer0', {
+        frames: [computer],
+        foot: FOOT_ANCHOR.computer,
+        scale: PIXEL_SCALE,
+        glow: { color: 0x7dffa0, radius: 1.5, rise: 46 },
+      });
       const painted = (kind: ScenerySpot['kind'], set: Map<number, Raster[]>): void => {
         for (const [variant, frames] of set) {
           const glow = GLOWING.find((g) => g.kind === kind && g.variant === variant);
@@ -2063,8 +2106,9 @@ export function createRenderer(options: RendererOptions): Renderer {
         entry.sprite.destroy();
       }
       if (screenLabel) {
-        decorationLayer.removeChild(screenLabel.text);
+        decorationLayer.removeChild(screenLabel.text, screenLabel.picture);
         screenLabel.text.destroy();
+        screenLabel.picture.destroy();
         screenLabel = null;
       }
       for (const mirror of reflections) mirror.sprite.destroy();
@@ -2140,18 +2184,32 @@ export function createRenderer(options: RendererOptions): Renderer {
               fontFamily: 'monospace',
               fontSize: 22,
               fontWeight: 'bold',
-              fill: 0x8ef0d4,
+              fill: 0x9dffa8,
               align: 'center',
             },
           });
           label.anchor.set(0.5);
-          // O meio da tela: medido a partir do PÉ da peça, como tudo aqui.
-          const face = texture.height * anchorY - SCREEN_CENTER_Y;
-          label.position.set(sprite.position.x, sprite.position.y - face * scale);
+          // Tudo medido a partir do PÉ da peça, como sempre aqui.
+          const foot = texture.height * anchorY;
+          const x = sprite.position.x + SCREEN_CENTER_X * scale;
+          label.position.set(x, sprite.position.y - (foot - SCREEN_WORD_Y) * scale);
           label.zIndex = sprite.zIndex + 0.5;
           label.visible = false;
-          decorationLayer.addChild(label);
-          screenLabel = { text: label, piece, width: SCREEN_WIDTH * scale, showing: -1 };
+          const picture = new Sprite(pictureOf(piece.word, 0));
+          picture.anchor.set(0.5, 0);
+          picture.scale.set(scale);
+          picture.position.set(x, sprite.position.y - (foot - SCREEN_TOP) * scale);
+          picture.zIndex = sprite.zIndex + 0.5;
+          picture.visible = false;
+          decorationLayer.addChild(picture, label);
+          screenLabel = {
+            text: label,
+            picture,
+            body: sprite,
+            piece,
+            width: SCREEN_WIDTH * scale,
+            showing: '',
+          };
         }
 
         // Quem está na beira aparece de cabeça para baixo na água. O desenho vai
@@ -3070,23 +3128,28 @@ export function createRenderer(options: RendererOptions): Renderer {
       // uma máquina que fica piscando sozinha no meio do mato é enfeite; uma
       // que acende quando a criatura chega é uma coisa acontecendo.
       if (screenLabel) {
-        const { piece } = screenLabel;
+        const { piece, text, picture } = screenLabel;
         const on = piece.wordTimer > 0;
-        screenLabel.text.visible = on;
+        const written = input.screenText ?? '';
+        text.visible = on && written !== '';
+        picture.visible = on;
         if (on) {
-          if (screenLabel.showing !== piece.word) {
-            screenLabel.showing = piece.word;
-            screenLabel.text.text = WORD_TEXT[piece.word] ?? '';
-            // Encolhe o que não couber no vidro: "filhote" é bem mais larga
-            // que "casa", e uma palavra vazando pela carcaça estragaria a
-            // ilusão de que aquilo é uma tela.
-            screenLabel.text.scale.set(1);
-            const natural = screenLabel.text.width;
-            const fit = natural > 0 ? Math.min(0.6, screenLabel.width / natural) : 0.6;
-            screenLabel.text.scale.set(fit);
+          if (screenLabel.showing !== written) {
+            screenLabel.showing = written;
+            text.text = written;
+            // Encolhe o que não couber no vidro: uma palavra vazando pela carcaça
+            // estragaria a ilusão de que aquilo é uma tela.
+            text.scale.set(1);
+            const natural = text.width;
+            text.scale.set(natural > 0 ? Math.min(0.5, screenLabel.width / natural) : 0.5);
           }
+          picture.texture = pictureOf(
+            piece.word,
+            elapsed % (PICTURE_BEAT * 2) < PICTURE_BEAT ? 0 : 1,
+          );
           // Pulsa de leve, como monitor velho.
-          screenLabel.text.alpha = 0.82 + Math.sin(elapsed * 6) * 0.14;
+          text.alpha = picture.alpha =
+            (0.88 + Math.sin(elapsed * 6) * 0.1) * screenLabel.body.alpha;
         }
       }
 
@@ -3105,12 +3168,21 @@ export function createRenderer(options: RendererOptions): Renderer {
         // A COPA ABRE para você ver quem escolheu. As criaturas gostam de árvore,
         // e a sua sumia atrás de uma justo quando você estava olhando para ela.
         const { sprite } = entry;
+        const covers = (x: number, y: number, depth: number, wide = 0): boolean =>
+          sprite.zIndex > depth &&
+          Math.abs(sprite.x - x) < entry.halfWidth * 0.85 + wide &&
+          y > sprite.y - entry.up &&
+          y < sprite.y + entry.down + wide;
+        const { clear } = input;
         const hides =
-          selFound &&
-          sprite.zIndex > veilDepth &&
-          Math.abs(sprite.x - veilX) < entry.halfWidth * 0.85 &&
-          veilY > sprite.y - entry.up &&
-          veilY < sprite.y + entry.down;
+          (selFound && covers(veilX, veilY, veilDepth)) ||
+          (clear !== undefined &&
+            covers(
+              isoX(clear.x, clear.y),
+              isoY(clear.x, clear.y) - 24,
+              isoDepth(clear.x, clear.y),
+              26,
+            ));
         const veil = hides ? VEIL_ALPHA : 1;
         if (sprite.alpha !== veil) {
           const next = lerp(sprite.alpha, veil, Math.min(1, dt * 7));

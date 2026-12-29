@@ -1,12 +1,13 @@
-import { KNOWN, WORD, WORD_COUNT, WORD_TEXT, clamp01, subjects, type Lexicon } from '@core';
+import { KNOWN, WORD, WORD_COUNT, clamp01, subjects, type Lexicon } from '@core';
 import { Transform, defineComponent, defineResource, type System, type World } from '@engine';
 import { Bio, Creature, Emotions, Identity, Memory, Mind, Needs, Words } from '@creatures';
-import { SceneryResource, type SceneryPiece } from '@world';
+import { type SceneryPiece } from '@world';
 import { CreatureIndexResource } from '../creatureIndex';
 import { chronicle } from '../chronicle';
 import { PlayerResource } from '../player';
 import { SpeechwaysResource } from '../speechways';
 import { isBaby } from '../age';
+import { wordText } from '../vocabulary';
 
 /**
  * O ENSINO.
@@ -24,12 +25,11 @@ import { isBaby } from '../age';
  *
  * Três caminhos levam uma palavra à cabeça de alguém:
  *
- * 1. **O computador.** A máquina do jardim mostra uma palavra por vez para quem
- *    estiver parado na frente dela. É lento e é a fonte original — antes do
- *    primeiro aprendiz, ninguém tem o que dizer.
+ * 1. **O computador.** Mora em `simulation/computer`: só ensina VERBOS, repetindo a
+ *    palavra até quem está na frente dizer certo.
  * 2. **Você.** Segurar uma fruta diante de uma criatura que está olhando é
- *    nomear a fruta para ela. É o ensino mais rápido do jogo, e o único que
- *    exige a sua presença.
+ *    nomear a fruta para ela. Os NOMES das coisas só vêm daqui — e de quem já
+ *    aprendeu com você.
  * 3. **Elas.** Quem sabe uma palavra a repete para quem está por perto. É assim
  *    que o conhecimento deixa de ser de um indivíduo e vira da espécie.
  *
@@ -53,7 +53,11 @@ export interface Utterance {
    */
   forms?: string[];
   meanings?: number[];
-  tone?: 'speech' | 'shout' | 'plea';
+  tone?: 'speech' | 'shout' | 'plea' | 'lesson';
+  /** Uma frase na sua língua: "comer fruta". Sem isto, é só `word`. */
+  words?: number[];
+  /** Como saiu, quando não saiu certo. */
+  text?: string;
   /** Alguém que ouviu e não entendeu, ou -1. */
   puzzled?: number;
 }
@@ -79,18 +83,6 @@ export interface Chatter {
 }
 export const Chatter = defineComponent<Chatter>('Chatter');
 
-/** Até onde a tela do computador é legível. */
-const STUDY_RANGE = 78;
-/** Quanto tempo cada palavra fica na tela. */
-const WORD_SECONDS = 5;
-/**
- * Domínio ganho por segundo de estudo.
- *
- * Uma palavra custa 0,6 para virar conhecimento, então são uns doze segundos de
- * atenção plena — e bem mais na prática, porque nenhuma criatura fica parada
- * doze segundos seguidos olhando para uma tela.
- */
-const STUDY_RATE = 0.05;
 /** Uma lição sua: mostrar o objeto e dizer o nome. */
 const LESSON_GIFT = 0.15;
 /**
@@ -160,23 +152,31 @@ const HEARSAY = 0.35;
 const VOICE_EVERY = 28;
 
 /**
- * A palavra que cada intenção pede.
+ * O que cada intenção diz, na ordem em que se diz: o verbo e a coisa.
  *
- * Nem toda intenção tem uma: "vagar" e "brincar" não são coisas que este
- * vocabulário nomeia, e inventar uma palavra para elas seria pôr a criatura
- * dizendo o que ela não sabe dizer.
+ * Ela diz só o que sabe. Quem aprendeu "comer" na máquina diz "comer"; quem também
+ * aprendeu com você que aquilo é "fruta" diz "comer fruta" — e é aí que se ouve uma
+ * criatura falando.
  */
-const WORD_FOR_INTENT: Record<string, number | undefined> = {
-  seekWater: WORD.water,
-  seekFood: WORD.food,
-  sleep: WORD.sleep,
-  flee: WORD.danger,
-  approachPlayer: WORD.player,
-  follow: WORD.friend,
-  socialize: WORD.friend,
-  shelter: WORD.tree,
-  mate: WORD.baby,
+const WORDS_FOR_INTENT: Record<string, readonly number[] | undefined> = {
+  seekWater: [WORD.drink, WORD.water],
+  seekFood: [WORD.eat, WORD.food],
+  sleep: [WORD.sleep],
+  flee: [WORD.run, WORD.danger],
+  approachPlayer: [WORD.come, WORD.player],
+  follow: [WORD.friend],
+  socialize: [WORD.friend],
+  shelter: [WORD.tree],
+  mate: [WORD.baby],
+  play: [WORD.play, WORD.toy],
+  search: [WORD.look],
+  watch: [WORD.look],
+  study: [WORD.machine],
 };
+
+/** O que ela diria que está fazendo, com as palavras que tem. */
+export const sayingOf = (lexicon: Lexicon, intent: string): number[] =>
+  (WORDS_FOR_INTENT[intent] ?? []).filter((word) => lexicon.knows(word));
 
 const nearby: number[] = [];
 
@@ -193,7 +193,7 @@ export function findComputer(scenery: readonly SceneryPiece[]): SceneryPiece | n
  * método: é do estado dela. Aprender é o que um corpo faz quando não está
  * ocupado em continuar vivo.
  */
-function canLearn(needs: Needs, emotions: Emotions, mind: Mind): boolean {
+export function canLearn(needs: Needs, emotions: Emotions, mind: Mind): boolean {
   if (mind.intent === 'sleep' || mind.intent === 'flee' || mind.intent === 'attack') return false;
   return (
     needs.hunger < BUSY_HUNGER &&
@@ -275,7 +275,7 @@ export function teachWord(world: World, id: number, word: number, amount: number
     .store(Memory)
     .get(id)
     ?.addEpisode({
-      text: `Aprendi a palavra "${WORD_TEXT[word]}"`,
+      text: `Aprendi a palavra "${wordText(world, word)}"`,
       valence: 0.7,
       intensity: 0.6,
       emotion: 'descoberta',
@@ -288,10 +288,10 @@ export function teachWord(world: World, id: number, word: number, amount: number
   chronicle(
     world,
     'primeira-palavra',
-    `${name} aprendeu a primeira palavra da espécie: "${WORD_TEXT[word]}"`,
+    `${name} aprendeu a primeira palavra da espécie: "${wordText(world, word)}"`,
     true,
   );
-  chronicle(world, `palavra-${id}-${word}`, `${name} aprendeu a dizer "${WORD_TEXT[word]}"`);
+  chronicle(world, `palavra-${id}-${word}`, `${name} aprendeu a dizer "${wordText(world, word)}"`);
   if (lexicon.size >= WORD_COUNT) {
     chronicle(
       world,
@@ -335,11 +335,17 @@ export function showAndTell(world: World, id: number, word: number): LessonReply
 }
 
 /** Registra a fala para o mundo ver (bolha na tela, gesto de conversa). */
-function say(world: World, speaker: number, word: number, to = -1): void {
+function say(
+  world: World,
+  speaker: number,
+  word: number,
+  to = -1,
+  words?: readonly number[],
+): void {
   if (!world.hasResource(SpeechResource)) return;
   const said = world.getResource(SpeechResource);
   if (said.length > 24) return;
-  said.push({ speaker, word, to });
+  said.push({ speaker, word, to, ...(words && words.length > 1 ? { words: [...words] } : {}) });
 }
 
 /**
@@ -384,45 +390,6 @@ export const teachingSystem: System = {
     const transforms = world.store(Transform);
     const chatters = world.store(Chatter);
     const bios = world.store(Bio);
-
-    // ---- O computador ----------------------------------------------------
-    const machine = world.hasResource(SceneryResource)
-      ? findComputer(world.getResource(SceneryResource))
-      : null;
-
-    if (machine) {
-      // Quem está diante da tela. A máquina não chama ninguém: ela só está
-      // ligada, e quem se aproximou aprende.
-      const students: number[] = [];
-      creatures.forEach((_tag, entity) => {
-        const here = transforms.get(entity);
-        if (!here) return;
-        if (Math.hypot(here.x - machine.x, here.y - machine.y) > STUDY_RANGE) return;
-        const needs = needsStore.get(entity);
-        const emotions = emotionsStore.get(entity);
-        const mind = minds.get(entity);
-        if (!needs || !emotions || !mind || !canLearn(needs, emotions, mind)) return;
-        students.push(entity);
-      });
-
-      if (students.length === 0) {
-        // Ninguém olhando: a tela vai apagando. Não apaga de uma vez porque o
-        // jogador também acende a máquina cutucando-a, e um clique que não
-        // mostra nada é um clique que não ensina nada a ele.
-        machine.wordTimer = Math.max(0, machine.wordTimer - dt);
-      } else {
-        machine.wordTimer -= dt;
-        if (machine.wordTimer <= 0) {
-          machine.wordTimer = WORD_SECONDS;
-          machine.word = nextLesson(wordsStore, students, machine.word);
-        }
-        for (const student of students) {
-          // Quem veio de propósito aprende mais que quem passou na frente.
-          const deliberate = minds.get(student)?.intent === 'study' ? 1.6 : 0.7;
-          teachWord(world, student, machine.word, STUDY_RATE * deliberate * dt);
-        }
-      }
-    }
 
     // ---- A palavra corre entre elas --------------------------------------
     const index = world.hasResource(CreatureIndexResource)
@@ -474,7 +441,7 @@ export const teachingSystem: System = {
             chronicle(
               world,
               'primeiro-ensino',
-              `${teacher} ensinou "${WORD_TEXT[word]}" a ${pupil} — a espécie passou a transmitir o que sabe`,
+              `${teacher} ensinou "${wordText(world, word)}" a ${pupil} — a espécie passou a transmitir o que sabe`,
               true,
             );
             passOn(world, speaker, listener, word);
@@ -512,17 +479,15 @@ export const teachingSystem: System = {
       if (!lexicon || !mind || !chatter) return;
 
       chatter.voice -= dt;
-      const word = WORD_FOR_INTENT[mind.intent];
       // Só quando a intenção MUDA: repetir "água" durante a caminhada inteira
       // até o lago transformaria a fala num zumbido.
-      if (word === undefined || mind.intent === chatter.spoke) {
-        if (mind.intent !== chatter.spoke) chatter.spoke = mind.intent;
-        return;
-      }
+      if (mind.intent === chatter.spoke) return;
       chatter.spoke = mind.intent;
-      if (chatter.voice > 0 || !lexicon.knows(word)) return;
+      if (chatter.voice > 0) return;
+      const words = sayingOf(lexicon, mind.intent);
+      if (words.length === 0) return;
       if (!youAreNear(world, transforms.get(self))) return;
-      say(world, self, word);
+      say(world, self, words[0]!, -1, words);
       chatter.voice = VOICE_EVERY;
     });
 
@@ -540,46 +505,4 @@ function youAreNear(world: World, here: Transform | undefined): boolean {
   if (!here || !world.hasResource(PlayerResource)) return false;
   const you = world.getResource(PlayerResource);
   return you.present && Math.hypot(you.x - here.x, you.y - here.y) < WITHIN_EARSHOT;
-}
-
-/**
- * Qual palavra a máquina mostra agora.
- *
- * Ela TERMINA o que começou. Enquanto a turma presente não dominar a palavra
- * atual, a tela não muda — e só quando aquela lição está aprendida é que ela
- * passa para a mais adiantada das que faltam.
- *
- * A primeira versão fazia o contrário, mostrando sempre a palavra menos sabida:
- * parecia justo e era desastroso. A máquina espalhava um pouquinho de dez
- * palavras por todas as cabeças, nenhuma chegava perto de virar conhecimento, e
- * o esquecimento levava tudo embora entre uma visita e outra. Medido: vinte e
- * cinco minutos de jardim, vinte e cinco mil lições dadas, zero palavras
- * aprendidas. Ensinar é insistir.
- */
-function nextLesson(
-  wordsStore: { get(id: number): Lexicon | undefined },
-  students: readonly number[],
-  current: number,
-): number {
-  const average = (word: number): number => {
-    let total = 0;
-    for (const student of students) total += wordsStore.get(student)?.graspOf(word) ?? 0;
-    return total / students.length;
-  };
-
-  // A turma ainda não sabe a palavra que está na tela: continua nela.
-  if (average(current) < KNOWN) return current;
-
-  let best = -1;
-  let highest = -1;
-  for (let word = 0; word < WORD_COUNT; word++) {
-    const grasp = average(word);
-    if (grasp >= KNOWN) continue;
-    if (grasp > highest) {
-      highest = grasp;
-      best = word;
-    }
-  }
-  // Esta turma já sabe tudo: a tela repete a última, como quem revisa.
-  return best >= 0 ? best : current;
 }

@@ -246,6 +246,13 @@ function Commands({ creature }: { creature: CreatureSnapshot }) {
           {order.text}
         </button>
       ))}
+      <button
+        type="button"
+        className="orders__one orders__talk"
+        onClick={() => actions.openSpeech(true)}
+      >
+        falar com ela…
+      </button>
     </div>
   );
 }
@@ -314,13 +321,19 @@ function Now({ creature }: { creature: CreatureSnapshot }) {
       {creature.goal && <p className="note">na vida, anda {creature.goal}</p>}
       {creature.scar > 0.08 && <p className="note note--sad">{scarText(creature.scar)}</p>}
       <h4>sabe dizer</h4>
-      {creature.words.length === 0 ? (
+      {creature.verbs.length + creature.nouns.length === 0 ? (
         <p className="note">
-          nenhuma palavra ainda. Mostre uma fruta e chegue perto, ou use o livro do cinto.
+          nenhuma palavra ainda. Os verbos, ela aprende no computador do jardim; os nomes das
+          coisas, com você: mostre uma fruta de perto, ou use o livro do cinto.
         </p>
       ) : (
         <div className="chips">
-          {creature.words.map((word) => (
+          {creature.verbs.map((word) => (
+            <span key={word} className="chip chip--verb">
+              {word}
+            </span>
+          ))}
+          {creature.nouns.map((word) => (
             <span key={word} className="chip">
               {word}
             </span>

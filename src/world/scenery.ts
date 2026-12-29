@@ -44,8 +44,17 @@ export interface SceneryPiece {
   fruitTimer: number;
   /** Só o computador: a palavra que está na tela agora. */
   word: number;
-  /** Só o computador: segundos até a tela trocar de palavra. */
+  /** Só o computador: segundos até a tela apagar. */
   wordTimer: number;
+  /** Só o computador, e só depois de usado (ver `simulation/computer`). */
+  auto?: boolean;
+  /** Segundos em que a palavra escolhida por você não é trocada. */
+  pinned?: number;
+  /** Segundos até alguém apertar de novo; e até a máquina acabar de falar. */
+  turn?: number;
+  hush?: number;
+  /** Quantas vezes já disse esta palavra. */
+  times?: number;
   /** Variante visual: árvore comum, florida, frutífera ou com ninho. */
   variant: number;
   /**
@@ -179,16 +188,33 @@ export function placeComputer(
     !pieceAtTile(pieces, col, row - 1) &&
     !pieceAtTile(pieces, col, row + 1);
 
-  /** A casa livre mais próxima do centro, exigindo ou não vizinhança limpa. */
+  // O mundo é visto de quina: o que está nas casas de baixo tampa as de cima. Uma
+  // árvore na frente da máquina a esconderia inteira, e ninguém clica no que não vê.
+  const hiddenBy = (col: number, row: number): number =>
+    pieces.filter(
+      (piece) =>
+        piece.kind === 'tree' &&
+        piece.col >= col &&
+        piece.row >= row &&
+        piece.col + piece.row - col - row <= 6 &&
+        Math.abs(piece.col - col - (piece.row - row)) <= 2,
+    ).length;
+
+  /**
+   * A casa livre mais próxima do centro, exigindo ou não vizinhança limpa — e, das
+   * que servem, a que se vê de longe e fica do lado onde o primeiro ovo está.
+   */
   const search = (demanding: boolean): { col: number; row: number } | null => {
-    let best: { col: number; row: number; distance: number } | null = null;
+    let best: { col: number; row: number; score: number } | null = null;
     for (let row = 0; row < rows; row++) {
       for (let col = 0; col < cols; col++) {
         if (!free(col, row)) continue;
         if (demanding && !isolated(col, row)) continue;
         const distance = Math.hypot(col - midCol, row - midRow);
         if (distance < keepOut) continue;
-        if (!best || distance < best.distance) best = { col, row, distance };
+        const score =
+          distance + hiddenBy(col, row) * 4 + Math.hypot(col - midCol - 1, row - midRow - 1) * 0.6;
+        if (!best || score < best.score) best = { col, row, score };
       }
     }
     return best;

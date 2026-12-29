@@ -34,7 +34,10 @@ export type NoiseKind =
   | 'yelp'
   | 'burn'
   // Entre elas
-  | 'hug';
+  | 'hug'
+  // O computador
+  | 'key'
+  | 'robot';
 
 export interface Noise {
   kind: NoiseKind;

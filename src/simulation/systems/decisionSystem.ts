@@ -705,8 +705,11 @@ export const decisionSystem: System = {
         return;
       }
 
-      const haste =
-        mind.intent === 'sleep'
+      const hurried = (mind.hurry ?? 0) > 0;
+      if (hurried) mind.hurry = Math.max(0, mind.hurry! - dt);
+      const haste = hurried
+        ? 1.5
+        : mind.intent === 'sleep'
           ? 0.6
           : mind.intent === 'flee'
             ? 1.45

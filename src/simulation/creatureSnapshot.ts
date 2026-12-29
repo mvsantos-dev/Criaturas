@@ -1,4 +1,5 @@
-import { INTENT_NAMES, WORD_TEXT, subjects, type Episode, type Look } from '@core';
+import { INTENT_NAMES, subjects, type Episode, type Look } from '@core';
+import { vocabularyOf } from './commands';
 import { Plan } from './systems/planSystem';
 import { ROUTINE, ROUTINE_NAMES } from './routines';
 import { readCrafts, type CraftView } from './crafts';
@@ -21,7 +22,6 @@ import {
   Mind,
   Needs,
   Personality,
-  Words,
   type Intent,
   type Mood,
   type Sex,
@@ -95,7 +95,9 @@ export interface CreatureSnapshot {
    * a fruta), mas saber uma palavra só aparece quando ela fala — e o jogador
    * que passou meia hora ensinando precisa poder conferir o que entrou.
    */
-  words: string[];
+  /** O que sabe dizer: os verbos da máquina e os nomes que aprendeu. */
+  verbs: string[];
+  nouns: string[];
   /**
    * O QUE COSTUMA VALER A PENA PARA ELA — por intenção, 0..1.
    *
@@ -219,7 +221,7 @@ export function readCreatureSnapshot(world: World, id: number): CreatureSnapshot
     trauma: emotions.trauma,
     scar: emotions.scar,
     bond: memory.valenceOf(subjects.player()),
-    words: (world.store(Words).get(id)?.known() ?? []).map((word) => WORD_TEXT[word] ?? '?'),
+    ...vocabularyOf(world, id),
     habits: readHabits(world, id),
     crafts: readCrafts(world, id),
     awe: aweOf(world, id),

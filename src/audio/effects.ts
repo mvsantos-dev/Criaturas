@@ -35,6 +35,9 @@ export type Effect =
   | 'burn'
   // Entre elas
   | 'hug'
+  // O computador
+  | 'key'
+  | 'robot'
   // O corpo delas
   | 'step'
   | 'munch'
@@ -362,6 +365,44 @@ export function playEffect(kind: Effect, { now: t, pipe, rush }: Toolkit): void 
         0.13,
         'triangle',
       );
+      break;
+    case 'key':
+      // Uma tecla funda, de máquina velha, e o bipe que sai dela.
+      rush(t, 0.03, 0.5, 'bandpass', 2300 * v, 900, 1.2);
+      pipe(
+        t + 0.02,
+        [
+          [0, 988 * r(0.02)],
+          [0.07, 988],
+        ],
+        0.13,
+        'square',
+      );
+      break;
+    case 'robot':
+      // Uma voz que só tem duas notas: sílaba, sílaba.
+      for (let i = 0; i < 3; i++) {
+        const hz = [174, 220, 164][i]! * r(0.05);
+        pipe(
+          t + i * 0.13,
+          [
+            [0, hz],
+            [0.05, hz * 1.03],
+            [0.1, hz],
+          ],
+          0.16,
+          'sawtooth',
+        );
+        pipe(
+          t + i * 0.13,
+          [
+            [0, hz * 3],
+            [0.09, hz * 3.1],
+          ],
+          0.05,
+          'square',
+        );
+      }
       break;
     case 'step':
       rush(t, 0.05, 0.13 * v, 'bandpass', 620 * r(0.5), 240, 0.9);

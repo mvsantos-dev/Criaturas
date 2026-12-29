@@ -1,12 +1,23 @@
-import { MEANING, clamp, clamp01, subjects } from '@core';
+import { MEANING, POSE, clamp, clamp01, subjects } from '@core';
 import { Transform, defineComponent, type World } from '@engine';
-import { Creature, Emotions, Habits, Memory, Mind, Needs, Nest, Personality } from '@creatures';
-import { Ball, Item, SceneryResource, TerrainResource, findNearestWater } from '@world';
+import {
+  Behavior,
+  Creature,
+  Emotions,
+  Habits,
+  Memory,
+  Mind,
+  Needs,
+  Nest,
+  Personality,
+} from '@creatures';
+import { Ball, Item, SceneryResource, TerrainResource, findNearestWater, makeNoise } from '@world';
 import { COWED, dreadOf } from './dread';
 import { aweOf } from './faith';
 import { PlayerResource } from './player';
 import { dropCarried } from './routines';
 import { shakeFruitFrom } from './toolActions';
+import { turnRock } from './worldActions';
 import { tongueOf } from './systems/tongueSystem';
 
 /**
@@ -56,6 +67,12 @@ export const ORDER = {
   meet: 11,
   /** Sacuda aquela árvore até cair alguma coisa. */
   shake: 12,
+  /** Corra para lá. */
+  run: 13,
+  /** Olhe para aquilo. */
+  look: 14,
+  /** Vá até a pedra e vire. */
+  shove: 15,
 } as const;
 
 export type OrderKind = (typeof ORDER)[keyof typeof ORDER];
@@ -75,6 +92,9 @@ export const ORDER_TEXT: Readonly<Record<OrderKind, string>> = {
   [ORDER.bring]: 'buscando uma coisa para você',
   [ORDER.meet]: 'indo falar com quem você apontou',
   [ORDER.shake]: 'sacudindo a árvore que você apontou',
+  [ORDER.run]: 'correndo, como você mandou',
+  [ORDER.look]: 'olhando o que você mostrou',
+  [ORDER.shove]: 'virando a pedra que você apontou',
 };
 
 export interface Order {
@@ -296,6 +316,8 @@ const PATIENCE_FOR: Partial<Record<number, number>> = {
   [ORDER.bring]: 45,
   [ORDER.eat]: 32,
   [ORDER.drink]: 38,
+  [ORDER.run]: 9,
+  [ORDER.look]: 7,
 };
 
 /** Com quem ela brinca: a bola mais perto; na falta, alguém. */
@@ -480,6 +502,8 @@ export const orderSystem = {
 
 /** Encostar em alguém, ou na sua mão. */
 const CLOSE = 26;
+/** Quanto tempo ela faz força contra a pedra. */
+const SHOVE = 1.5;
 /** Quanto dura uma visita encomendada. */
 const VISIT = 14;
 
@@ -554,6 +578,40 @@ function conduct(
       mind.attention = 3;
       mind.affection = Math.max(mind.affection, 0.5);
       return pleased(0.04);
+    }
+
+    case ORDER.run: {
+      // Correr a pedido não é fugir: não há medo nenhum nisso.
+      lead('wander', order.x, order.y);
+      mind.hurry = 0.3;
+      needs.energy = clamp01(needs.energy - 0.004 * dt);
+      return Math.hypot(here.x - order.x, here.y - order.y) < ARRIVED + 6 ? pleased(0.04) : false;
+    }
+
+    case ORDER.look:
+      lead('watch', order.x, order.y);
+      mind.attention = Math.max(mind.attention, 1.5);
+      return false;
+
+    case ORDER.shove: {
+      lead('search', order.x, order.y);
+      if (Math.hypot(here.x - order.x, here.y - order.y) > CLOSE + 10) return false;
+      const behavior = world.store(Behavior).get(self);
+      if (behavior && behavior.pose === POSE.none && order.patience > SHOVE) {
+        behavior.pose = POSE.push;
+        behavior.elapsed = 0;
+        behavior.duration = SHOVE;
+        order.patience = SHOVE;
+        makeNoise(world, 'scrape', order.x, order.y, 0.8);
+        return false;
+      }
+      if (order.patience > 0.2) return false;
+      const scenery = world.getResource(SceneryResource);
+      const index = scenery.findIndex(
+        (piece) => piece.kind === 'rock' && Math.hypot(piece.x - order.x, piece.y - order.y) < 20,
+      );
+      if (index >= 0) turnRock(world, index);
+      return pleased(0.05);
     }
 
     case ORDER.shake: {

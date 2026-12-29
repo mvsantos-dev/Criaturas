@@ -1,7 +1,14 @@
 import { create } from 'zustand';
 import { MEANING, TOOL, isPower, type Look } from '@core';
 import type { ScoredOption } from '@ai';
-import type { ChronicleEntry, CreatureSnapshot, Grave, LineageRecord } from '@simulation';
+import type {
+  ChronicleEntry,
+  ComputerView,
+  CreatureSnapshot,
+  Grave,
+  Key,
+  LineageRecord,
+} from '@simulation';
 
 /**
  * Estado EXCLUSIVO de UI. Não guarda dados da simulação em si — apenas
@@ -122,6 +129,23 @@ export interface VoiceWord {
   native: string | null;
 }
 
+/** A tela grande do computador: a máquina, e o que cada aluna acabou de dizer. */
+export interface ComputerCard extends ComputerView {
+  said: Readonly<Record<number, string>>;
+}
+
+/** Você falando com elas por escrito. */
+export interface SpeechCard {
+  open: boolean;
+  /** O que aconteceu com a última frase. */
+  answers: ReadonlyArray<{ id: number; name: string; text: string; went: boolean }>;
+  /** Você disse um nome novo, com uma coisa debaixo da mão. */
+  naming: { word: number; was: string; text: string } | null;
+  /** As palavras que alguém por aqui entende: um toque e estão na frase. */
+  verbs: readonly string[];
+  nouns: readonly string[];
+}
+
 /** As ordens que se dão pelo painel, sem apontar para nada. */
 export interface OrderButton {
   key: string;
@@ -152,6 +176,17 @@ export interface GardenActions {
   guessWord(form: string, meaning: number): boolean;
   /** Mandar quem está no painel. A resposta aparece em cima dela. */
   order(key: string): void;
+  /** Os botões da máquina. */
+  pressKey(key: Key): void;
+  toggleScreen(): void;
+  leaveComputer(): void;
+  /** Dá outra palavra a uma coisa. `false`: já existe. */
+  renameWord(word: number, text: string): boolean;
+  /** Você disse isto. */
+  speak(text: string): void;
+  openSpeech(open: boolean): void;
+  /** Era mesmo o nome da coisa? */
+  confirmNaming(yes: boolean): void;
 }
 
 const NOBODY: GardenActions = {
@@ -168,7 +203,16 @@ const NOBODY: GardenActions = {
   forgetGarden: () => {},
   guessWord: () => false,
   order: () => {},
+  pressKey: () => {},
+  toggleScreen: () => {},
+  leaveComputer: () => {},
+  renameWord: () => false,
+  speak: () => {},
+  openSpeech: () => {},
+  confirmNaming: () => {},
 };
+
+export const SILENT: SpeechCard = { open: false, answers: [], naming: null, verbs: [], nouns: [] };
 
 export interface Stock {
   have: number;
@@ -209,6 +253,9 @@ interface UiState {
   hint: HandHint | null;
   pleas: PleaCard[];
   orders: readonly OrderButton[];
+  /** A máquina, com você na frente dela. `null`: ninguém está olhando. */
+  computer: ComputerCard | null;
+  speech: SpeechCard;
   /**
    * O painel de dentro da cabeça dela, ligado ou desligado.
    *
@@ -264,6 +311,8 @@ interface UiState {
   setHint: (hint: HandHint | null) => void;
   setPleas: (pleas: PleaCard[]) => void;
   setOrders: (orders: readonly OrderButton[]) => void;
+  setComputer: (computer: ComputerCard | null) => void;
+  setSpeech: (speech: Partial<SpeechCard>) => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -285,6 +334,8 @@ export const useUiStore = create<UiState>((set) => ({
   hint: null,
   pleas: [],
   orders: [],
+  computer: null,
+  speech: SILENT,
   debug: false,
   thinking: null,
   bookOpen: false,
@@ -331,4 +382,6 @@ export const useUiStore = create<UiState>((set) => ({
   setHint: (hint) => set({ hint }),
   setPleas: (pleas) => set({ pleas }),
   setOrders: (orders) => set({ orders }),
+  setComputer: (computer) => set({ computer }),
+  setSpeech: (speech) => set((state) => ({ speech: { ...state.speech, ...speech } })),
 }));

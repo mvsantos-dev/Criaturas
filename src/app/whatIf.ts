@@ -208,7 +208,7 @@ function toolHint(world: World, under: UnderHand, tool: number, who: number | nu
     case 'bush':
       return { text: 'mexer na moita' };
     case 'computer':
-      return { text: 'ligar o computador' };
+      return { text: 'usar o computador', note: 'é aqui que elas aprendem a falar' };
     default:
       return null;
   }

@@ -1,7 +1,7 @@
-import { MEANING_TEXT, WORD_TEXT, beatsOf } from '@core';
+import { MEANING_TEXT, beatsOf } from '@core';
 import { Transform, type World } from '@engine';
 import { Identity } from '@creatures';
-import { hearWord, meaningOf, type Utterance } from '@simulation';
+import { hearWord, meaningOf, wordText, type Utterance } from '@simulation';
 import type { Renderer } from '@rendering';
 import type { VoiceFeeling } from '@audio';
 
@@ -14,7 +14,7 @@ import type { VoiceFeeling } from '@audio';
  * faz ouvir, e ouvir é o que faz entender: só conta para o seu caderno a palavra
  * que apareceu NA TELA.
  *
- * O grito e o pedido passam sempre. Um é urgente, o outro é para você.
+ * O grito, o pedido e a lição passam sempre. Um é urgente; os outros são para você.
  */
 
 /** Segundos entre dois balões de conversa, com a câmera longe e com ela perto. */
@@ -56,7 +56,7 @@ export function createConversation(options: ConversationOptions): (said: Utteran
     const at = renderer.onScreen(where.x, where.y);
     if (Math.max(Math.abs(at.x), Math.abs(at.y)) > 1.05) return;
 
-    const urgent = said.tone === 'plea' || said.tone === 'shout';
+    const urgent = said.tone === 'plea' || said.tone === 'shout' || said.tone === 'lesson';
     const near = renderer.closeness();
     const now = performance.now() / 1000;
     if (!urgent && options.selected() !== said.speaker) {
@@ -67,7 +67,14 @@ export function createConversation(options: ConversationOptions): (said: Utteran
 
     const forms = said.forms;
     if (!forms) {
-      const text = WORD_TEXT[said.word];
+      // A palavra como saiu — torta, se ela ainda está aprendendo —, ou a frase.
+      const words = said.words ?? [said.word];
+      const text =
+        said.text ??
+        words
+          .map((word) => wordText(world, word))
+          .join(' ')
+          .trim();
       if (!text) return;
       renderer.say({ text }, where.x, where.y, said.speaker);
       options.speakUp(said.speaker, 'word', 0.6, beatsOf(text));

@@ -37,9 +37,10 @@ describe('a voz de dentro', () => {
     expect(voice.text.toLowerCase()).toContain('água');
   });
 
-  it('com quatro palavras na cabeça, já são frases', () => {
+  it('com oito palavras na cabeça, já são frases', () => {
     const { world, id } = garden();
     teach(world, id, WORD.water, WORD.food, WORD.tree, WORD.friend);
+    teach(world, id, WORD.come, WORD.eat, WORD.push, WORD.yes);
     world.store(Emotions).get(id)!.happiness = 0.9;
     expect(innerVoice(world, id).how).toBe('speech');
   });

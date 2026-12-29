@@ -146,10 +146,10 @@ export function DebugPanel() {
         </section>
       )}
 
-      {bicho.words.length > 0 && (
+      {bicho.verbs.length + bicho.nouns.length > 0 && (
         <section className="mind__box">
           <h4>O que ela sabe dizer</h4>
-          <p className="mind__memory">{bicho.words.join(' · ')}</p>
+          <p className="mind__memory">{[...bicho.verbs, ...bicho.nouns].join(' · ')}</p>
         </section>
       )}
     </aside>

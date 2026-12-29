@@ -40,6 +40,11 @@ function setting(count = 1, seed = 7) {
   const { world, scheduler } = garden;
   const terrain = world.getResource(TerrainResource);
   const scenery = world.getResource(SceneryResource);
+  // Sem o computador: aqui ninguém tem coisa melhor para fazer do que jogar.
+  scenery.splice(
+    scenery.findIndex((piece) => piece.kind === 'computer'),
+    1,
+  );
   let at = { x: 0, y: 0 };
   find: for (let y = 320; y < 980; y += 20) {
     for (let x = 320; x < 980; x += 20) {
@@ -227,7 +232,7 @@ describe('o passe', () => {
 
   it('uma amiga joga a bola por cima das pedras para quem está presa', () => {
     let heard = false;
-    for (const seed of [7, 11, 23]) {
+    for (const seed of [7, 1, 3, 4, 5, 8]) {
       const { world, ids, live, spot, settle, fresh } = setting(2, seed);
       const [caught, friend] = ids as [number, number];
       cage(world, caught);

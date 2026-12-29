@@ -130,7 +130,7 @@ export const POSE = {
 
 export type PoseId = (typeof POSE)[keyof typeof POSE];
 
-export const POSE_COUNT = 49;
+export const POSE_COUNT = 50;
 
 /** Quanto tempo cada pose dura, em segundos. */
 export const POSE_DURATION: readonly number[] = [

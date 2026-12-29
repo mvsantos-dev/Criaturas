@@ -129,6 +129,17 @@ export {
   findComputer,
 } from './systems/teachingSystem';
 export type { Utterance, LessonReply } from './systems/teachingSystem';
+export { computerSystem, computerView, pressKey, theMachine, toggleAuto } from './computer';
+export type { ComputerView, Key, PupilView } from './computer';
+export {
+  ClassroomResource,
+  WORD_LENGTH,
+  createClassroom,
+  renameWord,
+  wordText,
+} from './vocabulary';
+export { parse, speakTo, vocabularyOf } from './commands';
+export type { Answer, Heard, Reply } from './commands';
 export { tongueSystem, tongueOf, sayingFor, utter } from './systems/tongueSystem';
 export { SpeechwaysResource, createSpeechways } from './speechways';
 export type { Speechways } from './speechways';
