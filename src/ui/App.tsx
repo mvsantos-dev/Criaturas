@@ -11,6 +11,7 @@ import { PowerBar } from './components/PowerBar';
 import { Pleas } from './components/Pleas';
 import { HandHint } from './components/HandHint';
 import { Nest } from './components/Nest';
+import { LabButton, Laboratory } from './components/Laboratory';
 import { Pouch } from './components/Pouch';
 import { Return } from './components/Return';
 import { Rival } from './components/Rival';
@@ -47,6 +48,7 @@ export function App({ mountCanvas }: AppProps) {
       <HistoryBook />
       <TimeControl />
       <SoundButton />
+      <LabButton />
       <DebugPanel />
       <Pleas />
       <Computer />
@@ -57,6 +59,7 @@ export function App({ mountCanvas }: AppProps) {
       <HandHint />
       <Pouch />
       <Rival />
+      <Laboratory />
       <Return />
     </div>
   );

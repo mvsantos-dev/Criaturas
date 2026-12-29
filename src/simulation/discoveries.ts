@@ -275,6 +275,14 @@ export const CATALOG: readonly FindEntry[] = [
   ),
   act('duel', 'encarar', 'A primeira que piscar perdeu.', 'duas rivais, cara a cara'),
   act('mimic', 'imitar', 'Tudo o que a outra faz, meio segundo depois.', 'alguém para admirar'),
+  act('sample', 'dar um fio de pelo', 'Um puxãozinho, e já passou.', 'o laboratório (L)'),
+  act('mix', 'nascer do laboratório', 'De dois fios de pelo, um ovo.', 'dois fios na geladeira'),
+  act(
+    'copy',
+    'nascer de um fio só',
+    'O mesmo corpo, outra pessoa. Vive menos.',
+    'um fio, e mais nada',
+  ),
   act('caged', 'ficar presa', 'E esperar que alguém abra.', 'um cerco de pedras'),
 ];
 

@@ -20,6 +20,14 @@ export function crowding(world: World): number {
 }
 
 /**
+ * Não cabe mais ninguém. É o mesmo teto para o ovo delas e para o seu.
+ *
+ * O da mão parava em 40, e um jardim adulto tem oitenta: o ovo de fora — que é o sangue
+ * novo — estava trancado justamente quando a família já tinha se fechado.
+ */
+export const isFull = (world: World): boolean => crowding(world) >= 1;
+
+/**
  * E O QUANTO ISSO DÁ VONTADE DE ESPERAR: 1 num jardim vazio, 4 num cheio.
  *
  * Um teto seco faz a população bater numa parede e ficar. Um descanso que cresce

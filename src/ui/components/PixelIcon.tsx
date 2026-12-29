@@ -234,6 +234,17 @@ const ART = {
     '.kwsssdk.',
     'GkkkkkkkG',
   ],
+  dna: [
+    'kbbbbbbbk',
+    '.k.....k.',
+    '..kyyyk..',
+    '...k.k...',
+    '....k....',
+    '...k.k...',
+    '..kgggk..',
+    '.k.....k.',
+    'krrrrrrrk',
+  ],
   flask: [
     '..kkkkk..',
     '...kwk...',

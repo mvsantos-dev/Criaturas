@@ -3768,3 +3768,528 @@ button.finds__by:hover {
     padding: 5px 6px 7px;
   }
 }
+
+/* --- O LABORATÓRIO --------------------------------------------------------- */
+.labdoor {
+  position: fixed;
+  left: calc(14px + (var(--mark) + 12px) * 3);
+  bottom: 14px;
+  z-index: 15;
+  width: var(--mark);
+  height: var(--mark);
+}
+
+.lab {
+  --one: #d9567a;
+  --two: #3a80b8;
+  width: min(1080px, 100%);
+  height: min(700px, 100%);
+}
+
+.lab__top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 10px 16px;
+  border-bottom: 3px solid var(--edge);
+}
+
+.lab__top h3 {
+  flex: 1;
+  margin: 0;
+  font-size: 18px;
+}
+
+.lab__bench {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 172px minmax(0, 1fr) 232px;
+}
+
+.lab h4 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.lab h4 small {
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+.lab__shelf,
+.lab__table,
+.lab__out,
+.lab__people {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge-soft) transparent;
+}
+
+.lab__shelf {
+  background: #dfe8e4;
+  box-shadow: inset -2px 0 0 #b9c9c3;
+}
+
+.lab__out {
+  display: flex;
+  flex-direction: column;
+  background: var(--paper-deep);
+}
+
+.lab__people,
+.lab__empty {
+  grid-column: 2 / 4;
+}
+
+.lab__slots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.lab__slots--wide {
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+}
+
+.lab__slot {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-height: 74px;
+  padding: 4px 2px 5px;
+  border: none;
+  background: #f4f8f5;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  box-shadow: 0 0 0 2px transparent;
+}
+
+.lab__slot:hover:not(:disabled) {
+  background: #fff;
+}
+
+.lab__slot:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.lab__slot .still {
+  width: 46px;
+  height: auto;
+}
+
+.lab__slot span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lab__slot--new {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px #9db3ab;
+}
+
+.lab__slot--new b {
+  font-size: 24px;
+  line-height: 1;
+}
+
+.lab__slot--a {
+  box-shadow: 0 0 0 3px var(--one);
+}
+
+.lab__slot--b {
+  box-shadow: 0 0 0 3px var(--two);
+}
+
+.lab__empty {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 12px;
+  margin: 0;
+  padding: 24px;
+  text-align: center;
+}
+
+.lab__empty p {
+  max-width: 44ch;
+  margin: 0;
+  text-wrap: balance;
+}
+
+.lab__empty .helix {
+  width: 336px;
+  max-width: 100%;
+}
+
+.helix {
+  display: block;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+.lab__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.lab__hole {
+  display: grid;
+  align-content: center;
+  margin: 0;
+  padding: 12px 14px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  box-shadow: inset 0 0 0 2px var(--edge-soft);
+}
+
+.strand {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 10px;
+  align-content: start;
+  padding: 10px 10px 8px;
+  background: var(--paper-deep);
+}
+
+.strand--a {
+  box-shadow: inset 0 4px 0 var(--one);
+}
+
+.strand--b {
+  box-shadow: inset 0 4px 0 var(--two);
+}
+
+.strand .still {
+  width: 62px;
+  height: auto;
+}
+
+.strand__who {
+  display: grid;
+  align-content: center;
+  line-height: 1.3;
+}
+
+.strand__who small {
+  color: var(--ink-soft);
+}
+
+.strand__who .helix {
+  width: 100%;
+  max-width: 168px;
+  margin-top: 4px;
+}
+
+.strand__secret {
+  grid-column: 1 / 3;
+  margin: 0;
+  font-size: 13px;
+}
+
+.strand__drop {
+  grid-column: 1 / 3;
+  justify-self: start;
+  padding: 3px 0;
+  border: none;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.splice {
+  display: grid;
+  gap: 9px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.splice__row {
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr) minmax(0, 1fr) 92px;
+  gap: 1px 10px;
+  align-items: center;
+}
+
+.splice__row--one {
+  grid-template-columns: 118px minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.splice__row > b {
+  font-size: 13px;
+}
+
+.splice__rule {
+  position: relative;
+  grid-column: 2 / 4;
+  height: 12px;
+  background: linear-gradient(var(--edge-soft), var(--edge-soft)) center / 2px 100% no-repeat
+    var(--paper-deep);
+}
+
+.splice__rule u {
+  position: absolute;
+  top: 5px;
+  height: 2px;
+  background: var(--edge-soft);
+}
+
+.splice__at {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 7px;
+  margin-left: -3px;
+}
+
+.splice__at--a {
+  background: var(--one);
+}
+
+.splice__at--b {
+  background: var(--two);
+}
+
+.splice__row small {
+  grid-row: 2;
+  color: var(--ink-soft);
+  font-size: 11.5px;
+  line-height: 1.25;
+}
+
+.splice__row small:nth-of-type(1) {
+  grid-column: 2;
+}
+
+.splice__row small:nth-of-type(2) {
+  grid-column: 3;
+  text-align: right;
+}
+
+.splice__pick {
+  grid-column: 4;
+  grid-row: 1 / 3;
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+}
+
+.splice__pick em {
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-style: normal;
+}
+
+.splice__side {
+  width: 27px;
+  height: 27px;
+  border: none;
+  background: var(--paper-deep);
+  color: var(--ink-soft);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.splice__side--a,
+.splice__side--b {
+  box-shadow: inset 0 0 0 8px var(--paper-deep);
+}
+
+.splice__side--a {
+  background: var(--one);
+}
+
+.splice__side--b {
+  background: var(--two);
+}
+
+.splice__side--on {
+  outline: 2px solid var(--edge);
+}
+
+.splice__side--a.splice__side--on,
+.splice__side--b.splice__side--on {
+  box-shadow: none;
+}
+
+.splice__side--luck.splice__side--on {
+  color: var(--ink);
+}
+
+.lab__litter {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.lab__litter .still {
+  width: 100%;
+  height: auto;
+}
+
+.lab__blood {
+  margin: 12px 0 0;
+  font-size: 13px;
+}
+
+.lab__blood--bad {
+  color: #a03a2c;
+}
+
+.lab__odds {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0 0;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1.35;
+  list-style: none;
+}
+
+.lab__odds b,
+.lab__odds span {
+  display: block;
+}
+
+.lab__make {
+  display: grid;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 16px;
+}
+
+.lab__make small {
+  color: var(--ink-soft);
+}
+
+.lab__go {
+  justify-content: center;
+  min-height: 44px;
+  background: var(--leaf);
+}
+
+.lab__go:hover:not(:disabled) {
+  background: #bfe092;
+}
+
+.lab__go:disabled {
+  background: var(--paper);
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+.lab__said {
+  margin: 0;
+  color: #a03a2c;
+  font-size: 13px;
+}
+
+/* No celular a bancada vira uma coluna só, e a geladeira, uma prateleira de lado. */
+@media (max-width: 860px) {
+  .lab__bench {
+    display: block;
+    overflow-y: auto;
+    touch-action: pan-y;
+  }
+
+  .lab__shelf,
+  .lab__table,
+  .lab__out,
+  .lab__people {
+    overflow: visible;
+  }
+
+  .lab__shelf .lab__slots {
+    display: flex;
+    overflow-x: auto;
+    padding: 3px;
+    touch-action: pan-x;
+  }
+
+  .lab__shelf .lab__slot {
+    flex: 0 0 66px;
+  }
+
+  .lab__shelf {
+    box-shadow: inset 0 -2px 0 #b9c9c3;
+  }
+
+  .lab__out {
+    position: sticky;
+    bottom: 0;
+    padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -3px 0 var(--edge);
+  }
+
+  .lab__litter {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .lab__blood,
+  .lab__odds {
+    margin-top: 6px;
+  }
+
+  .lab__make {
+    padding-top: 10px;
+  }
+
+  .strand {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    text-align: center;
+  }
+
+  .strand__secret,
+  .strand__drop {
+    grid-column: 1;
+    justify-self: center;
+  }
+
+  .splice__row,
+  .splice__row--one {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 92px;
+  }
+
+  .splice__row > b {
+    grid-column: 1 / 3;
+  }
+
+  .splice__rule {
+    grid-column: 1 / 3;
+    grid-row: 2;
+  }
+
+  .splice__row small {
+    grid-row: 3;
+  }
+
+  .splice__row small:nth-of-type(1) {
+    grid-column: 1;
+  }
+
+  .splice__row small:nth-of-type(2) {
+    grid-column: 2;
+  }
+
+  .splice__pick {
+    grid-column: 3;
+    grid-row: 1 / 4;
+  }
+}

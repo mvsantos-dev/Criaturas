@@ -15,6 +15,7 @@ import { spawnCreature } from '@creatures';
 import { strangerGenome } from '@genetics';
 import { chronicle } from './chronicle';
 import { machineAt } from './machines';
+import { isFull } from './room';
 import { isBuddingPhase } from './species';
 import { showAndTell } from './systems/teachingSystem';
 
@@ -36,8 +37,6 @@ export const MAX_BALLS = 3;
 export const MAX_GIFTS = 6;
 /** E quantos ovos podem estar chocando de uma vez. */
 export const MAX_EGGS = 4;
-/** Teto de população: a partir daqui o jardim não aceita mais ovos. */
-const MAX_POPULATION = 40;
 /** Quanto de sujeira uma esfregada tira por segundo. */
 const SCRUB_RATE = 0.55;
 /** E o quanto ela relaxa enquanto está sendo esfregada. */
@@ -164,7 +163,7 @@ export type EggReply = 'placed' | 'crowded' | 'waiting';
  * gesto de recomeçar um jardim vazio devolvia uma criatura estéril.
  */
 export function placeEgg(world: World, x: number, y: number): EggReply {
-  if (world.store(Creature).size >= MAX_POPULATION) return 'crowded';
+  if (isFull(world)) return 'crowded';
   if (world.hasComponent(Egg) && world.store(Egg).size >= MAX_EGGS) return 'waiting';
   spawnCreature(world, x, y, {
     ageFraction: 0,

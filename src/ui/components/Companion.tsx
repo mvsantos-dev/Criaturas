@@ -489,6 +489,15 @@ function Body({ creature }: { creature: CreatureSnapshot }) {
       </div>
       <h4>genes</h4>
       <p className="dna">{creature.dna.replace(/(.{13})/g, '$1 ')}</p>
+      <button
+        type="button"
+        className="pixbtn pixbtn--word"
+        onClick={() => useUiStore.getState().actions.openLab(true, creature.id)}
+        title="Tira um fio de pelo e abre o laboratório"
+      >
+        <PixelIcon name="dna" />
+        levar um fio ao laboratório
+      </button>
     </>
   );
 }

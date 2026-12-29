@@ -307,6 +307,31 @@ export type { HerbView, PickReply } from './herbs';
 export { giveRemedy, herbSystem } from './systems/herbSystem';
 export type { GiveReply } from './systems/herbSystem';
 export {
+  LabResource,
+  MOST_CHOICES,
+  MOST_SAMPLES,
+  createLab,
+  dropSample,
+  mixSamples,
+  readLab,
+  readMixture,
+  takeSample,
+} from './lab';
+export type {
+  Donor,
+  GeneKey,
+  Lab,
+  LabLine,
+  LabView,
+  MixReply,
+  Mixture,
+  RareOdds,
+  Recipe,
+  Sample,
+  SampleReply,
+  SampleView,
+} from './lab';
+export {
   BurrowResource,
   FRESH,
   MOST_TRASGOS,

@@ -11,6 +11,11 @@ import type {
   CreatureSnapshot,
   FindCard,
   GeneLine,
+  LabView,
+  MixReply,
+  Mixture,
+  Recipe,
+  SampleReply,
   Grave,
   Key,
   Life,
@@ -220,6 +225,12 @@ export interface GardenActions {
   /** O primeiro nome, dado com ela ainda no ovo. */
   christen(id: number, name: string): boolean;
   skipBeginning(): void;
+  /** O laboratório. Com `id`, tira um fio dela e já o põe na bancada. */
+  openLab(open: boolean, id?: number): void;
+  takeSample(id: number): SampleReply;
+  dropSample(id: number): void;
+  readMixture(a: number, b: number | null, recipe: Recipe): Mixture | null;
+  mix(a: number, b: number | null, recipe: Recipe): MixReply;
 }
 
 const NOBODY: GardenActions = {
@@ -249,6 +260,11 @@ const NOBODY: GardenActions = {
   confirmNaming: () => {},
   christen: () => false,
   skipBeginning: () => {},
+  openLab: () => {},
+  takeSample: () => 'gone',
+  dropSample: () => {},
+  readMixture: () => null,
+  mix: () => 'gone',
 };
 
 export const SILENT: SpeechCard = { open: false, answers: [], naming: null, verbs: [], nouns: [] };
@@ -274,6 +290,11 @@ export type ComebackCard =
       /** Quem notou que você voltou. */
       host: string | null;
     };
+
+/** O laboratório, com o fio que já chega na bancada. */
+export interface LabCard extends LabView {
+  focus: number | null;
+}
 
 interface UiState {
   isRunning: boolean;
@@ -337,6 +358,8 @@ interface UiState {
   debug: boolean;
   /** A última conta do cérebro da criatura observada, para o painel. */
   thinking: { options: ScoredOption[]; tick: number } | null;
+  /** O laboratório, quando aberto. */
+  lab: LabCard | null;
   /** O livro está aberto? Só então vale a pena copiar linhagens e pedras. */
   bookOpen: boolean;
   lineages: LineageRecord[];
@@ -409,6 +432,7 @@ interface UiState {
   setBroods: (broods: readonly Brood[]) => void;
   setComeback: (comeback: ComebackCard | null) => void;
   setRival: (rival: TrasgoCard | null) => void;
+  setLab: (lab: LabCard | null) => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -444,6 +468,7 @@ export const useUiStore = create<UiState>((set) => ({
   rival: null,
   debug: false,
   thinking: null,
+  lab: null,
   bookOpen: false,
   lineages: [],
   graves: [],
@@ -517,6 +542,7 @@ export const useUiStore = create<UiState>((set) => ({
   setBroods: (broods) => set({ broods }),
   setComeback: (comeback) => set({ comeback }),
   setRival: (rival) => set({ rival }),
+  setLab: (lab) => set({ lab }),
   nextMoment: () => set((state) => ({ moments: state.moments.slice(1) })),
   setSpeech: (speech) => set((state) => ({ speech: { ...state.speech, ...speech } })),
 }));

@@ -110,6 +110,11 @@ import {
   markFindsRead,
   readDiscoveries,
   readGenePool,
+  readLab,
+  readMixture,
+  mixSamples,
+  dropSample,
+  takeSample,
   readLife,
   readPeople,
   isEgg,
@@ -1046,6 +1051,33 @@ export function createApp(
   };
 
   /** As vidas e as descobertas. São centenas de linhas: só com o livro aberto. */
+  /** O laboratório aberto conta os segundos. O resto só muda quando muda. */
+  let labSignature = '';
+  const pushLab = (focus: number | null = store.getState().lab?.focus ?? null): void => {
+    const lab = readLab(world);
+    const signature = JSON.stringify([
+      focus,
+      lab.rest,
+      lab.made,
+      lab.samples.map((one) => [one.id, one.name, one.entity]),
+    ]);
+    if (signature === labSignature && store.getState().lab) return;
+    labSignature = signature;
+    store.getState().setLab({ ...lab, focus });
+  };
+  const openLab = (open: boolean, id?: number): void => {
+    if (!open) return store.getState().setLab(null);
+    let focus: number | null = null;
+    if (id !== undefined) {
+      const reply = takeSample(world, id);
+      if (reply === 'taken') sounds.effect('pluck');
+      const serial = personOf(world, id)?.serial;
+      focus = readLab(world).samples.find((one) => one.serial === serial)?.id ?? null;
+    }
+    pushAlbum();
+    pushLab(focus);
+  };
+
   const pushAlbum = (): void => {
     const { reading } = store.getState();
     store.getState().setAlbum({
@@ -1075,6 +1107,7 @@ export function createApp(
     }
     const fresh = freshFinds(world);
     if (fresh !== state.fresh) state.setFresh(fresh);
+    if (state.lab) pushLab();
     if (!state.bookOpen) return;
     pushAlbum();
     state.setLanguage(readLanguage(world));
@@ -1837,6 +1870,32 @@ export function createApp(
       if (reading !== null) store.getState().setBookOpen(true);
       pushAlbum();
     },
+    openLab,
+    takeSample: (id) => {
+      const reply = takeSample(world, id);
+      if (reply === 'taken') sounds.effect('pluck');
+      pushLab();
+      return reply;
+    },
+    dropSample: (id) => {
+      dropSample(world, id);
+      pushLab();
+    },
+    readMixture: (a, b, recipe) => readMixture(world, a, b, recipe),
+    mix: (a, b, recipe) => {
+      const [x, y] = activeRenderer?.center() ?? [world.config.width / 2, world.config.height / 2];
+      const { reply, egg } = mixSamples(world, a, b, recipe, x, y);
+      if (reply !== 'placed') {
+        pushLab();
+        return reply;
+      }
+      // O ovo está no jardim: é para lá que se olha.
+      openLab(false);
+      const spot = world.store(Transform).get(egg);
+      if (spot) activeRenderer?.emit('star', spot.x, spot.y - 10);
+      visit(egg);
+      return reply;
+    },
     readFinds: () => {
       markFindsRead(world);
       store.getState().setFresh(0);
@@ -1909,7 +1968,8 @@ export function createApp(
       desk.leaveComputer();
       return;
     }
-    if (state.tool === TOOL.hand && state.selectedId !== null && !state.bookOpen) clearSelection();
+    if (state.tool === TOOL.hand && state.selectedId !== null && !state.bookOpen && !state.lab)
+      clearSelection();
   };
   // Na captura: antes de o cinto guardar a ferramenta, para não largar as duas de uma vez.
   window.addEventListener('keydown', onEscape, true);

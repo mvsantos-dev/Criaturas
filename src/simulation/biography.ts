@@ -230,7 +230,7 @@ export interface GeneLine {
   to: number;
 }
 
-const GENE_TEXT: ReadonlyArray<readonly [keyof typeof GENE, string, string, string]> = [
+export const GENE_TEXT: ReadonlyArray<readonly [keyof typeof GENE, string, string, string]> = [
   ['hue', 'cor do corpo', 'puxa para o verde', 'puxa para o vermelho'],
   ['fur', 'pelagem', 'pele nua, para o calor', 'lã, para a neve'],
   ['ears', 'cabeça', 'caídas, chifres, galhada', 'redondas, de coelho, de raposa'],

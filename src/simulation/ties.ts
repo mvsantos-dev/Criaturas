@@ -346,7 +346,8 @@ function tell(
     chronicle(world, `inseparaveis-${a}-${b}`, `${one} e ${two} são inseparáveis`);
   } else if (now === -1) {
     makeNoise(world, 'huff', at.x, at.y, 0.6);
-    chronicle(world, `rivais-${a}-${b}`, `${one} e ${two} não se bicam mais`);
+    // Só as primeiras: num jardim cheio, isto acontece o tempo todo.
+    chronicle(world, 'primeira-rivalidade', `${one} e ${two} não se bicam: as primeiras`, true);
   } else if (was < 0) {
     chronicle(world, `pazes-${a}-${b}`, `${one} e ${two} fizeram as pazes`);
   }
