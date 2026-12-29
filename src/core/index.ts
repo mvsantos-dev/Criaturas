@@ -29,6 +29,7 @@ export { TOOL, TOOL_COUNT, TOOL_NAMES, TOOL_HINTS, ICON, ICON_COUNT } from './to
 export type { ToolId } from './tools';
 export { Lexicon, WORD, WORD_TEXT, WORD_COUNT, KNOWN } from './language';
 export type { WordId } from './language';
+export * from './tongue';
 export { FORCED_POSES, POSE, POSE_COUNT, POSE_DURATION, POSE_NAMES } from './poses';
 export type { PoseId } from './poses';
 export {

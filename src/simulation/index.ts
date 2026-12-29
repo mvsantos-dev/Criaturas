@@ -57,6 +57,20 @@ export {
   findComputer,
 } from './systems/teachingSystem';
 export type { Utterance, LessonReply } from './systems/teachingSystem';
+export { tongueSystem, tongueOf, sayingFor, utter } from './systems/tongueSystem';
+export { SpeechwaysResource, createSpeechways } from './speechways';
+export type { Speechways } from './speechways';
+export {
+  DictionaryResource,
+  createDictionary,
+  hearWord,
+  guessWord,
+  meaningOf,
+  hasWordFor,
+  formsFor,
+  CRACK,
+} from './dictionary';
+export type { Dictionary, HeardWord, HeardReply } from './dictionary';
 export { SpeciesResource, Budding, PHASE, buddingSystem, isBuddingPhase } from './species';
 export type { SpeciesState } from './species';
 export { WatchedResource, createWatched } from './watched';

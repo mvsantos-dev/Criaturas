@@ -74,11 +74,14 @@ import {
   scrub,
   nameThing,
   wordForSpot,
+  guessWord,
 } from '@simulation';
 import { createRenderer, type FeedbackKind, type Miniature, type Renderer } from '@rendering';
 import { AmbientVoice, ambientKindFor } from './ambientSignals';
 import { createMusic, createSoundscape, type VoiceFeeling } from '@audio';
 import { feelingOf, throatOf } from './voices';
+import { createConversation } from './conversation';
+import { readLanguage } from './languageView';
 import { FIXED_DT, WORLD_CONFIG, type Garden } from './garden';
 import { timeAway } from './timeAway';
 import type { GardenCover } from '@save';
@@ -344,27 +347,25 @@ export function createApp(
     if (text) activeRenderer?.say({ text, tone: 'god' }, x, y);
   };
 
+  const converse = createConversation({
+    world,
+    renderer: () => activeRenderer,
+    speed: () => store.getState().speed,
+    selected: () => store.getState().selectedId,
+    speakUp,
+    onPuzzled: (id) => signal('question', id),
+    onUnderstood: (id) => signal('star', id),
+  });
+
   const step = (dt: number): void => {
     scheduler.update(world, dt);
     world.tick += 1;
 
     // O que foi dito neste tique vira bolha na tela. A simulação registrou
-    // "fulana disse fruta"; quem transforma isso em imagem é esta camada.
+    // "fulana disse lidi vava"; quem transforma isso em imagem é esta camada.
     const said = world.getResource(SpeechResource);
-    if (said.length > 0) {
-      const transforms = world.store(Transform);
-      for (const utterance of said) {
-        const where = transforms.get(utterance.speaker);
-        if (where) {
-          const text = WORD_TEXT[utterance.word];
-          if (text) activeRenderer?.say({ text }, where.x, where.y, utterance.speaker);
-          // Uma sílaba por sílaba: “fruta” tem duas, e dá para ouvir.
-          const beats = (WORD_TEXT[utterance.word]?.match(/[aeiouáéíóúâêô]+/g) ?? [1]).length;
-          speakUp(utterance.speaker, 'word', 0.6, beats);
-        }
-      }
-      said.length = 0;
-    }
+    for (const utterance of said) converse(utterance);
+    said.length = 0;
   };
 
   const render = (alpha: number): void => {
@@ -474,6 +475,7 @@ export function createApp(
       activeRenderer.setGraves(graves.map((grave) => ({ ...grave, color: grave.look.body })));
     }
     if (!state.bookOpen) return;
+    state.setLanguage(readLanguage(world));
     const lineages = world.getResource(LineagesResource).list;
     state.setAncestry(
       lineages.map((one) => ({ ...one })),
@@ -1078,6 +1080,11 @@ export function createApp(
     openGarden: (id) => void archive?.open(id),
     plantGarden: () => void archive?.plant(),
     forgetGarden: (id) => void archive?.forget(id).then(pushGardens),
+    guessWord: (form, meaning) => {
+      const right = guessWord(world, form, meaning);
+      store.getState().setLanguage(readLanguage(world));
+      return right;
+    },
   });
 
   /**

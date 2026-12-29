@@ -1,4 +1,4 @@
-import type { CreatureMemory, Intent, Lexicon, Look, Mood } from '@core';
+import type { CreatureMemory, Intent, Lexicon, Look, Mood, TongueState } from '@core';
 import { defineComponent } from '@engine';
 import type { Genome, PersonalityTraits } from '@genetics';
 
@@ -244,6 +244,15 @@ export const Memory = defineComponent<CreatureMemory>('Memory');
  * atravessar de uma cabeça para outra.
  */
 export const Words = defineComponent<Lexicon>('Words');
+
+/**
+ * A LÍNGUA QUE ELAS INVENTARAM — ver `core/tongue`.
+ *
+ * Separada das `Words` pela mesma razão que você e elas são coisas diferentes: lá
+ * estão as SUAS palavras, que uma criatura pode ou não aprender; aqui, as delas,
+ * que você pode ou não decifrar.
+ */
+export const Tongue = defineComponent<TongueState>('Tongue');
 
 /** Decisão atual e alvo. `commitment` evita trocar de ideia a cada tick. */
 export interface Mind {

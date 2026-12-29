@@ -4,6 +4,8 @@ import { Bio, Creature, Emotions, Identity, Memory, Mind, Needs, Words } from '@
 import { SceneryResource, type SceneryPiece } from '@world';
 import { CreatureIndexResource } from '../creatureIndex';
 import { chronicle } from '../chronicle';
+import { PlayerResource } from '../player';
+import { SpeechwaysResource } from '../speechways';
 import { isBaby } from '../age';
 
 /**
@@ -45,6 +47,15 @@ export interface Utterance {
   word: number;
   /** Alguém a quem foi dita, ou -1 se falou sozinha. */
   to: number;
+  /**
+   * NA LÍNGUA DELA: os sons que saíram e o que cada um queria dizer. Sem isto, é
+   * a palavra humana `word`, aprendida com você ou com a máquina.
+   */
+  forms?: string[];
+  meanings?: number[];
+  tone?: 'speech' | 'shout' | 'plea';
+  /** Alguém que ouviu e não entendeu, ou -1. */
+  puzzled?: number;
 }
 
 /**
@@ -338,7 +349,7 @@ function say(world: World, speaker: number, word: number, to = -1): void {
  * "fruta" seria um adorno na ficha; com ele, uma criatura que nunca passou mal
  * pode recusar o cogumelo porque ALGUÉM lhe contou.
  */
-function passOn(world: World, from: number, to: number, word: number): void {
+export function passOn(world: World, from: number, to: number, word: number): void {
   const source = world.store(Memory).get(from);
   const target = world.store(Memory).get(to);
   if (!source || !target) return;
@@ -477,7 +488,9 @@ export const teachingSystem: System = {
         if (shared.length > 0) {
           const topic = shared[world.rng.int(shared.length)]!;
           passOn(world, speaker, listener, topic);
-          say(world, speaker, topic, listener);
+          // Entre si, elas falam a língua DELAS (`tongueSystem`). A palavra que
+          // você ensinou fica para quando é com você.
+          if (!world.hasResource(SpeechwaysResource)) say(world, speaker, topic, listener);
           chatter.cooldown = SPEAK_EVERY;
           const bio = bios.get(speaker);
           if (bio && !isBaby(bio)) emotions.loneliness = clamp01(emotions.loneliness - 0.05);
@@ -508,6 +521,7 @@ export const teachingSystem: System = {
       }
       chatter.spoke = mind.intent;
       if (chatter.voice > 0 || !lexicon.knows(word)) return;
+      if (!youAreNear(world, transforms.get(self))) return;
       say(world, self, word);
       chatter.voice = VOICE_EVERY;
     });
@@ -516,6 +530,17 @@ export const teachingSystem: System = {
     wordsStore.forEach((lexicon) => lexicon.fade(dt));
   },
 };
+
+/** A que distância da sua mão uma criatura acha que está falando com você. */
+const WITHIN_EARSHOT = 170;
+
+/** Num jardim em que elas têm língua própria, português é para falar com VOCÊ. */
+function youAreNear(world: World, here: Transform | undefined): boolean {
+  if (!world.hasResource(SpeechwaysResource)) return true;
+  if (!here || !world.hasResource(PlayerResource)) return false;
+  const you = world.getResource(PlayerResource);
+  return you.present && Math.hypot(you.x - here.x, you.y - here.y) < WITHIN_EARSHOT;
+}
 
 /**
  * Qual palavra a máquina mostra agora.

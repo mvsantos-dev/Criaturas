@@ -9,17 +9,19 @@ import { PixelIcon, type IconName } from './PixelIcon';
  * O LIVRO DO JARDIM.
  *
  * - **O sussurro**: as últimas coisas que aconteceram passam no canto e somem.
- * - **O livro** (o ícone no canto, ou a tecla H), com quatro capítulos:
+ * - **O livro** (o ícone no canto, ou a tecla H), com cinco capítulos:
  *   a história, a ÁRVORE DA VIDA — quem descende de quem, com o rosto de cada
- *   povo —, as pedras de quem já se foi e a estante dos seus jardins.
+ *   povo —, o seu caderno da LÍNGUA DELAS, as pedras de quem já se foi e a
+ *   estante dos seus jardins.
  *
  * Sem isto, uma morte é um desenho a menos e uma espécie nova é uma cor
  * diferente. Com isto, têm nome, data e parentes.
  */
-type Chapter = 'story' | 'tree' | 'stones' | 'gardens';
+type Chapter = 'story' | 'tree' | 'words' | 'stones' | 'gardens';
 const CHAPTERS: ReadonlyArray<{ key: Chapter; icon: IconName; label: string }> = [
   { key: 'story', icon: 'book', label: 'a história' },
   { key: 'tree', icon: 'tree', label: 'árvore da vida' },
+  { key: 'words', icon: 'speech', label: 'a língua delas' },
   { key: 'stones', icon: 'stone', label: 'quem já se foi' },
   { key: 'gardens', icon: 'sprout', label: 'jardins' },
 ];
@@ -100,6 +102,7 @@ export function HistoryBook() {
             <div className="book__body">
               {chapter === 'story' && <Story />}
               {chapter === 'tree' && <TreeOfLife />}
+              {chapter === 'words' && <Tongues />}
               {chapter === 'stones' && <Stones />}
               {chapter === 'gardens' && <Gardens />}
             </div>
@@ -197,6 +200,92 @@ function Lineage({ one }: { one: LineageRecord }) {
         </span>
       </div>
     </div>
+  );
+}
+
+/**
+ * O CADERNO DA LÍNGUA.
+ *
+ * Em cima, o que você já entendeu. Embaixo, o que só ouviu — com a cena em que
+ * ouviu e quatro palpites. Quem prefere esperar, espera: ouvindo bastante, a
+ * palavra se entrega sozinha.
+ */
+function Tongues() {
+  const { words, spoken, known, yourName } = useUiStore((state) => state.language);
+  const actions = useUiStore((state) => state.actions);
+  const [wrong, setWrong] = useState<string | null>(null);
+  const understood = words.filter((word) => word.text !== null);
+  const riddles = words.filter((word) => word.text === null);
+
+  if (words.length === 0) {
+    return (
+      <p className="note">
+        Elas ainda não disseram nada que você tenha ouvido. Ninguém ensinou esta língua: elas a
+        inventam quando precisam. Chegue perto com a câmera e escute.
+      </p>
+    );
+  }
+  return (
+    <>
+      <p className="note">
+        {spoken === 0
+          ? 'As primeiras palavras estão nascendo agora.'
+          : `Elas já sabem dizer ${spoken} ${spoken === 1 ? 'coisa' : 'coisas'}; você entende ${known}.`}
+        {yourName && (
+          <>
+            {' '}
+            Você, para elas, é <b>“{yourName}”</b>.
+          </>
+        )}
+      </p>
+      {understood.length > 0 && (
+        <ul className="lexicon">
+          {understood.map((word) => (
+            <li key={word.form}>
+              <b>{word.form}</b>
+              <span>{word.text}</span>
+              <em title="Quantas criaturas preferem esta palavra">
+                {word.share >= 0.02
+                  ? `${Math.round(word.share * 100)}% dizem assim`
+                  : 'poucas dizem assim'}
+              </em>
+            </li>
+          ))}
+        </ul>
+      )}
+      {riddles.length > 0 && <h4 className="book__sub">ainda sem tradução</h4>}
+      <ul className="riddles">
+        {riddles.slice(0, 24).map((word) => (
+          <li key={word.form}>
+            <div>
+              <b>“{word.form}”</b>
+              <span>
+                ouvida {word.times === 1 ? 'uma vez' : `${word.times} vezes`}, {word.scene}. Quem
+                disse primeiro: {word.by}
+              </span>
+            </div>
+            {wrong === word.form ? (
+              <p className="riddles__wrong">Não era isso. Escute mais um pouco.</p>
+            ) : (
+              <div className="riddles__guesses">
+                {word.guesses.map((guess) => (
+                  <button
+                    key={guess.meaning}
+                    type="button"
+                    className="chip chip--guess"
+                    onClick={() =>
+                      setWrong(actions.guessWord(word.form, guess.meaning) ? null : word.form)
+                    }
+                  >
+                    {guess.text}
+                  </button>
+                ))}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

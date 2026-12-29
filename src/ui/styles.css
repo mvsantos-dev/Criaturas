@@ -840,6 +840,85 @@ body {
   gap: 8px;
 }
 
+/* O caderno da língua: o que se entendeu em cima, os enigmas embaixo. */
+.book__sub {
+  margin: 18px 0 8px;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.lexicon {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lexicon li {
+  display: grid;
+  padding: 6px 10px 7px;
+  background: #fffdf5;
+  box-shadow: 0 0 0 2px var(--edge);
+}
+
+.lexicon b,
+.riddles b {
+  font-size: 17px;
+}
+
+.lexicon em {
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-style: normal;
+}
+
+.riddles {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.riddles li {
+  display: grid;
+  gap: 7px;
+  padding: 8px 12px 10px;
+  background: var(--paper-deep);
+}
+
+.riddles span {
+  margin-left: 8px;
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.riddles__guesses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.riddles__wrong {
+  margin: 0;
+  color: var(--rust);
+}
+
+.chip--guess {
+  min-height: 30px;
+  padding: 2px 12px 3px;
+  border: none;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.chip--guess:hover {
+  background: #e3f3cd;
+}
+
 /* A estante: um jardim por prateleira. */
 .shelf__one {
   display: flex;

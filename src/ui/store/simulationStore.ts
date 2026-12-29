@@ -64,6 +64,31 @@ export interface GardenCard {
   look: Look | null;
 }
 
+/** Uma palavra delas, no seu caderno. */
+export interface NotebookWord {
+  form: string;
+  /** Quantas vezes você a ouviu. */
+  times: number;
+  /** O que quer dizer; `null` enquanto você não sabe. */
+  text: string | null;
+  /** Onde você a ouviu — a pista. */
+  scene: string;
+  /** Os palpites que cabem naquela cena, quando ainda não se sabe. */
+  guesses: ReadonlyArray<{ meaning: number; text: string }>;
+  by: string;
+  /** De cada dez criaturas, quantas dizem assim. */
+  share: number;
+}
+
+export interface Language {
+  words: NotebookWord[];
+  /** Quantas coisas o jardim já sabe dizer, e de quantas você já sabe o nome. */
+  spoken: number;
+  known: number;
+  /** O nome que deram a você, se já deram e você já ouviu. */
+  yourName: string | null;
+}
+
 /**
  * O QUE A INTERFACE PODE PEDIR AO JARDIM.
  *
@@ -83,6 +108,8 @@ export interface GardenActions {
   openGarden(id: string): void;
   plantGarden(): void;
   forgetGarden(id: string): void;
+  /** Arrisca o que uma palavra delas quer dizer. */
+  guessWord(form: string, meaning: number): boolean;
 }
 
 const NOBODY: GardenActions = {
@@ -97,6 +124,7 @@ const NOBODY: GardenActions = {
   openGarden: () => {},
   plantGarden: () => {},
   forgetGarden: () => {},
+  guessWord: () => false,
 };
 
 interface UiState {
@@ -137,6 +165,7 @@ interface UiState {
   bookOpen: boolean;
   lineages: LineageRecord[];
   graves: Grave[];
+  language: Language;
   map: MapView | null;
   dots: MapDot[];
   /** O pedaço do mundo que a tela mostra, já em pixels da miniatura. */
@@ -149,6 +178,7 @@ interface UiState {
   actions: GardenActions;
   setBookOpen: (open: boolean) => void;
   setAncestry: (lineages: LineageRecord[], graves: Grave[]) => void;
+  setLanguage: (language: Language) => void;
   setMap: (map: MapView | null) => void;
   setMapState: (dots: MapDot[], frame: UiState['frame']) => void;
   setMuted: (muted: boolean) => void;
@@ -188,6 +218,7 @@ export const useUiStore = create<UiState>((set) => ({
   bookOpen: false,
   lineages: [],
   graves: [],
+  language: { words: [], spoken: 0, known: 0, yourName: null },
   map: null,
   dots: [],
   frame: { x: 0, y: 0, width: 0, height: 0 },
@@ -197,6 +228,7 @@ export const useUiStore = create<UiState>((set) => ({
   actions: NOBODY,
   setBookOpen: (open) => set({ bookOpen: open }),
   setAncestry: (lineages, graves) => set({ lineages, graves }),
+  setLanguage: (language) => set({ language }),
   setMap: (map) => set({ map }),
   setMapState: (dots, frame) => set({ dots, frame }),
   setMuted: (muted) => set({ muted }),

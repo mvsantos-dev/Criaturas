@@ -500,6 +500,25 @@ Com isso, medido: em quinze minutos de jardim sem nenhuma interferência, **12 d
 computador, onde a única fonte de palavras é uma criatura que já sabe, duas
 outras aprenderam ouvindo — e souberam da fruta ruim sem nunca terem provado.
 
+### A língua que é só delas
+
+As palavras do computador são do jogador. Esta outra ninguém ensina: `core/tongue.ts`
+é um **jogo de nomear**. Quem precisa falar de uma coisa e não tem palavra inventa
+uma; quem escuta guarda; o que ninguém repete some. De uma dúzia de nomes para "água"
+sobra um, sem votação e sem dicionário — e o grupo que vai morar longe acaba falando
+outra coisa.
+
+- **O sotaque é de família.** Cada boca tem cinco consoantes e três vogais, herdadas
+  com um desvio pequeno. É daí que vem o dialeto, não de um gene.
+- **Falar serve.** `tongueSystem` faz "perigo" espantar quem entende — e só quem
+  entende. O alarme não ecoa (`hush`): na primeira versão um susto virava sete mil
+  gritos em vinte e cinco minutos.
+- **O assunto é o que está na frente dela.** É o que torna a língua decifrável: a
+  legenda é o próprio jardim.
+- **O caderno é seu** (`simulation/dictionary.ts`) e só conta a palavra que apareceu
+  na tela (`app/conversation.ts`). Ouvida o bastante, ela se entrega; quem quiser
+  arrisca antes, no livro.
+
 ### A música e a política de autoplay
 
 Qualquer áudio largado em `src/assets/audio/` vira música de fundo, sem tocar em

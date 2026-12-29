@@ -41,6 +41,11 @@ import {
   searchSystem,
   socialSystem,
   teachingSystem,
+  tongueSystem,
+  SpeechwaysResource,
+  createSpeechways,
+  DictionaryResource,
+  createDictionary,
   BrainResource,
   PlayerResource,
   DeathsResource,
@@ -105,6 +110,8 @@ export function createGarden(seed: number): Garden {
   world.setResource(PlayerResource, { x: 0, y: 0, present: false });
   world.setResource(DeathsResource, []);
   world.setResource(SpeechResource, []);
+  world.setResource(SpeechwaysResource, createSpeechways());
+  world.setResource(DictionaryResource, createDictionary());
   world.setResource(ChronicleResource, createChronicle());
   // O historiador: olha o jardim de tempos em tempos e repara no que ninguém
   // anunciou — um grupo que se formou, um recorde, um costume.
@@ -136,6 +143,7 @@ export function createGarden(seed: number): Garden {
     .add(lineageSystem)
     .add(socialSystem)
     .add(teachingSystem)
+    .add(tongueSystem)
     .add(orderSystem)
     .add(planSystem)
     .add(decisionSystem)

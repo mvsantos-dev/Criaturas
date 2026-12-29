@@ -22,6 +22,7 @@ import {
   Mind,
   Needs,
   Personality,
+  Tongue,
   Words,
 } from './components';
 import { CREATURE_NAMES, freeName } from './names';
@@ -79,6 +80,7 @@ export function registerCreatureComponents(world: World): void {
   world.register(Bond);
   world.register(Nest);
   world.register(Words);
+  world.register(Tongue);
   world.register(Egg);
 }
 
