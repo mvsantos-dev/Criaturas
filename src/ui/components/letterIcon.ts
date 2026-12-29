@@ -1,4 +1,16 @@
-import { DEED_PALETTE, POWER_ART, POWER_PALETTE, deedArt, isDeed, isPower, powerArt } from '@core';
+import {
+  MACHINE_H,
+  MACHINE_W,
+  drawMachine,
+  type MachineId,
+  DEED_PALETTE,
+  POWER_ART,
+  POWER_PALETTE,
+  deedArt,
+  isDeed,
+  isPower,
+  powerArt,
+} from '@core';
 
 const drawn = new Map<number, string>();
 
@@ -29,5 +41,28 @@ export function letterIcon(tool: number): string {
   }
   const url = canvas.toDataURL();
   drawn.set(tool, url);
+  return url;
+}
+
+/** A máquina parada, igual à que fica de pé na grama. */
+export function machineIcon(id: MachineId): string {
+  const known = drawn.get(id);
+  if (known !== undefined) return known;
+  const canvas = document.createElement('canvas');
+  canvas.width = MACHINE_W;
+  canvas.height = MACHINE_H;
+  const pen = canvas.getContext('2d');
+  if (pen) {
+    drawMachine(
+      (x, y, rgb) => {
+        pen.fillStyle = `#${rgb.toString(16).padStart(6, '0')}`;
+        pen.fillRect(x, y, 1, 1);
+      },
+      id,
+      0,
+    );
+  }
+  const url = canvas.toDataURL();
+  drawn.set(id, url);
   return url;
 }

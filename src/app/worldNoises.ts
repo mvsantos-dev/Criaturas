@@ -34,6 +34,9 @@ const MARKS: Partial<Record<NoiseKind, Mark>> = {
   rise: { burst: 'shadow', jolt: 5 },
   bite: { burst: 'smack', jolt: 4 },
   burn: { burst: 'ember' },
+  warp: { ring: { reach: 34, color: 0xb98cf0 } },
+  fizz: { burst: 'splash' },
+  music: { ring: { reach: 135, color: 0xffd98a } },
 };
 
 export function markNoise(

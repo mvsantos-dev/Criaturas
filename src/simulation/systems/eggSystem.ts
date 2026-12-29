@@ -1,7 +1,8 @@
-import { EGG_CRACK_AT, clamp01 } from '@core';
+import { EGG_CRACK_AT, MACHINE, clamp01 } from '@core';
 import { Transform, type System, type World } from '@engine';
 import { Creature, Egg, Emotions, Identity, Lineage, Memory } from '@creatures';
 import { makeNoise } from '@world';
+import { NEST_REACH, machineAt } from '../machines';
 import { chronicle } from '../chronicle';
 import { announceRare } from '../gifts';
 
@@ -66,7 +67,10 @@ export const eggSystem: System = {
     eggs.forEach((egg, entity) => {
       const before = egg.time;
       egg.warmth = Math.max(0, egg.warmth - COOL_PER_SECOND * dt);
-      egg.time += dt * (1 + Math.min(1, egg.warmth) * WARM_BOOST);
+      const spot = world.store(Transform).get(entity);
+      const nursed =
+        spot && machineAt(world, spot.x, spot.y, NEST_REACH, MACHINE.incubator) >= 0 ? 1 : 0;
+      egg.time += dt * (1 + nursed + Math.min(1, egg.warmth) * WARM_BOOST);
       if (egg.time >= egg.duration) hatched.push(entity);
       else kick(world, entity, egg.time - before, egg.time / egg.duration);
     });

@@ -19,6 +19,7 @@ import { rarityOf } from './rarity';
 import { inTheCage, isCaptive } from './captivity';
 import { chronicle } from './chronicle';
 import { dreadCard, terrify } from './dread';
+import { fireAt } from './machines';
 import { faithOf, runFrom } from './faith';
 import { comeThank } from './pleas';
 import { dropCarried } from './routines';
@@ -85,6 +86,8 @@ const CHASE = 55;
 const RUNS = 74;
 /** De quão longe ela escolhe, e desiste. */
 const SMELLS = 270;
+/** A luz de uma fogueira, onde a presa está, a partir da qual ela não vem. */
+const SCARED_OF_FIRE = 0.12;
 const LOSES = 330;
 const JAWS = 16;
 /** Do bote à mordida, e da mordida ao próximo olhar. */
@@ -317,7 +320,9 @@ function live(world: World, beast: Beast, dt: number): void {
       // No seu colo ninguém a alcança.
       const lifted = world.hasComponent(Carried) && world.store(Carried).has(beast.prey);
       const away = spot ? Math.hypot(spot.x - beast.x, spot.y - beast.y) : Infinity;
-      if (!spot || lifted || away > LOSES || beast.clock > 16) {
+      // E do fogo ela tem medo desde antes de haver jardim.
+      const lit = spot ? fireAt(world, spot.x, spot.y) > SCARED_OF_FIRE : false;
+      if (!spot || lifted || lit || away > LOSES || beast.clock > 16) {
         beast.last = beast.prey;
         beast.prey = -1;
         to(beast, 'prowling');
@@ -360,6 +365,7 @@ function choose(world: World, beast: Beast): number {
     if (away > SMELLS) return;
     // A de sombra passa por ela como se não estivesse ali.
     if (rarityOf(world, id) === RARE.shadow) return;
+    if (fireAt(world, spot.x, spot.y) > SCARED_OF_FIRE) return;
     let want = 1 - away / SMELLS;
     if (id === beast.last) want *= 0.25;
     if (isBaby(bio)) want *= 1.15;

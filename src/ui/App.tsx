@@ -6,10 +6,12 @@ import { Computer } from './components/Computer';
 import { Minimap } from './components/Minimap';
 import { HistoryBook } from './components/HistoryBook';
 import { ToolBelt } from './components/ToolBelt';
+import { Crate } from './components/Crate';
 import { PowerBar } from './components/PowerBar';
 import { Pleas } from './components/Pleas';
 import { HandHint } from './components/HandHint';
 import { Nest } from './components/Nest';
+import { Return } from './components/Return';
 import { Moments } from './components/Moments';
 import { SpeechBox } from './components/SpeechBox';
 import { SoundButton } from './components/SoundButton';
@@ -34,6 +36,7 @@ export function App({ mountCanvas }: AppProps) {
     <div className="app">
       <SimulationCanvas mountCanvas={mountCanvas} />
       <ToolBelt />
+      <Crate />
       <PowerBar />
       <CreatureCard />
       <Companion />
@@ -50,6 +53,7 @@ export function App({ mountCanvas }: AppProps) {
       <Moments />
       <Nest />
       <HandHint />
+      <Return />
     </div>
   );
 }

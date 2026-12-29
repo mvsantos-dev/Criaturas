@@ -22,6 +22,7 @@ function montar(
   const chamadas = { pet: 0, rough: 0, colo: 0, carrega: 0, solta: 0, atirada: 0, varre: 0 };
   const handlers = {
     onSelect: () => {},
+    onTapItem: () => false,
     onGrab: () => {},
     onDragHeld: () => {},
     onRelease: () => {},
@@ -211,6 +212,7 @@ describe('com a criatura no colo, a mão está ocupada', () => {
     const chamadas = { colo: 0 };
     const handlers = {
       onSelect: () => {},
+      onTapItem: () => false,
       onGrab: () => {},
       onDragHeld: () => {},
       onRelease: () => {},

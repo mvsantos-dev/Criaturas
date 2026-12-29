@@ -40,6 +40,12 @@ export type Effect =
   // Do lado de dentro da casca
   | 'peck'
   | 'robot'
+  // As máquinas
+  | 'music'
+  | 'creak'
+  | 'fizz'
+  | 'vend'
+  | 'warp'
   // Uma coisa que nunca tinha acontecido
   | 'unlock'
   // O corpo delas
@@ -93,6 +99,8 @@ export const EFFECT_LEVEL: Partial<Record<Effect, number>> = {
   click: 3.2,
   put: 2.2,
   nope: 1.3,
+  creak: 1.8,
+  fizz: 1.8,
 };
 
 /** Quanto tempo, no mínimo, entre dois iguais. */
@@ -107,7 +115,13 @@ export const EFFECT_GAP: Partial<Record<Effect, number>> = {
   growl: 0.4,
   yelp: 0.12,
   scrub: 0.16,
+  creak: 0.8,
+  fizz: 0.6,
+  music: 2.5,
 };
+
+/** Cinco notas que nunca brigam entre si: qualquer fraseado sai cantarolável. */
+const TUNE = [392, 440, 523, 587, 659, 784];
 
 export function playEffect(kind: Effect, { now: t, pipe, rush }: Toolkit): void {
   const r = (spread: number): number => 1 + (Math.random() - 0.5) * spread;
@@ -400,6 +414,111 @@ export function playEffect(kind: Effect, { now: t, pipe, rush }: Toolkit): void 
         0.13,
         'square',
       );
+      break;
+    case 'music': {
+      // Um disco velho: a melodia caminha de vizinha em vizinha, o baixo marca o passo,
+      // e o chiado do sulco fica por baixo de tudo.
+      const beat = 0.24;
+      let step = 2;
+      for (let i = 0; i < 12; i++) {
+        step = Math.max(0, Math.min(TUNE.length - 1, step + Math.floor(Math.random() * 3) - 1));
+        const hz = TUNE[step]!;
+        if (i % 4 !== 3 || Math.random() < 0.5) {
+          pipe(
+            t + i * beat,
+            [
+              [0, hz],
+              [0.2, hz],
+            ],
+            0.13,
+            'triangle',
+          );
+        }
+        if (i % 2 === 0) {
+          const low = [131, 196, 110, 165][(i / 2) % 4]!;
+          pipe(
+            t + i * beat,
+            [
+              [0, low],
+              [0.16, low * 0.99],
+            ],
+            0.15,
+          );
+        } else rush(t + i * beat, 0.03, 0.07, 'highpass', 5200, 4200);
+      }
+      rush(t, 12 * beat, 0.022, 'bandpass', 2600, 2400, 0.6);
+      break;
+    }
+    case 'creak':
+      // Corda na trave: vai, e volta.
+      pipe(
+        t,
+        [
+          [0, 410 * v],
+          [0.14, 520 * v],
+          [0.2, 480 * v],
+        ],
+        0.05,
+        'sawtooth',
+      );
+      pipe(
+        t + 0.42,
+        [
+          [0, 500 * v],
+          [0.16, 380 * v],
+        ],
+        0.045,
+        'sawtooth',
+      );
+      break;
+    case 'fizz':
+      rush(t, 0.5, 0.2, 'bandpass', 2600 * v, 3600, 0.9);
+      for (let i = 0; i < 4; i++) {
+        const hz = 600 * r(0.6);
+        pipe(
+          t + 0.06 + i * 0.1,
+          [
+            [0, hz],
+            [0.05, hz * 1.7],
+          ],
+          0.06,
+        );
+      }
+      break;
+    case 'vend':
+      // A tecla, a engrenagem, e a fruta batendo na bandeja.
+      rush(t, 0.03, 0.4, 'bandpass', 2100, 900, 1.2);
+      for (let i = 0; i < 4; i++) rush(t + 0.12 + i * 0.07, 0.03, 0.2, 'bandpass', 900 * v, 600, 3);
+      pipe(
+        t + 0.46,
+        [
+          [0, 190 * v],
+          [0.09, 90],
+        ],
+        0.5,
+      );
+      rush(t + 0.46, 0.06, 0.25, 'lowpass', 900, 300);
+      break;
+    case 'warp':
+      pipe(
+        t,
+        [
+          [0, 180 * v],
+          [0.22, 900 * v],
+          [0.5, 1500 * v],
+        ],
+        0.13,
+        'triangle',
+      );
+      pipe(
+        t + 0.05,
+        [
+          [0, 270 * v],
+          [0.45, 80],
+        ],
+        0.14,
+      );
+      rush(t, 0.5, 0.16, 'bandpass', 500, 4200, 1.4);
       break;
     case 'robot':
       // Uma voz que só tem duas notas: sílaba, sílaba.

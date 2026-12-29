@@ -11,6 +11,8 @@ import type { HandState } from './textures/hand';
 export interface GestureHandlers {
   /** Clique simples sobre uma criatura ou objeto (ou vazio → limpa seleção). */
   onSelect: (creatureId: number | null) => void;
+  /** Tocou num objeto, sem segurar. `true` se isso quis dizer alguma coisa. */
+  onTapItem: (itemId: number) => boolean;
   /** Segurou sobre um objeto: pegou. */
   onGrab: (itemId: number) => void;
   /** Movendo o objeto na mão. */
@@ -605,6 +607,17 @@ export class GestureRecognizer {
       // comando funcionar no celular, onde não existe botão direito.
       if (this.probe.hasSelection()) {
         this.handlers.onOrder(x, y, this.targetAt(x, y));
+        this.state = 'open';
+        this.down = false;
+        this.holdTime = 0;
+        this.holdTarget = null;
+        return;
+      }
+
+      // Uma coisa que se aperta: a máquina. O que não é de apertar devolve `false`, e o
+      // toque segue para o chão como sempre.
+      const item = this.probe.itemAt(x, y);
+      if (item !== null && this.handlers.onTapItem(item)) {
         this.state = 'open';
         this.down = false;
         this.holdTime = 0;

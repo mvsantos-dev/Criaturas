@@ -18,6 +18,7 @@ import { Touch } from './ballPlay';
 import { inTheCage } from './captivity';
 import { chronicle } from './chronicle';
 import { dreadCard } from './dread';
+import { Visit } from './machines';
 import { orderOf } from './orders';
 import { ballNear, pleaOf } from './pleas';
 import { solids } from './solids';
@@ -70,7 +71,8 @@ const HEAD_START = 0.9;
 
 const nameOf = (world: World, id: number): string => world.store(Identity).get(id)?.name ?? '?';
 
-const OPEN: ReadonlySet<string> = new Set([
+/** O que ela larga sem pena quando aparece coisa melhor. */
+export const OPEN: ReadonlySet<string> = new Set([
   'wander',
   'watch',
   'sunbathe',
@@ -102,7 +104,11 @@ function free(world: World, id: number): boolean {
 }
 
 /** Tem outra coisa mandando nela. */
-function engaged(world: World, id: number): boolean {
+export const engaged = (world: World, id: number): boolean =>
+  busy(world, id) || (world.hasComponent(Visit) && world.store(Visit).has(id));
+
+/** O mesmo, sem contar a máquina que ela está usando. */
+export function busy(world: World, id: number): boolean {
   return (
     world.store(Company).has(id) ||
     inTheCage(world, id) ||
@@ -144,7 +150,7 @@ function end(world: World, id: number, other: number): void {
   }
 }
 
-function pose(world: World, id: number, which: number, seconds: number): void {
+export function pose(world: World, id: number, which: number, seconds: number): void {
   const behavior = world.store(Behavior).get(id);
   if (!behavior) return;
   if (behavior.pose !== which) behavior.elapsed = 0;
@@ -152,7 +158,13 @@ function pose(world: World, id: number, which: number, seconds: number): void {
   behavior.duration = seconds;
 }
 
-function go(world: World, id: number, x: number, y: number, intent: Mind['intent'] = 'play'): void {
+export function go(
+  world: World,
+  id: number,
+  x: number,
+  y: number,
+  intent: Mind['intent'] = 'play',
+): void {
   const mind = world.store(Mind).get(id);
   if (!mind) return;
   mind.intent = intent;

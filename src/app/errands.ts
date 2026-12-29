@@ -1,7 +1,8 @@
+import { MACHINE, machineInfo, type MachineId } from '@core';
 import { VARIANT, Item, SceneryResource, type ItemKind } from '@world';
 import { Identity } from '@creatures';
 import { Transform, type World } from '@engine';
-import { AT_DESK, ORDER, findComputer, type OrderKind } from '@simulation';
+import { AT_DESK, Machine, ORDER, findComputer, type OrderKind } from '@simulation';
 import type { UnderHand } from '@rendering';
 
 /**
@@ -41,7 +42,24 @@ const ITEM_NAMES: Readonly<Record<ItemKind, string>> = {
   boulder: 'a pedra grande',
 };
 
+/** O que se manda fazer com cada máquina. */
+const MACHINE_ERRAND: Readonly<Record<number, string>> = {
+  [MACHINE.music]: 'dar corda na vitrola',
+  [MACHINE.swing]: 'subir no balanço',
+  [MACHINE.fountain]: 'beber no bebedouro',
+  [MACHINE.fire]: 'se esquentar na fogueira',
+  [MACHINE.fruiter]: 'pedir uma fruta à máquina',
+  [MACHINE.incubator]: 'olhar a chocadeira',
+  [MACHINE.door]: 'entrar no portal',
+};
+
+/** A máquina com aquele número, se for uma. */
+export const machineOf = (world: World, id: number): Machine | undefined =>
+  world.hasComponent(Machine) ? world.store(Machine).get(id) : undefined;
+
 export function itemName(world: World, id: number): string {
+  const machine = machineOf(world, id);
+  if (machine) return machineInfo(machine.kind as MachineId).the;
   const item = world.store(Item).get(id);
   if (!item) return 'isto';
   if (item.kind === 'fruit' && item.toxic) return 'o cogumelo';
@@ -62,6 +80,11 @@ export function errandAt(world: World, under: UnderHand, who: number): Errand | 
     case 'item': {
       const item = world.store(Item).get(id);
       const spot = world.store(Transform).get(id);
+      const machine = machineOf(world, id);
+      if (machine && spot) {
+        const text = MACHINE_ERRAND[machine.kind] ?? 'mexer nisso';
+        return { kind: ORDER.use, item: id, x: spot.x, y: spot.y, text };
+      }
       if (!item || !spot || item.kind === 'boulder') return none(ORDER.move, 'ir até aqui');
       const at = { item: id, x: spot.x, y: spot.y };
       const name = itemName(world, id);

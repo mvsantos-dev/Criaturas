@@ -40,6 +40,11 @@ import {
   planSystem,
   craftSystem,
   companySystem,
+  machineSystem,
+  letGoOfMachines,
+  regionSystem,
+  RegionsResource,
+  createRegions,
   pleaSystem,
   PleasResource,
   createPleas,
@@ -152,6 +157,7 @@ export function createGarden(seed: number): Garden {
   world.setResource(SagaResource, createSaga());
   world.setResource(RegistryResource, createRegistry());
   world.setResource(DiscoveriesResource, createDiscoveries());
+  world.setResource(RegionsResource, createRegions());
   world.setResource(LineagesResource, createLineages());
   world.setResource(WatchedResource, createWatched());
   world.setResource(SpeciesResource, {
@@ -192,6 +198,8 @@ export function createGarden(seed: number): Garden {
     .add(craftSystem)
     // As cenas de duas: pega-pega, consolo, e o tapa de tédio.
     .add(companySystem)
+    // As máquinas: quem está com sede, com frio ou sem nada para fazer.
+    .add(machineSystem)
     // Presa, ou puxando a pedra: isto manda mais que qualquer historinha.
     .add(captivitySystem)
     // E a fera manda mais que tudo.
@@ -221,6 +229,7 @@ export function createGarden(seed: number): Garden {
     .add(sceneryGrowthSystem)
     // Por último, quem só olha: o que foi este passo na vida de cada uma, e o que
     // nele nunca se tinha visto.
+    .add(regionSystem)
     .add(biographySystem)
     .add(discoverySystem);
 
@@ -254,5 +263,6 @@ export function reopenGarden(record: GardenRecord): Garden {
   unpack(record, garden.world);
   // A mão de quem jogava da outra vez não está mais ali.
   garden.world.setResource(PlayerResource, { x: 0, y: 0, present: false });
+  letGoOfMachines(garden.world);
   return garden;
 }

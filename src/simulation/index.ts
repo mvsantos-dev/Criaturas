@@ -60,6 +60,33 @@ export type { StoneReply } from './stones';
 export { Captive, captiveFor, captivitySystem, inTheCage, isCaptive, openedBy } from './captivity';
 export { Touch, passedToYou, rallyNear } from './ballPlay';
 export { Company, companyOf, companySystem } from './company';
+export {
+  Machine,
+  Visit,
+  countMachines,
+  dropMachine,
+  fireAt,
+  grabMachine,
+  isRunning,
+  letGoOfMachines,
+  machineAt,
+  moveMachine,
+  placeMachine,
+  pressMachine,
+  putAway,
+  readMachines,
+} from './machines';
+export type { MachineCard, MachineReply, Press } from './machines';
+export { machineSystem } from './systems/machineSystem';
+export {
+  RegionsResource,
+  createRegions,
+  isOpen,
+  misty,
+  readRegions,
+  regionSystem,
+} from './regions';
+export type { RegionCard, Regions } from './regions';
 export { COWED, Dread, dreadCard, dreadOf, dreadSystem, onlookers, terrify } from './dread';
 export { roar, slap, tickle } from './terror';
 export type { SlapReply } from './terror';
@@ -247,3 +274,5 @@ export {
 export type { Lineages, LineageRecord } from './lineages';
 export { innerVoice } from './innerVoice';
 export type { InnerVoice } from './innerVoice';
+export { fondestOf, livedAlone, noteBefore, readNews, spareEveryone } from './absence';
+export type { Before, News, NewsIcon } from './absence';

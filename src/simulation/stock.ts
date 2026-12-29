@@ -1,8 +1,9 @@
-import { DEED, TOOL } from '@core';
+import { DEED, MACHINES, TOOL, machineInfo } from '@core';
 import type { World } from '@engine';
 import { Egg } from '@creatures';
 import { Item } from '@world';
 import { beastOf } from './beast';
+import { countMachines } from './machines';
 import { MAX_STONES } from './stones';
 import { MAX_BALLS, MAX_EGGS, MAX_GIFTS } from './toolActions';
 
@@ -29,5 +30,11 @@ export function stockOf(world: World): Record<number, { have: number; most: numb
     },
     [DEED.stone]: { have: stones, most: MAX_STONES },
     [DEED.beast]: { have: beastOf(world) ? 1 : 0, most: 1 },
+    ...Object.fromEntries(
+      MACHINES.map((one) => [
+        one,
+        { have: countMachines(world, one), most: machineInfo(one).most },
+      ]),
+    ),
   };
 }

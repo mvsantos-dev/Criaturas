@@ -13,6 +13,7 @@ export function Minimap() {
   const map = useUiStore((state) => state.map);
   const dots = useUiStore((state) => state.dots);
   const frame = useUiStore((state) => state.frame);
+  const veil = useUiStore((state) => state.veil);
   const selectedId = useUiStore((state) => state.selectedId);
   const actions = useUiStore((state) => state.actions);
   const ref = useRef<HTMLCanvasElement>(null);
@@ -24,6 +25,7 @@ export function Minimap() {
     if (!canvas || !ctx || !map) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(map.image, 0, 0);
+    if (veil) ctx.drawImage(veil, 0, 0);
     for (const dot of dots) {
       const [x, y] = map.toMap(dot.x, dot.y);
       const mine = dot.id === selectedId;
@@ -41,7 +43,7 @@ export function Minimap() {
       Math.round(frame.width) - 2,
       Math.round(frame.height) - 2,
     );
-  }, [map, dots, frame, selectedId]);
+  }, [map, veil, dots, frame, selectedId]);
 
   if (!map) return null;
 

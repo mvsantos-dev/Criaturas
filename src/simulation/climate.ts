@@ -2,6 +2,7 @@ import { RARE, clamp, clamp01 } from '@core';
 import { Transform, type System, type World } from '@engine';
 import { Attributes, Bio, Creature, Emotions, Needs } from '@creatures';
 import { BiomeResource, warmthAt, DayNightResource, TerrainResource, isWaterAt } from '@world';
+import { fireAt } from './machines';
 import { rarityOf } from './rarity';
 
 /**
@@ -58,7 +59,9 @@ export function chillAt(world: World, entity: number, x: number, y: number): num
   if ((rare === RARE.ember && off < 0) || (rare === RARE.crystal && off > 0)) return 0;
   const excess = Math.abs(off) - TOLERANCE;
   if (excess <= 0) return 0;
-  return off < 0 ? -excess : excess;
+  // Uma fogueira tira o frio de quem chega perto, e não esquenta quem já está com calor:
+  // quem está com calor é que não chega.
+  return off < 0 ? Math.min(0, fireAt(world, x, y) - excess) : excess;
 }
 
 /** O mesmo, onde ela está agora. */

@@ -1,3 +1,4 @@
+import { MACHINE, MACHINE_FOOT, MACHINE_FRAMES, MACHINE_H } from '@core';
 import { Sprite, Texture, type Container, type Graphics } from 'pixi.js';
 import { isoDepth, isoX, isoY } from '../iso';
 import { rasterTexture } from '../pixel/rasterTexture';
@@ -9,6 +10,7 @@ import {
   paintBeast,
   rising,
 } from '../textures/beast';
+import { MACHINE_PIXEL, machineTextures } from '../textures/machines';
 import { STONE_FOOT, STONE_PIXEL, paintStones } from '../textures/stones';
 
 /**
@@ -33,6 +35,34 @@ export interface BeastView {
   hurt: number;
 }
 
+export interface MachineView {
+  id: number;
+  kind: number;
+  x: number;
+  y: number;
+  running: boolean;
+  held: boolean;
+  /** Quem está em cima; -1 = ninguém. */
+  rider: number;
+}
+
+/** Quadros por segundo de cada uma, funcionando. */
+const MACHINE_FPS: Readonly<Record<number, number>> = {
+  [MACHINE.music]: 5,
+  [MACHINE.swing]: 5,
+  [MACHINE.fountain]: 8,
+  [MACHINE.fire]: 7,
+  [MACHINE.fruiter]: 3.4,
+  [MACHINE.incubator]: 1.6,
+  [MACHINE.door]: 6,
+};
+/** Estas nunca param: não têm quadro de descanso. */
+const NEVER_STILL: ReadonlySet<number> = new Set([MACHINE.fire, MACHINE.door, MACHINE.incubator]);
+const HELD_MACHINE_LIFT = 22;
+/** O vaivém do assento, no mesmo compasso do desenho: esquerda, meio, direita, meio. */
+const SWAY: readonly number[] = [0, -4, 0, 4, 0];
+const SEAT = 5;
+
 interface Body {
   sprite: Sprite;
   seen: number;
@@ -45,6 +75,13 @@ interface Body {
   size: number;
 }
 
+interface Ride {
+  dx: number;
+  up: number;
+  x: number;
+  y: number;
+}
+
 const INK = 0x1a2418;
 const RISE_STEPS = 10;
 /** De que altura a sombra de uma pedra caindo começa a aparecer. */
@@ -55,6 +92,8 @@ const TRAIL = 5;
 
 export class Standing {
   private readonly bodies = new Map<number, Body>();
+  private readonly riders = new Map<number, Ride>();
+  private readonly machines = machineTextures();
   private readonly stones: Texture[];
   private readonly beastArt: Texture[];
   private readonly beastRise: Texture[];
@@ -140,6 +179,39 @@ export class Standing {
     body.x = x;
     body.y = y;
     body.lift = lift;
+  }
+
+  /** A máquina, e o que ela faz. Quem está no balanço vai junto: ver `riderOf`. */
+  machine(view: MachineView, elapsed: number): void {
+    const { id, kind, x, y } = view;
+    const lift = view.held ? HELD_MACHINE_LIFT : 0;
+    const { sprite } = this.bodyOf(id, x, y, lift);
+    const frames = this.machines.get(kind);
+    if (!frames) return;
+    const step = Math.floor(elapsed * (MACHINE_FPS[kind] ?? 5) + id);
+    const frame = NEVER_STILL.has(kind)
+      ? step % MACHINE_FRAMES
+      : view.running
+        ? 1 + (step % (MACHINE_FRAMES - 1))
+        : 0;
+    sprite.texture = frames[frame]!;
+    sprite.anchor.set(0.5, MACHINE_FOOT / MACHINE_H);
+    sprite.scale.set(MACHINE_PIXEL);
+    sprite.position.set(isoX(x, y), isoY(x, y) + 4 - lift);
+    sprite.zIndex = isoDepth(x, y) + (view.held ? 90 : 0);
+    this.shadow.circle(x + 2, y + 2, view.held ? 9 : 13).fill({ color: INK, alpha: 0.2 });
+    if (view.rider >= 0) {
+      this.riders.set(view.rider, { dx: (SWAY[frame] ?? 0) * MACHINE_PIXEL, up: SEAT, x, y });
+    }
+  }
+
+  /** O quanto o balanço leva quem está nele. */
+  riderOf(id: number): Ride | undefined {
+    return this.riders.get(id);
+  }
+
+  forgetRiders(): void {
+    this.riders.clear();
   }
 
   /**

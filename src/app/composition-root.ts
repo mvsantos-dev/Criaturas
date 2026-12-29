@@ -26,9 +26,10 @@ import {
   NoisesResource,
   makeNoise,
 } from '@world';
-import { Appearance, Bio, Creature, Egg, Identity, Memory } from '@creatures';
+import { Appearance, Bio, Creature, Egg, Identity } from '@creatures';
 import {
   ICON_COUNT,
+  MACHINES,
   MEANING_TEXT,
   POWER,
   TOOL,
@@ -36,9 +37,10 @@ import {
   WORD,
   deedInfo,
   isDeed,
+  isMachine,
+  type MachineId,
   isPower,
   powerInfo,
-  subjects,
   TILE,
   tileColOf,
   tileRowOf,
@@ -118,6 +120,21 @@ import {
   wordForSpot,
   guessWord,
   beastOf,
+  fondestOf,
+  livedAlone,
+  Machine,
+  RegionsResource,
+  dropMachine,
+  grabMachine,
+  isOpen,
+  misty,
+  moveMachine,
+  placeMachine,
+  pressMachine,
+  putAway,
+  readMachines,
+  readRegions,
+  type MachineReply,
   stockOf,
   rallyNear,
   passedToYou,
@@ -143,6 +160,7 @@ import { markNoise } from './worldNoises';
 import { createGodHand, voicePalette } from './godHand';
 import { whatIf, whatIfDropped } from './whatIf';
 import { FIXED_DT, WORLD_CONFIG, type Garden } from './garden';
+import { liveAlone } from './absence';
 import { timeAway } from './timeAway';
 import type { GardenCover } from '@save';
 import { App } from '@ui';
@@ -279,6 +297,16 @@ export function createApp(
    * o mesmo movimento, e por isso é o mesmo código.
    */
   const dropAt = (x: number, y: number): boolean => {
+    const held = tool();
+    if (isMachine(held)) {
+      setUp(held, x, y);
+      return true;
+    }
+    if (PLACED.has(held) && misty(world, x, y)) {
+      activeRenderer?.say({ text: 'só névoa', tone: 'god', life: 1.2 }, x, y - 12);
+      sounds.effect('nope');
+      return true;
+    }
     if (tool() === TOOL.ball) {
       activeRenderer?.emit(placeBall(world, x, y) === 'placed' ? 'star' : 'question', x, y - 10);
       return true;
@@ -293,6 +321,54 @@ export function createApp(
     }
     return false;
   };
+
+  /** O que se larga no chão, e na névoa não se larga. */
+  const PLACED: ReadonlySet<number> = new Set([TOOL.ball, TOOL.gift, TOOL.egg]);
+  const WHY_NOT: Readonly<Record<Exclude<MachineReply, 'placed'>, string>> = {
+    water: 'na água não dá',
+    taken: 'aqui não cabe',
+    full: 'não cabe mais nenhuma',
+    locked: 'ainda não chegou',
+    mist: 'só névoa',
+  };
+  function setUp(kind: MachineId, x: number, y: number): void {
+    const reply = placeMachine(world, kind, x, y);
+    if (reply === 'placed') {
+      activeRenderer?.emit('star', x, y - 14);
+      // A última que cabia: a mão volta a ser mão, para mexer no que acabou de pôr.
+      const { have, most } = stockOf(world)[kind]!;
+      if (have >= most) store.getState().setTool(TOOL.hand);
+      return;
+    }
+    activeRenderer?.say({ text: WHY_NOT[reply], tone: 'god', life: 1.4 }, x, y - 12);
+    sounds.effect('nope');
+  }
+
+  /** Um toque numa máquina: aperta, guarda na caixa, ou diz o nome dela. */
+  const tapMachine = (id: number): boolean => {
+    const one = world.store(Machine).get(id);
+    const spot = world.store(Transform).get(id);
+    if (!one || !spot) return false;
+    if (tool() === one.kind) {
+      putAway(world, id);
+      sounds.effect('put');
+      return true;
+    }
+    if (tool() === TOOL.book) {
+      const heard = nameThing(world, spot.x, spot.y, WORD.machine);
+      pronounce(WORD.machine, spot.x, spot.y - 34);
+      if (heard === 0) activeRenderer?.emit('question', spot.x, spot.y - 34);
+      return true;
+    }
+    if (tool() !== TOOL.hand && tool() !== TOOL.heart) return false;
+    const press = pressMachine(world, id);
+    if (press === 'empty') {
+      activeRenderer?.say({ text: 'ainda não', tone: 'god', life: 1.1 }, spot.x, spot.y - 34);
+    } else if (press === 'still') sounds.effect('click');
+    return true;
+  };
+  /** De onde a máquina que está na sua mão saiu, para voltar se não couber. */
+  let machineHome = { x: 0, y: 0 };
 
   /**
    * SINAL VISUAL SOBRE UMA CRIATURA (coração, gota, estrela).
@@ -664,6 +740,8 @@ export function createApp(
       darkness: cycle.darkness,
       forces,
       beast: beastOf(world),
+      machines: readMachines(world),
+      lifted: world.getResource(RegionsResource).lifted,
       screenText: screenText(),
       clear: desk.seated ? (theMachine(world) ?? undefined) : undefined,
     });
@@ -700,6 +778,7 @@ export function createApp(
         rain: weather.intensity,
       });
       pushStock();
+      pushRegions();
       pushSelected();
       pushPleas();
       desk.refresh(STATS_INTERVAL_FRAMES / 60);
@@ -747,6 +826,44 @@ export function createApp(
     );
     fresh.length = 0;
     sounds.effect('unlock');
+  };
+
+  /**
+   * A CAIXA, e a névoa por cima do mapa. Só quando muda: a névoa anda devagar.
+   */
+  let veilSignature = '';
+  const pushRegions = (): void => {
+    const { lifted, open } = world.getResource(RegionsResource);
+    const signature = `${lifted.map((one) => Math.round(one * 25)).join()}|${open.join()}|${
+      miniature ? 1 : 0
+    }`;
+    if (signature === veilSignature) return;
+    veilSignature = signature;
+    store.getState().setCrate({
+      regions: readRegions(world),
+      open: MACHINES.filter((one) => isOpen(world, one)),
+    });
+    store.getState().setVeil(miniature ? veilOver(miniature, lifted) : null);
+  };
+  /** A névoa pintada no mapa pequeno: um quadradinho branco onde ainda não se vê. */
+  const veilOver = (map: Miniature, lifted: readonly number[]): HTMLCanvasElement | null => {
+    if (lifted.every((one) => one >= 1)) return null;
+    const veil = document.createElement('canvas');
+    veil.width = map.image.width;
+    veil.height = map.image.height;
+    const pen = veil.getContext('2d');
+    if (!pen) return null;
+    const step = 14;
+    for (let y = step / 2; y < WORLD_CONFIG.height; y += step) {
+      for (let x = step / 2; x < WORLD_CONFIG.width; x += step) {
+        const open = lifted[biomeAt(biomes, x, y)] ?? 1;
+        if (open >= 1) continue;
+        const [mapX, mapY] = map.toMap(x, y);
+        pen.fillStyle = `rgba(236, 243, 250, ${0.86 - open * 0.55})`;
+        pen.fillRect(Math.round(mapX) - 2, Math.round(mapY) - 1, 4, 3);
+      }
+    }
+    return veil;
   };
 
   /** Quantas bolas, pedras e presentes já estão lá fora — só quando muda. */
@@ -962,13 +1079,15 @@ export function createApp(
     if (voice.size > CREATURE_CAPACITY) voice.forget((entity) => creatures.has(entity));
   };
 
+  let catchingUp = false;
   const loop = new SimulationLoop(
     FIXED_DT,
     { step, render },
     {
       getSpeed: () => {
         const state = store.getState();
-        return state.isRunning ? state.speed : 0;
+        // Correndo atrás do tempo que passou sem você, quem anda é `comeBack`.
+        return state.isRunning && !catchingUp ? state.speed : 0;
       },
     },
   );
@@ -1071,7 +1190,14 @@ export function createApp(
         speakUp(id, feelingOf(world, id, true));
         pushSelected();
       },
+      onTapItem: tapMachine,
       onGrab: (itemId) => {
+        const spotted = world.store(Transform).get(itemId);
+        if (spotted && grabMachine(world, itemId)) {
+          machineHome = { x: spotted.x, y: spotted.y };
+          sounds.effect('pick');
+          return;
+        }
         grabItem(world, itemId);
         sounds.effect('pick');
         // Arrancar uma pedra da roda é abrir a roda, e quem está dentro viu a sua mão.
@@ -1081,8 +1207,17 @@ export function createApp(
           makeNoise(world, 'scrape', spot.x, spot.y);
         }
       },
-      onDragHeld: (itemId, x, y) => moveHeldItem(world, itemId, x, y),
+      onDragHeld: (itemId, x, y) => {
+        if (world.store(Machine).has(itemId)) moveMachine(world, itemId, x, y);
+        else moveHeldItem(world, itemId, x, y);
+      },
       onRelease: (itemId, x, y, vx, vy) => {
+        if (world.store(Machine).has(itemId)) {
+          const reply = dropMachine(world, itemId, machineHome);
+          if (reply === 'placed') return;
+          activeRenderer?.say({ text: WHY_NOT[reply], tone: 'god', life: 1.4 }, x, y - 12);
+          return;
+        }
         // Uma semente pousada com cuidado numa casa vazia vira muda. Atirada,
         // continua sendo semente rolando pelo chão — e semente no chão chama
         // pássaro. O mesmo objeto, dois destinos, decididos pelo gesto.
@@ -1304,6 +1439,7 @@ export function createApp(
         command(who, (id) => errandAt(world, under, id));
       },
       onPokeWater: (x, y) => {
+        if (isMachine(tool()) && dropAt(x, y)) return;
         if (tool() === TOOL.book) {
           const named = wordForSpot(world, x, y, true);
           if (named) {
@@ -1419,26 +1555,79 @@ export function createApp(
   const welcome = (): void => {
     if (welcomed || away === null) return;
     welcomed = true;
-    let fondest = -1;
-    let fondness = -Infinity;
-    world.store(Creature).forEach((_tag, id) => {
-      const feeling = world.store(Memory).get(id)?.valenceOf(subjects.player()) ?? 0;
-      if (feeling > fondness) {
-        fondness = feeling;
-        fondest = id;
-      }
-    });
-    if (fondest < 0) return;
-    if (fondness < FOND || away < MISSED_YOU) {
-      const spot = world.store(Transform).get(fondest);
+    if (!comeBack(away)) receive(away);
+  };
+  /** Quem mais gosta de você nota, e é até ela que a câmera vai. */
+  const receive = (gone: number): void => {
+    const host = fondestOf(world);
+    if (!host) return;
+    if (host.fondness < FOND || gone < MISSED_YOU) {
+      const spot = world.store(Transform).get(host.id);
       if (spot) activeRenderer?.lookAt(spot.x, spot.y);
       return;
     }
-    const name = world.store(Identity).get(fondest)?.name ?? 'Alguém';
-    chronicle(world, 'volta', `Você voltou depois de ${timeAway(away)}. ${name} notou primeiro`);
-    visit(fondest);
-    callAttention(world, fondest);
-    signal('heart', fondest);
+    chronicle(
+      world,
+      'volta',
+      `Você voltou depois de ${timeAway(gone)}. ${host.name} notou primeiro`,
+    );
+    visit(host.id);
+    callAttention(world, host.id);
+    signal('heart', host.id);
+  };
+
+  /** De quanto tempo de tela cada quadro abre mão, e a espera que ninguém deveria passar. */
+  const SLICE = 24;
+  const LONGEST_WAIT = 9000;
+  let goneFor = 0;
+  /**
+   * O jardim vive o que viveu sem você, e conta. `false` se não havia o que viver: você
+   * mal saiu, deixou tudo parado, ou ainda não há ninguém.
+   */
+  const comeBack = (gone: number): boolean => {
+    const seconds = livedAlone(gone);
+    const state = store.getState();
+    const nobody = world.store(Creature).size === 0 || state.beginning !== null;
+    if (seconds === 0 || nobody || catchingUp || !state.isRunning || archive?.visiting) {
+      return false;
+    }
+    catchingUp = true;
+    goneFor = gone;
+    const life = liveAlone({ world, scheduler }, seconds);
+    const started = performance.now();
+    const turn = (): void => {
+      let done = life.advance(SLICE);
+      if (done < 1 && performance.now() - started > LONGEST_WAIT) {
+        life.stop();
+        done = 1;
+      }
+      if (done < 1) {
+        store.getState().setComeback({ phase: 'passing', gone: timeAway(gone), done });
+        requestAnimationFrame(turn);
+        return;
+      }
+      activeRenderer?.setScenery(scenery);
+      activeRenderer?.syncProps(props);
+      const host = fondestOf(world);
+      store.getState().setComeback({
+        phase: 'told',
+        gone: timeAway(gone),
+        lived: timeAway(life.lived),
+        news: life.news(),
+        host: host && host.fondness >= FOND ? host.name : null,
+      });
+      keepNow();
+    };
+    store.getState().setComeback({ phase: 'passing', gone: timeAway(gone), done: 0 });
+    requestAnimationFrame(turn);
+    return true;
+  };
+  const closeReturn = (id?: number): void => {
+    if (store.getState().comeback?.phase !== 'told') return;
+    store.getState().setComeback(null);
+    catchingUp = false;
+    if (id !== undefined && world.store(Creature).has(id)) visit(id);
+    else receive(goneFor);
   };
 
   /** A lista da estante vai para o livro quando alguém abre aquele capítulo. */
@@ -1458,14 +1647,23 @@ export function createApp(
   keepNow();
   const keepTimer = window.setInterval(keepNow, KEEP_EVERY);
   // Fechar a aba no celular não avisa: quem avisa é ela ter saído de vista.
+  let leftAt = 0;
   const onHide = (): void => {
-    if (document.visibilityState === 'hidden') keepNow();
+    if (document.visibilityState === 'hidden') {
+      keepNow();
+      leftAt = Date.now();
+    } else if (leftAt > 0) {
+      // A aba esquecida no fundo também é uma ausência.
+      comeBack((Date.now() - leftAt) / 1000);
+      leftAt = 0;
+    }
   };
   document.addEventListener('visibilitychange', onHide);
   window.addEventListener('pagehide', keepNow);
   store.getState().setVisiting(archive?.visiting ?? false);
 
   store.getState().setActions({
+    closeReturn,
     select: visit,
     release: clearSelection,
     rename: (id, name) => {

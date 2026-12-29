@@ -39,7 +39,13 @@ export type NoiseKind =
   | 'peck'
   // O computador
   | 'key'
-  | 'robot';
+  | 'robot'
+  // As máquinas
+  | 'music'
+  | 'creak'
+  | 'fizz'
+  | 'vend'
+  | 'warp';
 
 export interface Noise {
   kind: NoiseKind;

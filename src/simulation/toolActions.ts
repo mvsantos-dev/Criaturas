@@ -14,6 +14,7 @@ import {
 import { spawnCreature } from '@creatures';
 import { strangerGenome } from '@genetics';
 import { chronicle } from './chronicle';
+import { machineAt } from './machines';
 import { isBuddingPhase } from './species';
 import { showAndTell } from './systems/teachingSystem';
 
@@ -291,6 +292,7 @@ export function wordForSpot(
     best = { word, x: spot.x, y: spot.y };
   });
   if (best) return best;
+  if (machineAt(world, x, y, 24) >= 0) return { word: WORD.machine, x, y };
 
   if (!world.hasResource(SceneryResource)) return null;
   for (const piece of world.getResource(SceneryResource)) {

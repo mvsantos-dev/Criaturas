@@ -14,7 +14,9 @@ import type {
   Life,
   LineageRecord,
   Moment,
+  News,
   PersonLine,
+  RegionCard,
 } from '@simulation';
 
 /**
@@ -179,6 +181,8 @@ export interface OrderButton {
  * composition root; até lá, ninguém atende — e nada quebra.
  */
 export interface GardenActions {
+  /** Leu o que aconteceu na ausência; com um número, vai até aquela. */
+  closeReturn(id?: number): void;
   select(id: number): void;
   release(): void;
   rename(id: number, name: string): boolean;
@@ -217,6 +221,7 @@ export interface GardenActions {
 }
 
 const NOBODY: GardenActions = {
+  closeReturn: () => {},
   select: () => {},
   release: () => {},
   rename: () => false,
@@ -251,6 +256,23 @@ export interface Stock {
   most: number;
 }
 
+export interface CrateCard {
+  regions: readonly RegionCard[];
+  open: readonly number[];
+}
+
+/** A volta: primeiro o tempo passa, depois se conta. */
+export type ComebackCard =
+  | { phase: 'passing'; gone: string; done: number }
+  | {
+      phase: 'told';
+      gone: string;
+      lived: string;
+      news: readonly News[];
+      /** Quem notou que você voltou. */
+      host: string | null;
+    };
+
 interface UiState {
   isRunning: boolean;
   speed: SimulationSpeed;
@@ -277,6 +299,11 @@ interface UiState {
   tool: number;
   /** Do que se acaba, quantas já há no jardim e quantas cabem, por ferramenta. */
   stock: Readonly<Record<number, Stock>>;
+  /** A caixa de máquinas: o que já chegou, e que lugares ainda têm névoa. */
+  crate: CrateCard;
+  crateOpen: boolean;
+  /** A névoa por cima do mapa pequeno; `null` quando não sobrou nenhuma. */
+  veil: HTMLCanvasElement | null;
   /** A última ferramenta e o último poder pedem páginas diferentes no celular. */
   page: 'tools' | 'powers';
   /** O que a sua voz diz quando você fala. */
@@ -290,6 +317,7 @@ interface UiState {
   speech: SpeechCard;
   beginning: BeginningCard | null;
   moments: readonly MomentCard[];
+  comeback: ComebackCard | null;
   /** Os ovos, do que falta menos ao que falta mais. */
   broods: readonly Brood[];
   /**
@@ -354,6 +382,9 @@ interface UiState {
   setTool: (tool: number) => void;
   setPage: (page: 'tools' | 'powers') => void;
   setStock: (stock: Readonly<Record<number, Stock>>) => void;
+  setCrate: (crate: CrateCard) => void;
+  setCrateOpen: (open: boolean) => void;
+  setVeil: (veil: HTMLCanvasElement | null) => void;
   setVoiceWord: (meaning: number) => void;
   setVoiceWords: (words: readonly VoiceWord[]) => void;
   setHint: (hint: HandHint | null) => void;
@@ -365,6 +396,7 @@ interface UiState {
   addMoments: (moments: readonly MomentCard[]) => void;
   nextMoment: () => void;
   setBroods: (broods: readonly Brood[]) => void;
+  setComeback: (comeback: ComebackCard | null) => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -381,6 +413,9 @@ export const useUiStore = create<UiState>((set) => ({
   tool: TOOL.hand,
   page: 'tools',
   stock: {},
+  crate: { regions: [], open: [] },
+  crateOpen: false,
+  veil: null,
   voiceWord: MEANING.look,
   voiceWords: [],
   hint: null,
@@ -391,6 +426,7 @@ export const useUiStore = create<UiState>((set) => ({
   beginning: null,
   moments: [],
   broods: [],
+  comeback: null,
   debug: false,
   thinking: null,
   bookOpen: false,
@@ -440,6 +476,9 @@ export const useUiStore = create<UiState>((set) => ({
     })),
   setPage: (page) => set({ page }),
   setStock: (stock) => set({ stock }),
+  setCrate: (crate) => set({ crate }),
+  setCrateOpen: (crateOpen) => set({ crateOpen }),
+  setVeil: (veil) => set({ veil }),
   setVoiceWord: (voiceWord) => set({ voiceWord }),
   setVoiceWords: (voiceWords) => set({ voiceWords }),
   setHint: (hint) => set({ hint }),
@@ -451,6 +490,7 @@ export const useUiStore = create<UiState>((set) => ({
   addMoments: (moments) =>
     set((state) => ({ moments: [...state.moments, ...moments].slice(0, 5) })),
   setBroods: (broods) => set({ broods }),
+  setComeback: (comeback) => set({ comeback }),
   nextMoment: () => set((state) => ({ moments: state.moments.slice(1) })),
   setSpeech: (speech) => set((state) => ({ speech: { ...state.speech, ...speech } })),
 }));

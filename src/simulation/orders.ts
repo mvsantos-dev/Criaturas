@@ -1,4 +1,4 @@
-import { MEANING, POSE, clamp, clamp01, subjects } from '@core';
+import { MACHINE, MEANING, POSE, clamp, clamp01, subjects } from '@core';
 import { Transform, defineComponent, type World } from '@engine';
 import {
   Behavior,
@@ -14,6 +14,7 @@ import {
 import { Ball, Item, SceneryResource, TerrainResource, findNearestWater, makeNoise } from '@world';
 import { COWED, dreadOf } from './dread';
 import { aweOf } from './faith';
+import { Machine, standBy, startVisit } from './machines';
 import { PlayerResource } from './player';
 import { dropCarried } from './routines';
 import { shakeFruitFrom } from './toolActions';
@@ -73,6 +74,8 @@ export const ORDER = {
   look: 14,
   /** Vá até a pedra e vire. */
   shove: 15,
+  /** Vá até aquela máquina e mexa nela. */
+  use: 16,
 } as const;
 
 export type OrderKind = (typeof ORDER)[keyof typeof ORDER];
@@ -95,6 +98,7 @@ export const ORDER_TEXT: Readonly<Record<OrderKind, string>> = {
   [ORDER.run]: 'correndo, como você mandou',
   [ORDER.look]: 'olhando o que você mostrou',
   [ORDER.shove]: 'virando a pedra que você apontou',
+  [ORDER.use]: 'indo mexer na máquina que você apontou',
 };
 
 export interface Order {
@@ -166,6 +170,14 @@ const HALFHEARTED = 0.42;
 const SPENT = 0.1;
 /** O que a fome não impede: mandar comer quem tem fome é ajudar. */
 const FEEDS: ReadonlySet<number> = new Set([ORDER.eat, ORDER.shake]);
+const machineIs = (world: World, kind: number, item: number, which: number): boolean =>
+  kind === ORDER.use &&
+  world.hasComponent(Machine) &&
+  world.store(Machine).get(item)?.kind === which;
+const feeds = (world: World, kind: number, item: number): boolean =>
+  FEEDS.has(kind) || machineIs(world, kind, item, MACHINE.fruiter);
+const quenches = (world: World, kind: number, item: number): boolean =>
+  kind === ORDER.drink || machineIs(world, kind, item, MACHINE.fountain);
 const RESTS: ReadonlySet<number> = new Set([ORDER.sleep, ORDER.home, ORDER.stay]);
 
 /**
@@ -194,7 +206,7 @@ export function willingness(world: World, id: number, kind: number): number {
 }
 
 /** O que a impede de fazer isto agora; `null` se nada. */
-export function reluctance(world: World, id: number, kind: number): Reluctance | null {
+export function reluctance(world: World, id: number, kind: number, item = -1): Reluctance | null {
   const mind = world.store(Mind).get(id);
   const emotions = world.store(Emotions).get(id);
   const memory = world.store(Memory).get(id);
@@ -203,8 +215,8 @@ export function reluctance(world: World, id: number, kind: number): Reluctance |
 
   // Problema próprio primeiro. Ninguém atravessa o jardim a mando de alguém
   // enquanto está morrendo de sede.
-  if (needs.hunger > PANIC_HUNGER && !FEEDS.has(kind)) return 'hunger';
-  if (needs.thirst > PANIC_THIRST && kind !== ORDER.drink) return 'thirst';
+  if (needs.hunger > PANIC_HUNGER && !feeds(world, kind, item)) return 'hunger';
+  if (needs.thirst > PANIC_THIRST && !quenches(world, kind, item)) return 'thirst';
   if (emotions.pain > PANIC_PAIN && !RESTS.has(kind)) return 'pain';
   // E medo de você é motivo de sobra para não obedecer — a não ser que o medo
   // seja maior que ela: há quem obedeça tremendo.
@@ -242,7 +254,7 @@ export function issueOrder(
   const needs = world.store(Needs).get(id);
   if (!mind || !emotions || !memory || !needs) return 'impossible';
 
-  const why = reluctance(world, id, kind);
+  const why = reluctance(world, id, kind, item);
   if (why) {
     if (why === 'fear' || why === 'distrust') emotions.stress = clamp01(emotions.stress + 0.08);
     // "Não", na língua dela. É assim que se aprende como elas dizem não.
@@ -412,8 +424,8 @@ export const orderSystem = {
       order.patience -= dt;
       if (
         order.patience <= 0 ||
-        (needs.hunger > PANIC_HUNGER && !FEEDS.has(order.kind)) ||
-        (needs.thirst > PANIC_THIRST && order.kind !== ORDER.drink) ||
+        (needs.hunger > PANIC_HUNGER && !feeds(world, order.kind, order.item)) ||
+        (needs.thirst > PANIC_THIRST && !quenches(world, order.kind, order.item)) ||
         (emotions.pain > PANIC_PAIN && !RESTS.has(order.kind)) ||
         emotions.fear > TERROR
       ) {
@@ -592,6 +604,16 @@ function conduct(
       lead('watch', order.x, order.y);
       mind.attention = Math.max(mind.attention, 1.5);
       return false;
+
+    case ORDER.use: {
+      const spot = standBy(world, order.item);
+      if (!spot) return true;
+      lead('search', spot.x, spot.y);
+      if (Math.hypot(here.x - spot.x, here.y - spot.y) > CLOSE) return false;
+      // Daqui em diante não é mais ordem: é ela com a máquina.
+      startVisit(world, self, order.item);
+      return pleased(0.05);
+    }
 
     case ORDER.shove: {
       lead('search', order.x, order.y);

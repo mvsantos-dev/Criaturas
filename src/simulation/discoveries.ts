@@ -3,6 +3,7 @@ import {
   COAT_LABEL,
   CREST_LABEL,
   EARS_LABEL,
+  MACHINE,
   PATTERN_LABEL,
   POSE,
   RARE_COUNT,
@@ -98,6 +99,11 @@ const wild = (kind: number, name: string, text: string, hint: string): FindEntry
   name,
   text,
   hint,
+});
+
+const machine = (kind: number, name: string, text: string, hint: string): FindEntry => ({
+  ...act('', name, text, hint),
+  key: `machine:${kind}`,
 });
 
 export const CATALOG: readonly FindEntry[] = [
@@ -212,6 +218,12 @@ export const CATALOG: readonly FindEntry[] = [
   act('huddle', 'se juntar de medo', 'Várias, e bem apertadas.', 'um susto grande'),
   act('weep', 'chorar', 'Alguém precisa ir até lá.', 'um dia muito ruim'),
   act('laugh', 'rir de cócegas', 'Até perder o ar.', 'a sua mão, com jeito'),
+  machine(MACHINE.music, 'dançar', 'A música tocou, e o corpo foi.', 'uma vitrola'),
+  machine(MACHINE.swing, 'balançar', 'Não queria descer.', 'um balanço, e tédio'),
+  machine(MACHINE.fountain, 'beber no bebedouro', 'Aperta, e sai água.', 'sede longe do lago'),
+  machine(MACHINE.fire, 'se esquentar', 'Sentou e ficou olhando.', 'frio, e uma fogueira'),
+  machine(MACHINE.fruiter, 'pedir uma fruta', 'Aperta, e cai.', 'fome, e uma máquina'),
+  machine(MACHINE.door, 'atravessar o portal', 'Entrou aqui, saiu lá.', 'dois portais'),
   act('caged', 'ficar presa', 'E esperar que alguém abra.', 'um cerco de pedras'),
 ];
 

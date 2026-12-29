@@ -21,6 +21,7 @@ import {
   type OrderKind,
   type Reluctance,
 } from './orders';
+import { Machine } from './machines';
 import { dropCarried } from './routines';
 import { SpeechResource, sayingOf, teachWord } from './systems/teachingSystem';
 import { nameThing, wordForSpot } from './toolActions';
@@ -321,7 +322,7 @@ function pointed(world: World, at: { x: number; y: number }, verb: number): numb
 }
 
 /** "Empurra!", sem dizer o quê nem apontar: ela empurra a primeira coisa que tiver. */
-const HANDY: readonly number[] = [WORD.toy, WORD.food, WORD.tree, WORD.rock];
+const HANDY: readonly number[] = [WORD.toy, WORD.food, WORD.tree, WORD.rock, WORD.machine];
 function handiest(world: World, id: number, at: { x: number; y: number }): number {
   const here = world.store(Transform).get(id)!;
   let best = -1;
@@ -352,8 +353,7 @@ function act(
   if (verb === WORD.look) return obey(world, id, ORDER.look, to.x, to.y);
   if (verb === WORD.come) {
     if (noun === WORD.home) return obey(world, id, ORDER.home, to.x, to.y);
-    if (noun === WORD.machine)
-      return obey(world, id, ORDER.learn, to.x + AT_DESK.x, to.y + AT_DESK.y);
+    if (noun === WORD.machine) return goTo(world, id, to);
     if (noun === WORD.player || noun < 0) return obey(world, id, ORDER.come, at.x, at.y);
     return obey(world, id, ORDER.move, to.x, to.y);
   }
@@ -378,7 +378,7 @@ function act(
     case WORD.rock:
       return obey(world, id, ORDER.shove, to.x, to.y);
     case WORD.machine:
-      return obey(world, id, ORDER.learn, to.x + AT_DESK.x, to.y + AT_DESK.y);
+      return goTo(world, id, to);
     case WORD.friend:
     case WORD.baby:
       return obey(world, id, ORDER.meet, to.x, to.y, to.item);
@@ -391,9 +391,16 @@ function act(
   }
 }
 
+/** O computador se estuda; as outras se apertam. */
+function goTo(world: World, id: number, to: { x: number; y: number; item: number }): Reply {
+  return to.item >= 0
+    ? obey(world, id, ORDER.use, to.x, to.y, to.item)
+    : obey(world, id, ORDER.learn, to.x + AT_DESK.x, to.y + AT_DESK.y);
+}
+
 function obey(world: World, id: number, kind: OrderKind, x: number, y: number, item = -1): Reply {
   const { width, height } = world.config;
-  const why = reluctance(world, id, kind);
+  const why = reluctance(world, id, kind, item);
   const toX = clamp(x, 8, width - 8);
   const toY = clamp(y, 8, height - 8);
   const reply = issueOrder(world, id, kind, toX, toY, item);
@@ -451,8 +458,15 @@ function find(
       return water ? { x: water.x, y: water.y, item: -1 } : null;
     }
     case WORD.machine: {
-      const machine = theMachine(world);
-      return machine ? { x: machine.x, y: machine.y, item: -1 } : null;
+      const desk = theMachine(world);
+      if (desk) offer(desk.x, desk.y, -1, 900);
+      if (world.hasComponent(Machine)) {
+        world.store(Machine).forEach((one, machine) => {
+          const spot = world.store(Transform).get(machine);
+          if (spot && !one.held) offer(spot.x, spot.y, machine);
+        });
+      }
+      break;
     }
     case WORD.home: {
       const nest = world.hasComponent(Nest) ? world.store(Nest).get(id) : undefined;

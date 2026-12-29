@@ -8,11 +8,14 @@ import {
   deedForKey,
   deedInfo,
   isDeed,
+  isMachine,
   isPower,
+  machineInfo,
 } from '@core';
 import { useUiStore } from '../store/simulationStore';
 import iconsUrl from '../../assets/ui/icons.png';
 import { letterIcon } from './letterIcon';
+import { PixelIcon } from './PixelIcon';
 
 /**
  * O CINTO.
@@ -40,8 +43,10 @@ const SHELVES: ReadonlyArray<{ name: string; tools: readonly number[]; dark?: bo
   { name: 'assustar', tools: [DEED.slap, DEED.roar, DEED.beast], dark: true },
 ];
 
-const nameOf = (tool: number): string => (isDeed(tool) ? deedInfo(tool).name : TOOL_NAMES[tool]!);
-const hintOf = (tool: number): string => (isDeed(tool) ? deedInfo(tool).hint : TOOL_HINTS[tool]!);
+const nameOf = (tool: number): string =>
+  isMachine(tool) ? machineInfo(tool).name : isDeed(tool) ? deedInfo(tool).name : TOOL_NAMES[tool]!;
+const hintOf = (tool: number): string =>
+  isMachine(tool) ? machineInfo(tool).hint : isDeed(tool) ? deedInfo(tool).hint : TOOL_HINTS[tool]!;
 const keyOf = (tool: number): string =>
   isDeed(tool) ? deedInfo(tool).key.toUpperCase() : String(tool + 1);
 
@@ -57,6 +62,30 @@ const iconStyle = (tool: number): CSSProperties =>
         backgroundSize: '800% 200%',
         backgroundPosition: `${(tool / 7) * 100}% 0`,
       };
+
+/** A caixa não é uma ferramenta: é onde moram sete. Por isso ela abre em vez de ir para a mão. */
+function CrateSlot() {
+  const open = useUiStore((state) => state.crateOpen);
+  const setOpen = useUiStore((state) => state.setCrateOpen);
+  const arrived = useUiStore((state) => state.crate.open.length);
+  const holding = useUiStore((state) => isMachine(state.tool));
+  return (
+    <button
+      type="button"
+      className={open || holding ? 'belt__slot belt__slot--on' : 'belt__slot'}
+      onClick={() => setOpen(!open)}
+      aria-label="Caixa de máquinas"
+      aria-expanded={open}
+    >
+      <span className="belt__icon belt__icon--crate">
+        <PixelIcon name="crate" size={27} />
+      </span>
+      <span className="belt__label">caixa</span>
+      <kbd>B</kbd>
+      {arrived > 0 && <b className="belt__count">{arrived}</b>}
+    </button>
+  );
+}
 
 export function ToolBelt() {
   const tool = useUiStore((state) => state.tool);
@@ -147,7 +176,10 @@ export function ToolBelt() {
             aria-label={shelf.name}
           >
             <h2>{shelf.name}</h2>
-            <div className="belt__slots">{shelf.tools.map(slot)}</div>
+            <div className="belt__slots">
+              {shelf.tools.map(slot)}
+              {shelf.name === 'dar' && <CrateSlot />}
+            </div>
           </section>
         ))}
       </div>

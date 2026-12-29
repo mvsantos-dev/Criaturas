@@ -29,6 +29,7 @@ export { TOOL, TOOL_COUNT, TOOL_NAMES, TOOL_HINTS, ICON, ICON_COUNT } from './to
 export type { ToolId } from './tools';
 export * from './powers';
 export * from './deeds';
+export * from './machines';
 export {
   Lexicon,
   WORD,

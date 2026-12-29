@@ -3,6 +3,8 @@ import {
   ANCESTRAL_LOOK,
   BIOME,
   BUSH,
+  MACHINE_H,
+  MACHINE_W,
   EGG_CRACK_AT,
   eggFrameAt,
   INTENT_NAMES,
@@ -43,7 +45,9 @@ import {
   type GroundPatch,
 } from './ground/paintGround';
 import { PowerFx, type Burst, type ForcesView } from './effects/powerFx';
-import { Standing, type BeastView } from './effects/standing';
+import { Mist } from './effects/mist';
+import { Standing, type BeastView, type MachineView } from './effects/standing';
+import { MACHINE_PIXEL, machineTextures } from './textures/machines';
 import { bodyMotion } from './creature/motion';
 import { paintCloud, paintSkyBands } from './ground/paintSky';
 import { FLORA_PIXEL, paintBushes, paintRocks, paintTrees } from './flora/paintFlora';
@@ -88,6 +92,10 @@ export interface FrameInput {
   forces: ForcesView;
   /** A fera, se houver uma solta. */
   beast?: BeastView | null;
+  /** As máquinas de pé no jardim. */
+  machines?: readonly MachineView[];
+  /** Por bioma, o quanto a névoa já saiu; sem isto não há névoa. */
+  lifted?: readonly number[] | undefined;
   /** A palavra que o computador mostra, do jeito que se diz neste jardim. */
   screenText?: string;
   /** Aqui também não pode haver copa na frente: você está usando a máquina. */
@@ -756,6 +764,8 @@ export function createRenderer(options: RendererOptions): Renderer {
   let powerCb: ((phase: PowerPhase, x: number, y: number, target: UnderHand) => void) | null = null;
   let fx: PowerFx | null = null;
   let standing: Standing | null = null;
+  let mist: Mist | null = null;
+  let lastMachines: readonly MachineView[] = [];
   const calm =
     typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let powerG: Graphics | null = null;
@@ -1097,6 +1107,17 @@ export function createRenderer(options: RendererOptions): Renderer {
         best = ids[i]!;
       }
     }
+    // As máquinas se pegam do mesmo jeito; o desenho inteiro é alvo, e não só o pé.
+    for (const one of lastMachines) {
+      const wide = MACHINE_W * MACHINE_PIXEL * 0.42;
+      if (!insideSprite(worldX, worldY, one.x, one.y, wide, MACHINE_H * MACHINE_PIXEL * 0.9, 5, 1))
+        continue;
+      const depth = isoDepth(one.x, one.y);
+      if (depth > bestDepth) {
+        bestDepth = depth;
+        best = one.id;
+      }
+    }
     return best;
   }
 
@@ -1302,11 +1323,18 @@ export function createRenderer(options: RendererOptions): Renderer {
       x = all.x[i]! + foot;
       y = all.y[i]! + foot;
     } else if (target.kind === 'item') {
+      const machine = lastMachines.find((one) => one.id === target.id);
       const at = lastItemIds?.indexOf(target.id) ?? -1;
-      if (!lastItems || at < 0 || at >= lastItems.count) return;
-      x = lastItems.x[at]!;
-      y = lastItems.y[at]!;
-      r = Math.max(8, lastItems.radius[at]! * 1.3);
+      if (machine) {
+        x = machine.x;
+        y = machine.y;
+        r = 14;
+      } else {
+        if (!lastItems || at < 0 || at >= lastItems.count) return;
+        x = lastItems.x[at]!;
+        y = lastItems.y[at]!;
+        r = Math.max(8, lastItems.radius[at]! * 1.3);
+      }
     } else if (target.id >= 0) {
       const piece = sceneryList[target.id];
       if (!piece) return;
@@ -1710,7 +1738,11 @@ export function createRenderer(options: RendererOptions): Renderer {
       // desenhados à mão, os mesmos do cinto e do cursor. O que o jogador
       // segura e o que ele larga na grama têm de ser a mesma coisa.
       const icons = await loadIconTextures();
-      iconTextures = [...icons, ...makePowerTextures()];
+      iconTextures = [
+        ...icons,
+        ...makePowerTextures(),
+        ...[...machineTextures().values()].map((frames) => frames[0]!),
+      ];
       for (const [variant, icon] of Object.entries(ICON_FOR_VARIANT)) {
         const texture = icons[icon];
         if (texture) resourceTextures[Number(variant)] = texture;
@@ -1800,6 +1832,7 @@ export function createRenderer(options: RendererOptions): Renderer {
       // frente — e com camadas separadas isso era inevitável.
       upright.addChild(groundProps, hiddenItems, resources, creatures, itemsLayer, marqueeRect);
 
+      mist = new Mist(cloudTextures);
       root.addChild(
         cloudsLayer,
         bed,
@@ -1808,6 +1841,8 @@ export function createRenderer(options: RendererOptions): Renderer {
         ground,
         upright,
         ambient,
+        // Por cima dos bichos do mato também: o que não se vê, não se vê.
+        mist.layer,
         particles,
         airborne,
         rain,
@@ -1890,6 +1925,7 @@ export function createRenderer(options: RendererOptions): Renderer {
       const isWater = wetIn(cells);
       waterProbe = isWater;
       biomeOf = biomeAt;
+      mist?.plant(options.worldWidth, options.worldHeight, biomeAt);
 
       groundPainter = createGroundPainter({
         width: options.worldWidth,
@@ -2401,6 +2437,7 @@ export function createRenderer(options: RendererOptions): Renderer {
       lastCreatures = input.creatures;
       lastItems = input.items;
       lastItemIds = input.itemIds;
+      lastMachines = input.machines ?? [];
 
       const now = performance.now();
       const dt = lastTime === 0 ? 0 : Math.min((now - lastTime) / 1000, 0.1);
@@ -2788,11 +2825,18 @@ export function createRenderer(options: RendererOptions): Renderer {
         // simulação corre a vinte passos por segundo: sem isto ela desceria em
         // seis degraus visíveis em vez de cair.
         const lift = lerp(creatures.prevLift[i]!, creatures.lift[i]!, input.alpha);
+        // No balanço, quem manda na posição é o assento.
+        const ride = standing?.riderOf(id);
+        const [sitX, sitY] = ride ? [ride.x, ride.y] : [cx, cy];
         slot.container.position.set(
-          isoX(cx, cy) + motion.forward * slot.facing,
-          isoY(cx, cy) + size * GROUND_CONTACT * ISO_SQUASH - lift - motion.hop,
+          isoX(sitX, sitY) + (ride ? ride.dx : motion.forward * slot.facing),
+          isoY(sitX, sitY) +
+            size * GROUND_CONTACT * ISO_SQUASH -
+            lift -
+            (ride ? ride.up : motion.hop),
         );
-        slot.container.zIndex = isoDepth(cx, cy) + (lift > 0.5 ? LIFT_DEPTH_BONUS : 0);
+        slot.container.zIndex =
+          isoDepth(sitX, sitY) + (ride ? 0.4 : 0) + (lift > 0.5 ? LIFT_DEPTH_BONUS : 0);
 
         reflect(slot, cx, cy, lift);
         slot.seen = frameId;
@@ -3002,6 +3046,9 @@ export function createRenderer(options: RendererOptions): Renderer {
           if (spare) spare.visible = false;
         }
       }
+      standing?.forgetRiders();
+      for (const one of lastMachines) standing?.machine(one, elapsed);
+      mist?.update(input.lifted, input.creatures, input.darkness, dt, elapsed);
       standing?.beast(input.beast, input.alpha, dt, elapsed);
       standing?.end();
 
@@ -3553,6 +3600,7 @@ export function createRenderer(options: RendererOptions): Renderer {
         groundPropLayer = null;
         fx = null;
         standing = null;
+        mist = null;
         powerG = null;
         groundPainter = null;
         groundTextures = null;

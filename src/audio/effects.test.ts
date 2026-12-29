@@ -36,6 +36,11 @@ const ALL: Record<Effect, true> = {
   click: true,
   put: true,
   nope: true,
+  music: true,
+  creak: true,
+  fizz: true,
+  vend: true,
+  warp: true,
 };
 
 interface Sounded {

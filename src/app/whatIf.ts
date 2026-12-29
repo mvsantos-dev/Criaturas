@@ -1,4 +1,18 @@
-import { DEED, MEANING_TEXT, POWER, TOOL, WORD, WORD_TEXT, isDeed, isPower, subjects } from '@core';
+import {
+  DEED,
+  MACHINE,
+  isMachine,
+  machineInfo,
+  type MachineId,
+  MEANING_TEXT,
+  POWER,
+  TOOL,
+  WORD,
+  WORD_TEXT,
+  isDeed,
+  isPower,
+  subjects,
+} from '@core';
 import type { World } from '@engine';
 import { Memory } from '@creatures';
 import { Item, SceneryResource, VARIANT, type ItemKind } from '@world';
@@ -15,11 +29,13 @@ import {
   isEgg,
   knows,
   lastDeed,
+  misty,
+  stockOf,
   stoneAt,
   wordForSpot,
 } from '@simulation';
 import type { UnderHand } from '@rendering';
-import { creatureName, errandAt, itemName } from './errands';
+import { creatureName, errandAt, itemName, machineOf } from './errands';
 
 /**
  * O QUE VAI ACONTECER SE EU CLICAR?
@@ -110,6 +126,13 @@ const NEAR_COVER = 15;
  * e a única em que ele não dizia nada.
  */
 export function whatIfDropped(world: World, itemId: number, under: UnderHand): Hint | null {
+  const machine = machineOf(world, itemId);
+  if (machine) {
+    if (under.kind === 'nothing') return null;
+    return misty(world, under.x, under.y)
+      ? { text: 'na névoa não dá', tone: 'idle', drag: true }
+      : { text: `pôr ${itemName(world, itemId)} aqui`, drag: true };
+  }
   const item = world.store(Item).get(itemId);
   if (!item || under.kind === 'nothing') return null;
   const drag = true;
@@ -150,8 +173,53 @@ export function whatIfDropped(world: World, itemId: number, under: UnderHand): H
     : { text: `soltar ${name}`, note: 'no embalo, arremessa', drag };
 }
 
+const MACHINE_LORE: Readonly<Record<number, string>> = {
+  [MACHINE.music]: 'quem estiver perto vem dançar',
+  [MACHINE.swing]: 'tira o tédio',
+  [MACHINE.fountain]: 'água longe do lago',
+  [MACHINE.fire]: 'esquenta, e a fera não chega perto',
+  [MACHINE.fruiter]: 'uma fruta por vez, e depois demora',
+  [MACHINE.incubator]: 'ovos por perto chocam no dobro da velocidade',
+  [MACHINE.door]: 'quem entra num sai no outro',
+};
+const STILL: ReadonlySet<number> = new Set([MACHINE.fire, MACHINE.incubator]);
+
+/** Uma máquina na mão: aqui dá? */
+function machineHint(world: World, under: UnderHand, tool: MachineId): Hint {
+  const { the } = machineInfo(tool);
+  const there = under.kind === 'item' ? machineOf(world, under.id) : undefined;
+  if (there) {
+    return there.kind === tool
+      ? { text: `guardar ${the} na caixa` }
+      : { text: 'aqui já tem uma máquina', tone: 'idle' };
+  }
+  if (misty(world, under.x, under.y)) return IN_THE_MIST;
+  if (under.kind === 'water') return { text: 'na água não dá', tone: 'idle' };
+  const { have, most } = stockOf(world)[tool]!;
+  return have >= most
+    ? {
+        text: `${the} já está no jardim ${most} vezes`,
+        tone: 'idle',
+        note: 'toque numa para guardar',
+      }
+    : { text: `pôr ${the} aqui` };
+}
+
+const IN_THE_MIST: Hint = {
+  text: 'só névoa',
+  tone: 'idle',
+  note: 'ela sai com o tempo que alguém passa lá dentro',
+};
+/** O que se larga no chão. Na névoa, nada se larga. */
+const PLACES: ReadonlySet<number> = new Set([TOOL.ball, TOOL.gift, TOOL.egg]);
+
 function toolHint(world: World, under: UnderHand, tool: number, who: number | null): Hint | null {
   const { kind, id } = under;
+  if (isMachine(tool)) return machineHint(world, under, tool);
+  if (kind !== 'creature' && misty(world, under.x, under.y)) {
+    if (PLACES.has(tool)) return IN_THE_MIST;
+    if (tool === TOOL.hand && kind === 'ground') return { ...IN_THE_MIST, text: '' };
+  }
   const egg = kind === 'creature' && isEgg(world, id);
   const name = kind === 'creature' ? creatureName(world, id) : '';
   switch (tool) {
@@ -198,6 +266,14 @@ function toolHint(world: World, under: UnderHand, tool: number, who: number | nu
       if (egg) return { text: 'segure para aquecer o ovo' };
       return { text: `${name} · segure para afagar`, note: innerVoice(world, id).text };
     case 'item': {
+      const machine = machineOf(world, id);
+      if (machine) {
+        const { the } = machineInfo(machine.kind as MachineId);
+        const verb = STILL.has(machine.kind)
+          ? `${the} · segure para mover`
+          : `apertar ${the} · segure para mover`;
+        return { text: verb, note: MACHINE_LORE[machine.kind] ?? '' };
+      }
       const note = loreOf(world, id, who);
       return { text: `pegar ${itemName(world, id)}`, ...(note ? { note } : {}) };
     }
