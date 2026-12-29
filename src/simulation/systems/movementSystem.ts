@@ -3,6 +3,10 @@ import { Carried, Falling, Mind } from '@creatures';
 import { TerrainResource, isWaterAt } from '@world';
 import { solids } from '../solids';
 
+/** Pixels por segundo de quem nada, no mínimo; e a margem mais longe que se procura. */
+const SWIMS = 16;
+const FAR_SHORE = 320;
+
 /**
  * Integra a posição a partir da velocidade, respeitando o que é sólido.
  *
@@ -37,6 +41,29 @@ export const movementSystem: System = {
         velocity.y = 0;
         return;
       }
+      if (minds.has(entity) && isWaterAt(terrain, transform.x, transform.y)) {
+        // Dentro do lago ela NADA, queira o que quiser: para a margem mais perto.
+        //
+        // O passo de sempre não entra na água, e por isso também não saía dela: um
+        // filhote nascido na margem, do lado de dentro, ficava ali parado até morrer
+        // de fome, olhando a fruta na grama.
+        transform.prevX = transform.x;
+        transform.prevY = transform.y;
+        const shore = solids.nearestFree(
+          terrain,
+          transform.x,
+          transform.y,
+          FAR_SHORE,
+          width,
+          height,
+        );
+        if (!shore) return;
+        const away = Math.hypot(shore.x - transform.x, shore.y - transform.y) || 1;
+        const stroke = Math.min(away, Math.max(SWIMS, Math.hypot(velocity.x, velocity.y)) * dt);
+        transform.x += ((shore.x - transform.x) / away) * stroke;
+        transform.y += ((shore.y - transform.y) / away) * stroke;
+        return;
+      }
       if (velocity.x === 0 && velocity.y === 0) {
         transform.prevX = transform.x;
         transform.prevY = transform.y;
@@ -54,8 +81,7 @@ export const movementSystem: System = {
       // Sem esta saída, quem nascesse debaixo de uma pedra — ou levasse uma
       // pedra em cima, que é o que o jogador vai fazer — ficava congelado para
       // sempre: todo destino era bloqueado, e a criatura morria de fome parada.
-      // Continua sem poder entrar no lago, que é o único obstáculo de verdade
-      // intransponível.
+      // Continua sem poder entrar no lago.
       if (solids.blocked(terrain, transform.x, transform.y)) {
         if (!isWaterAt(terrain, nextX, nextY)) {
           transform.x = nextX;

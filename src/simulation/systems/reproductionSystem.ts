@@ -1,4 +1,4 @@
-import { clamp, clamp01, subjects } from '@core';
+import { clamp01, subjects } from '@core';
 import { Transform, type System } from '@engine';
 import { breed } from '@genetics';
 import {
@@ -16,6 +16,7 @@ import {
 } from '@creatures';
 import { isBaby } from '../age';
 import { chronicle } from '../chronicle';
+import { footing } from '../ground';
 import { crowding, reluctance } from '../room';
 import { modRules } from '@world';
 
@@ -132,21 +133,21 @@ export const reproductionSystem: System = {
 
     for (const birth of births) {
       const childGenome = breed(birth.genomeA, birth.genomeB, world.rng, modRules(world).mutation);
-      const child = spawnCreature(
+      const spot = footing(
         world,
-        clamp(birth.x + world.rng.range(-8, 8), 4, world.config.width - 4),
-        clamp(birth.y + world.rng.range(-8, 8), 4, world.config.height - 4),
-        {
-          genome: childGenome,
-          generation: birth.generation,
-          parentA: birth.nameA,
-          parentB: birth.nameB,
-          ageFraction: 0,
-          // O filhote de um casal também vem de um ovo. O nascimento vira dois
-          // acontecimentos: o ovo que aparece e a casca que se abre.
-          asEgg: true,
-        },
+        birth.x + world.rng.range(-8, 8),
+        birth.y + world.rng.range(-8, 8),
       );
+      const child = spawnCreature(world, spot.x, spot.y, {
+        genome: childGenome,
+        generation: birth.generation,
+        parentA: birth.nameA,
+        parentB: birth.nameB,
+        ageFraction: 0,
+        // O filhote de um casal também vem de um ovo. O nascimento vira dois
+        // acontecimentos: o ovo que aparece e a casca que se abre.
+        asEgg: true,
+      });
 
       const childName = identities.get(child)?.name ?? '?';
       chronicle(

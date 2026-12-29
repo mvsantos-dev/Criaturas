@@ -15,6 +15,7 @@ import {
   spawnCreature,
 } from '@creatures';
 import { chronicle } from './chronicle';
+import { footing } from './ground';
 import { crowding, reluctance } from './room';
 import { TOO_HARSH, chillOf } from './climate';
 import { modRules } from '@world';
@@ -282,10 +283,15 @@ export const buddingSystem: System = {
       if (!state || !here || !genome || !needs) continue;
 
       const angle = world.rng.range(0, Math.PI * 2);
-      const child = spawnCreature(
+      const spot = footing(
         world,
         here.x + Math.cos(angle) * BUD_DISTANCE,
         here.y + Math.sin(angle) * BUD_DISTANCE,
+      );
+      const child = spawnCreature(
+        world,
+        spot.x,
+        spot.y,
         // Mutação de um genitor só: é o mesmo DNA com um empurrão. E o broto
         // sai como OVO: mesmo a duplicação passa pela casca.
         {

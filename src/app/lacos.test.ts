@@ -192,10 +192,12 @@ describe('OS LAÇOS', () => {
         const [theirs, mine] = [big, small].map((id) => world.store(Behavior).get(id)!.pose);
         if (mine && mine === theirs) same.add(mine);
       }
-      return world.store(Words).get(small)!.knows(WORD.water);
+      // Ouvindo a outra falar ela também aprende: o que conta aqui é o que veio de imitar.
+      return tiesOf(world, small).learned > 0;
     });
     expect(tiesOf(world, small).idol).toBe(big);
     expect(learned).toBe(true);
+    expect(world.store(Words).get(small)!.knows(WORD.water)).toBe(true);
     expect(same.size).toBeGreaterThanOrEqual(2);
     expect(readTies(world, big).fans.map((one) => one.entity)).toContain(small);
     expect(readMarks(world, small)).toContainEqual({ id: big, mark: 'idol' });

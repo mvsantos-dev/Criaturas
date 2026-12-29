@@ -39,6 +39,35 @@ export class Solids {
     return isWaterAt(terrain, x, y) || this.stony(x, y);
   }
 
+  /**
+   * O CHÃO LIVRE MAIS PERTO, até `reach` pixels; `null` se não há.
+   *
+   * Ninguém deveria estar dentro do lago ou de uma pedra, e alguém sempre acaba: um ovo
+   * na margem, um lago que você abre embaixo de quem estava passando. Quem está onde não
+   * se fica precisa saber para que lado é a saída.
+   */
+  nearestFree(
+    terrain: Terrain,
+    x: number,
+    y: number,
+    reach: number,
+    width: number,
+    height: number,
+  ): { x: number; y: number } | null {
+    if (!this.blocked(terrain, x, y)) return { x, y };
+    for (let ring = 5; ring <= reach; ring += 5) {
+      const turns = 8 + Math.floor(ring / 5) * 2;
+      for (let i = 0; i < turns; i++) {
+        const turn = (i / turns) * Math.PI * 2;
+        const px = x + Math.cos(turn) * ring;
+        const py = y + Math.sin(turn) * ring;
+        if (px < 4 || py < 4 || px > width - 4 || py > height - 4) continue;
+        if (!this.blocked(terrain, px, py)) return { x: px, y: py };
+      }
+    }
+    return null;
+  }
+
   /** Só as pedras: para quem nada. */
   stony(x: number, y: number): boolean {
     const reach2 = BLOCK_RADIUS * BLOCK_RADIUS;

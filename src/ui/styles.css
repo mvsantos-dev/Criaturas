@@ -2055,6 +2055,14 @@ body {
   font-weight: 800;
 }
 
+/* Entre a barra dos poderes e o mapa cabem três ovos, mas só em tela larga; na estreita
+   quem sobe é a barra. */
+@media (min-width: 1181px) and (max-width: 1340px) {
+  .nest {
+    bottom: calc(clamp(38px, 5vmin, 68px) + 34px);
+  }
+}
+
 @keyframes knock {
   0%,
   60%,

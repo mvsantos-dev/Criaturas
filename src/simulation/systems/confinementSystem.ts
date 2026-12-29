@@ -32,6 +32,9 @@ const CELL = 10;
  */
 const FREE_CELLS = 96;
 
+/** De quão longe se dá o primeiro passo, para quem está onde não se pisa. */
+const STEP_ASIDE = 40;
+
 /**
  * O jardim inteiro é reavaliado uma vez por segundo. O acumulador é daqui, e
  * não de `world.tick`: o contador de ticks só anda dentro do loop do app, então
@@ -74,8 +77,15 @@ function isPennedIn(
 ): boolean {
   const cols = Math.ceil(width / CELL);
   const rows = Math.ceil(height / CELL);
-  const startX = Math.floor(x / CELL);
-  const startY = Math.floor(y / CELL);
+  lastReached = -1;
+  // A conta começa no chão, e não onde ela está: dentro do lago, ou encostada demais
+  // numa pedra, todos os lados são parede — e uma filhote na água era dada por presa
+  // "entre as suas pedras", sem haver pedra nenhuma.
+  const middle = (v: number): number => Math.floor(v / CELL) * CELL + CELL / 2;
+  const foot = solids.nearestFree(terrain, middle(x), middle(y), STEP_ASIDE, width, height);
+  if (!foot) return false;
+  const startX = Math.floor(foot.x / CELL);
+  const startY = Math.floor(foot.y / CELL);
 
   seen.clear();
   let head = 0;

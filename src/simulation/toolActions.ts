@@ -13,6 +13,7 @@ import {
 } from '@world';
 import { spawnCreature } from '@creatures';
 import { strangerGenome } from '@genetics';
+import { footing } from './ground';
 import { chronicle } from './chronicle';
 import { machineAt } from './machines';
 import { isFull } from './room';
@@ -165,7 +166,8 @@ export type EggReply = 'placed' | 'crowded' | 'waiting';
 export function placeEgg(world: World, x: number, y: number): EggReply {
   if (isFull(world)) return 'crowded';
   if (world.hasComponent(Egg) && world.store(Egg).size >= MAX_EGGS) return 'waiting';
-  spawnCreature(world, x, y, {
+  const spot = footing(world, x, y);
+  spawnCreature(world, spot.x, spot.y, {
     ageFraction: 0,
     asEgg: true,
     genome: strangerGenome(world.rng),
