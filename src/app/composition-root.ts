@@ -23,6 +23,8 @@ import {
   DayNightResource,
   Item as ItemComponent,
   ForcesResource,
+  NoisesResource,
+  makeNoise,
 } from '@world';
 import { Appearance, Bio, Creature, Egg, Emotions, Identity, Memory, Mind } from '@creatures';
 import {
@@ -33,6 +35,8 @@ import {
   TOOL_COUNT,
   WORD,
   WORD_TEXT,
+  deedInfo,
+  isDeed,
   isPower,
   powerInfo,
   subjects,
@@ -97,14 +101,26 @@ import {
   nameThing,
   wordForSpot,
   guessWord,
+  beastOf,
+  stockOf,
+  openedBy,
+  tickle,
 } from '@simulation';
 import { createRenderer, type FeedbackKind, type Miniature, type Renderer } from '@rendering';
 import { AmbientVoice, ambientKindFor } from './ambientSignals';
-import { createMusic, createSoundscape, type Miracle, type VoiceFeeling } from '@audio';
+import {
+  createMusic,
+  createSoundscape,
+  type Effect,
+  type Miracle,
+  type VoiceFeeling,
+} from '@audio';
 import { feelingOf, throatOf } from './voices';
 import { createConversation } from './conversation';
 import { readLanguage } from './languageView';
 import { PANEL_ORDERS, errandAt, panelErrand, type Errand, type PanelOrder } from './errands';
+import { createHeavyHand } from './heavyHand';
+import { markNoise } from './worldNoises';
 import { createGodHand, voicePalette } from './godHand';
 import { whatIf, whatIfDropped } from './whatIf';
 import { FIXED_DT, WORLD_CONFIG, type Garden } from './garden';
@@ -364,6 +380,76 @@ export function createApp(
     },
   });
 
+  const heavy = createHeavyHand({
+    world,
+    renderer: () => activeRenderer,
+    tool,
+    signal: (kind, id) => signal(kind, id),
+    note,
+    speakUp: (id, feeling, gap) => speakUp(id, feeling, gap),
+  });
+
+  /** De que lado e com que força se ouve daqui o que aconteceu ali. */
+  const heardFrom = (x: number, y: number): { volume: number; pan: number } | null => {
+    const at = activeRenderer?.onScreen(x, y);
+    if (!at) return null;
+    const away = Math.max(Math.abs(at.x), Math.abs(at.y));
+    const near = 0.45 + (activeRenderer?.closeness() ?? 0.5) * 0.55;
+    return {
+      volume: Math.max(0, 1.05 - away * 0.42) * near,
+      pan: Math.max(-1, Math.min(1, at.x)) * 0.75,
+    };
+  };
+
+  /**
+   * OS BARULHOS DO JARDIM: a física deixou o bilhete, aqui ele vira som e poeira.
+   *
+   * Depressa demais (o jardim em 8×), a poeira continua e o som se cala: sessenta
+   * passos por segundo não são passos, são chuva de pedra.
+   */
+  const hearNoises = (): void => {
+    const noises = world.getResource(NoisesResource);
+    if (noises.length === 0) return;
+    const calm = store.getState().speed <= 4;
+    let flattened = false;
+    for (const { kind, x, y, strength } of noises) {
+      if (kind === 'thud') flattened = true;
+      if (activeRenderer) markNoise(activeRenderer, kind, x, y, strength);
+      const heard = calm ? heardFrom(x, y) : null;
+      if (heard) sounds.effect(kind, heard.volume * (0.35 + strength * 0.65), heard.pan);
+    }
+    noises.length = 0;
+    // A pedra deitou o capim onde caiu.
+    if (flattened) activeRenderer?.syncProps(props);
+  };
+
+  /** O que o corpo delas faz, no quadro em que faz. */
+  const BODY_SOUND: Readonly<Record<string, readonly [Effect, number]>> = {
+    footstep: ['step', 0.5],
+    bite: ['munch', 0.7],
+    swallow: ['sip', 0.4],
+    sip: ['sip', 0.8],
+    tear: ['sob', 0.7],
+    bubble: ['scrub', 0.7],
+    droplets: ['splash', 0.18],
+  };
+  const hearBody = (emit: string, x: number, y: number): void => {
+    const sound = BODY_SOUND[emit];
+    // Passo é coisa que se ouve de perto. Do alto, um jardim não faz tec-tec-tec.
+    const close = activeRenderer?.closeness() ?? 0;
+    if (!sound || store.getState().speed > 4 || (emit === 'footstep' && close < 0.35)) return;
+    const heard = heardFrom(x, y);
+    if (heard) sounds.effect(sound[0], heard.volume * sound[1] * close, heard.pan);
+  };
+
+  // Trocar o que está na mão faz um clique de madeira: a mão fechou em outra coisa.
+  let lastTool = tool();
+  store.subscribe((state) => {
+    if (state.tool === lastTool) return;
+    lastTool = state.tool;
+    sounds.effect(state.tool === TOOL.hand ? 'put' : 'pick');
+  });
+
   /**
    * MANDAR, e ver no que dá.
    *
@@ -512,8 +598,11 @@ export function createApp(
       rainbow: weather.rainbow,
       darkness: cycle.darkness,
       forces,
+      beast: beastOf(world),
     });
     god.tick(1 / 60);
+    heavy.tick(1 / 60);
+    hearNoises();
 
     // Alguém achou o que estava escondido: uma estrela marca o lugar.
     if (world.hasResource(DiscoveryResource)) {
@@ -543,6 +632,7 @@ export function createApp(
         darkness: cycle.darkness,
         rain: weather.intensity,
       });
+      pushStock();
       pushSelected();
       pushPleas();
       emitAmbientSignals();
@@ -552,6 +642,18 @@ export function createApp(
       hearThePlace();
       if (state.tool === POWER.voice) pushVoice();
     }
+  };
+
+  /** Quantas bolas, pedras e presentes já estão lá fora — só quando muda. */
+  let stockSignature = '';
+  const pushStock = (): void => {
+    const stock = stockOf(world);
+    const signature = Object.values(stock)
+      .map((one) => one.have)
+      .join();
+    if (signature === stockSignature) return;
+    stockSignature = signature;
+    store.getState().setStock(stock);
   };
 
   /** Quem está te chamando. O sininho toca uma vez, quando ela começa. */
@@ -786,6 +888,23 @@ export function createApp(
           return;
         }
 
+        // CARINHO, num toque só: cócegas. Segurar é afago; encostar e tirar é isto.
+        if (tool() === TOOL.heart && !isEgg(world, id)) {
+          const how = tickle(world, id);
+          if (how === 'refused') {
+            signal('question', id);
+            speakUp(id, 'afraid');
+          } else if (how === 'enough') {
+            signal('anger', id);
+            note(id, 'chega de cócegas');
+            speakUp(id, 'angry');
+          } else if (how) {
+            signal('heart', id);
+            if (how !== 'laughs') note(id, `isso: ${how.text}`);
+          }
+          return;
+        }
+
         // ENSINO: apontar uma criatura é dizer "amigo" para quem estiver
         // olhando — inclusive para ela mesma.
         if (tool() === TOOL.book && !isEgg(world, id)) {
@@ -813,7 +932,16 @@ export function createApp(
         speakUp(id, feelingOf(world, id, true));
         pushSelected();
       },
-      onGrab: (itemId) => grabItem(world, itemId),
+      onGrab: (itemId) => {
+        grabItem(world, itemId);
+        sounds.effect('pick');
+        // Arrancar uma pedra da roda é abrir a roda, e quem está dentro viu a sua mão.
+        const spot = world.store(Transform).get(itemId);
+        if (spot && world.store(ItemComponent).get(itemId)?.kind === 'boulder') {
+          openedBy(world, spot.x, spot.y);
+          makeNoise(world, 'scrape', spot.x, spot.y);
+        }
+      },
       onDragHeld: (itemId, x, y) => moveHeldItem(world, itemId, x, y),
       onRelease: (itemId, x, y, vx, vy) => {
         // Uma semente pousada com cuidado numa casa vazia vira muda. Atirada,
@@ -829,6 +957,9 @@ export function createApp(
         // Sementes largadas no chão chamam os pássaros.
         if (world.store(ItemComponent).get(itemId)?.kind === 'seed') attractBirds(world, x, y);
         const drop = releaseItem(world, itemId, vx, vy);
+        if (world.store(ItemComponent).get(itemId)?.kind === 'boulder') {
+          makeNoise(world, 'thud', x, y, 0.6);
+        } else sounds.effect('put');
         // Arrumar uma pilha ou esconder algo tem retorno visual imediato: é
         // assim que o jogador descobre que pode fazer isso.
         if (drop.stacked > 0) activeRenderer?.emit('star', x, y - 12);
@@ -922,7 +1053,10 @@ export function createApp(
         // A oferta é também uma aula: a fruta na frente do nariz e o nome dela.
         nameIt(itemId, creatureId);
       },
-      onHandMove: (x, y, inside) => setHandPresence(world, x, y, inside),
+      onHandMove: (x, y, inside) => {
+        setHandPresence(world, x, y, inside);
+        world.getResource(PlayerResource).menace = isDeed(tool());
+      },
 
       // Mexer no cenário tem consequência: cai fruta, insetos voam, e as
       // criaturas curiosas vêm ver o que aconteceu.
@@ -1062,14 +1196,19 @@ export function createApp(
     // Os poderes vêm depois dos ícones do cinto, na mesma folha.
     renderer.setToolIcon(() => {
       const held = tool();
-      if (isPower(held)) return ICON_COUNT + (held - TOOL_COUNT);
+      if (isPower(held) || isDeed(held)) return ICON_COUNT + (held - TOOL_COUNT);
       return held === TOOL.hand ? -1 : held;
     });
     renderer.setPowerTest(() => {
       const held = tool();
-      return isPower(held) ? powerInfo(held) : null;
+      return isPower(held) ? powerInfo(held) : isDeed(held) ? deedInfo(held) : null;
     });
-    renderer.onPower(god.handle);
+    renderer.onPower((phase, x, y, target) => {
+      (isDeed(tool()) ? heavy : god).handle(phase, x, y, target);
+      // Soltar o dedo encerra o gesto das duas: a ferramenta pode ter mudado no meio.
+      if (phase === 'up') (isDeed(tool()) ? god : heavy).handle(phase, x, y, target);
+    });
+    renderer.onFrameEvent(hearBody);
     // E só a mão nua machuca: esfregar com vontade não pode ser pancada.
     renderer.setRoughTest(() => tool() === TOOL.hand);
 

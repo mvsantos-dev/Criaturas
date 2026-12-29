@@ -32,6 +32,8 @@ import { innerVoice, type InnerVoice } from './innerVoice';
 import { lineageOf } from './lineages';
 import { describeLook, originOf, personOf, readFamily, type Family } from './registry';
 import { Goal, goalText } from './systems/goalSystem';
+import { captiveFor, inTheCage } from './captivity';
+import { dreadOf } from './dread';
 import { aweOf } from './faith';
 import { orderOf } from './orders';
 
@@ -107,6 +109,10 @@ export interface CreatureSnapshot {
   crafts: CraftView[];
   /** O espanto dela por você, 0..1: o que os seus poderes já fizeram. */
   awe: number;
+  /** E o pavor, 0..1: o que a sua mão já fez. */
+  dread: number;
+  /** Há quantos segundos está fechada entre as pedras; 0 é solta. */
+  captive: number;
   /** A ordem em curso (`ORDER`), ou 0. */
   order: number;
 
@@ -217,6 +223,8 @@ export function readCreatureSnapshot(world: World, id: number): CreatureSnapshot
     habits: readHabits(world, id),
     crafts: readCrafts(world, id),
     awe: aweOf(world, id),
+    dread: dreadOf(world, id),
+    captive: inTheCage(world, id) ? captiveFor(world, id) : 0,
     order: orderOf(world, id),
     goal: goalText(world, id),
     goalFor: world.store(Goal).get(id)?.elapsed ?? 0,

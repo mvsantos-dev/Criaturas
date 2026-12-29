@@ -1,17 +1,7 @@
 import { useEffect, type CSSProperties } from 'react';
-import {
-  POWER,
-  POWERS,
-  POWER_ART,
-  POWER_PALETTE,
-  TOOL,
-  isPower,
-  powerArt,
-  powerForKey,
-  powerInfo,
-  type PowerId,
-} from '@core';
+import { POWER, POWERS, TOOL, isPower, powerForKey, powerInfo } from '@core';
 import { useUiStore } from '../store/simulationStore';
+import { letterIcon } from './letterIcon';
 
 /**
  * OS PODERES.
@@ -24,30 +14,6 @@ import { useUiStore } from '../store/simulationStore';
  * As teclas são a fileira de cima do teclado, na ordem da barra: a mesma ideia dos
  * números do cinto, uma linha abaixo.
  */
-
-const art = new Map<PowerId, string>();
-/** O desenho em letras, virado imagem uma vez só. */
-function iconOf(power: PowerId): string {
-  const known = art.get(power);
-  if (known !== undefined) return known;
-  const canvas = document.createElement('canvas');
-  canvas.width = POWER_ART;
-  canvas.height = POWER_ART;
-  const pen = canvas.getContext('2d');
-  if (pen) {
-    powerArt(power).forEach((row, y) => {
-      for (let x = 0; x < POWER_ART; x++) {
-        const color = POWER_PALETTE[row[x] ?? '.'];
-        if (color === undefined) continue;
-        pen.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
-        pen.fillRect(x, y, 1, 1);
-      }
-    });
-  }
-  const url = canvas.toDataURL();
-  art.set(power, url);
-  return url;
-}
 
 export function PowerBar() {
   const tool = useUiStore((state) => state.tool);
@@ -120,7 +86,7 @@ export function PowerBar() {
               aria-label={info.name}
               aria-pressed={tool === power}
             >
-              <img src={iconOf(power)} alt="" draggable={false} />
+              <img src={letterIcon(power)} alt="" draggable={false} />
               <kbd>{info.key.toUpperCase()}</kbd>
             </button>
           );

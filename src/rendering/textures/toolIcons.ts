@@ -1,4 +1,13 @@
-import { ICON_COUNT, POWERS, POWER_ART, POWER_PALETTE, powerArt } from '@core';
+import {
+  DEEDS,
+  DEED_PALETTE,
+  ICON_COUNT,
+  POWERS,
+  POWER_ART,
+  POWER_PALETTE,
+  deedArt,
+  powerArt,
+} from '@core';
 import { Rectangle, Texture } from 'pixi.js';
 import iconsUrl from '../../assets/ui/icons.png';
 import ballUrl from '../../assets/anim/ball.png';
@@ -89,17 +98,22 @@ export async function loadIconTextures(): Promise<Texture[]> {
 
 /**
  * Os PODERES são desenhados em letras, no núcleo — o mesmo desenho que a interface
- * pinta no botão. Entram no fim da mesma fila: do ícone quinze em diante.
+ * pinta no botão. Entram no fim da mesma fila, do ícone quinze em diante; e os gestos de
+ * medo, desenhados do mesmo jeito, vêm logo atrás deles.
  */
 export function makePowerTextures(): Texture[] {
-  return POWERS.map((power) => {
+  const drawings = [
+    ...POWERS.map((power) => ({ rows: powerArt(power), palette: POWER_PALETTE })),
+    ...DEEDS.map((deed) => ({ rows: deedArt(deed), palette: DEED_PALETTE })),
+  ];
+  return drawings.map(({ rows, palette }) => {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = POWER_ART;
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('Poderes: contexto 2D indisponível.');
-    powerArt(power).forEach((row, y) => {
+    rows.forEach((row, y) => {
       [...row].forEach((dot, x) => {
-        const color = POWER_PALETTE[dot];
+        const color = palette[dot];
         if (color === undefined) return;
         ctx.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
         ctx.fillRect(x, y, 1, 1);

@@ -38,6 +38,8 @@ import {
   type GroundPatch,
 } from './ground/paintGround';
 import { PowerFx, type Burst, type ForcesView } from './effects/powerFx';
+import { Standing, type BeastView } from './effects/standing';
+import { bodyMotion } from './creature/motion';
 import { paintCloud, paintSkyBands } from './ground/paintSky';
 import { FLORA_PIXEL, paintBushes, paintRocks, paintTrees } from './flora/paintFlora';
 import { paintAir, paintDetails } from './flora/paintDetails';
@@ -79,6 +81,8 @@ export interface FrameInput {
   darkness: number;
   /** O que você soltou no jardim e ainda está lá. */
   forces: ForcesView;
+  /** A fera, se houver uma solta. */
+  beast?: BeastView | null;
 }
 
 /** O que está debaixo da mão, do jeito que se vê na tela. */
@@ -146,6 +150,10 @@ export interface Renderer {
   onPower(callback: (phase: PowerPhase, x: number, y: number, target: UnderHand) => void): void;
   /** Um punhado de partículas: brotou, cavou, fumegou. */
   burst(kind: Burst, x: number, y: number): void;
+  /** Um quadro marcado de uma tira passou: um pé bateu no chão, uma boca mordeu. */
+  onFrameEvent(callback: (emit: string, x: number, y: number) => void): void;
+  /** O chão sacode, tantos pixels de tela. */
+  jolt(pixels: number): void;
   /** Uma onda no chão a partir dali: a sua voz. */
   wave(x: number, y: number, reach: number, color: number): void;
   /** "É ali": o alvo de uma ordem. */
@@ -314,6 +322,14 @@ const NIGHT_COLOR = 0x131c38;
 const FIREFLY_KIND = 7;
 /** Cogumelo luminoso em @world/items. Mesma razão. */
 const GLOW_MUSHROOM_VARIANT = 12;
+/** A pedra grande e a bola ficam DE PÉ entre as criaturas; o resto, no chão. */
+const BOULDER_VARIANT = 14;
+const BALL_VARIANT = 15;
+const BALL_FLYING = 21;
+const BALL_HIT = 23;
+const BALL_LAST = 26;
+/** Quanto uma pedra sobe quando é você quem a segura. */
+const HELD_STONE_LIFT = 16;
 /**
  * Índices de `PROP` em @world. Cópia local pelo mesmo motivo de sempre: o
  * desenho não importa a simulação, e os dois combinaram este vocabulário.
@@ -515,6 +531,9 @@ interface CreatureSlot {
   /** Onde ela estava no quadro anterior, para medir a velocidade de verdade. */
   lastX: number;
   lastY: number;
+  /** A pose do quadro anterior, e quando começou: o corpo vai junto com ela. */
+  pose: number;
+  poseAt: number;
   /** Defasagem própria do relógio de respiração. */
   /** O tamanho do corpo agora — para saber onde fica a cabeça. */
   size: number;
@@ -705,6 +724,9 @@ export function createRenderer(options: RendererOptions): Renderer {
   let casting = false;
   let powerCb: ((phase: PowerPhase, x: number, y: number, target: UnderHand) => void) | null = null;
   let fx: PowerFx | null = null;
+  let standing: Standing | null = null;
+  const calm =
+    typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let powerG: Graphics | null = null;
   let groundPainter: GroundPainter | null = null;
   let groundTextures: { bed: Texture; land: Texture } | null = null;
@@ -820,7 +842,9 @@ export function createRenderer(options: RendererOptions): Renderer {
    * sem tradução visual — a mordida, o gole — não é esquecimento: é o lugar
    * onde o som vai entrar quando houver som, e a tabela já o está anunciando.
    */
+  let frameEventCb: ((emit: string, x: number, y: number) => void) | null = null;
   function playFrameEvent(emit: string, x: number, y: number, size: number): void {
+    frameEventCb?.(emit, x, y);
     const foot = size * GROUND_CONTACT * ISO_SQUASH;
     switch (emit) {
       case 'footstep':
@@ -916,16 +940,23 @@ export function createRenderer(options: RendererOptions): Renderer {
     if (!buffer) return null;
     let best: number | null = null;
     let bestDepth = -Infinity;
+    let bestOff = Infinity;
     for (let i = 0; i < buffer.count; i++) {
       const x = buffer.x[i]!;
       const y = buffer.y[i]!;
-      const size = buffer.size[i]!;
-      const box = creatureBox(size);
-      if (!insideSprite(worldX, worldY, x, y, box.halfWidth, box.up, box.down)) continue;
-      // Duas coladas: ganha a da frente, que é a que está desenhada por cima.
+      const box = creatureBox(buffer.size[i]!);
+      // O ovo é mais estreito que um bicho do mesmo tamanho.
+      const half = buffer.egg[i]! >= 0 ? box.halfWidth * 0.7 : box.halfWidth;
+      if (!insideSprite(worldX, worldY, x, y, half, box.up, box.down)) continue;
+      // Duas coladas: ganha aquela em cujo MEIO o dedo está. A da frente só leva no
+      // empate — antes levava sempre, e um ovo ao lado dos pés de alguém engolia todo
+      // toque que era para o corpo atrás dele.
+      const off = Math.abs(worldX - x - (worldY - y)) / half;
       const depth = isoDepth(x, y);
-      if (depth > bestDepth) {
+      const wins = Math.abs(off - bestOff) < 0.35 ? depth > bestDepth : off < bestOff;
+      if (wins) {
         bestDepth = depth;
+        bestOff = off;
         best = buffer.id[i]!;
       }
     }
@@ -1789,6 +1820,9 @@ export function createRenderer(options: RendererOptions): Renderer {
       particleLayer = particles;
       bubbles = new SpeechBubbles(voices);
       fx = new PowerFx(powersG, airborne, glow);
+      const streaks = new Graphics();
+      airborne.addChild(streaks);
+      standing = new Standing(creatures, shadows, streaks);
 
       container.appendChild(instance.canvas);
       attachInput(instance.canvas);
@@ -1915,6 +1949,14 @@ export function createRenderer(options: RendererOptions): Renderer {
 
     burst(kind: Burst, x: number, y: number): void {
       fx?.burst(kind, x, y);
+    },
+
+    onFrameEvent(callback): void {
+      frameEventCb = callback;
+    },
+
+    jolt(pixels: number): void {
+      fx?.jolt(pixels);
     },
 
     wave(x: number, y: number, reach: number, color: number): void {
@@ -2491,6 +2533,8 @@ export function createRenderer(options: RendererOptions): Renderer {
             facing: 1,
             seen: frameId,
             phase: (id % 17) * 0.41,
+            pose: 0,
+            poseAt: 0,
             size,
             lastX: cx,
             lastY: cy,
@@ -2658,8 +2702,14 @@ export function createRenderer(options: RendererOptions): Renderer {
         // desinfla em uníssono.
         const scale = size / CREATURE_PIXEL;
         const breath = breathOf(elapsed + slot.phase, slot.phase);
-        slot.container.scale.set(slot.facing * scale, scale * breath);
-        slot.container.rotation = 0;
+        const pose = creatures.pose[i]!;
+        if (pose !== slot.pose) {
+          slot.pose = pose;
+          slot.poseAt = elapsed;
+        }
+        const motion = bodyMotion(pose, elapsed - slot.poseAt, elapsed + slot.phase, calm);
+        slot.container.scale.set(slot.facing * scale * motion.wide, scale * breath * motion.tall);
+        slot.container.rotation = motion.lean * slot.facing;
 
         // O PÉ NO CHÃO — ou no ar, se ela estiver no colo.
         //
@@ -2680,8 +2730,8 @@ export function createRenderer(options: RendererOptions): Renderer {
         // seis degraus visíveis em vez de cair.
         const lift = lerp(creatures.prevLift[i]!, creatures.lift[i]!, input.alpha);
         slot.container.position.set(
-          isoX(cx, cy),
-          isoY(cx, cy) + size * GROUND_CONTACT * ISO_SQUASH - lift,
+          isoX(cx, cy) + motion.forward * slot.facing,
+          isoY(cx, cy) + size * GROUND_CONTACT * ISO_SQUASH - lift - motion.hop,
         );
         slot.container.zIndex = isoDepth(cx, cy) + (lift > 0.5 ? LIFT_DEPTH_BONUS : 0);
 
@@ -2806,8 +2856,50 @@ export function createRenderer(options: RendererOptions): Renderer {
 
       // Objetos físicos (frutas, brinquedos).
       const items = input.items;
+      standing?.begin();
       if (itemLayer) {
         for (let i = 0; i < items.count; i++) {
+          const kind = items.variant[i]!;
+          if (
+            standing &&
+            ((kind >= BALL_FLYING && kind <= BALL_LAST) ||
+              kind === BALL_VARIANT ||
+              kind === BOULDER_VARIANT)
+          ) {
+            const lift = lerp(items.prevLift[i]!, items.lift[i]!, input.alpha);
+            const gx = lerp(
+              items.prevX[i]! + items.prevLift[i]!,
+              items.x[i]! + items.lift[i]!,
+              input.alpha,
+            );
+            const gy = lerp(
+              items.prevY[i]! + items.prevLift[i]!,
+              items.y[i]! + items.lift[i]!,
+              input.alpha,
+            );
+            const id = input.itemIds[i]!;
+            const inHand = gestures?.carrying === id;
+            if (kind === BOULDER_VARIANT) {
+              standing.stone(id, gx, gy, inHand ? HELD_STONE_LIFT : lift, inHand, dt);
+            } else {
+              const texture = resourceTextures[kind];
+              if (texture) {
+                standing.ball(
+                  id,
+                  texture,
+                  gx,
+                  gy,
+                  lift,
+                  kind === BALL_FLYING || kind === 22 || kind === 24,
+                  kind === BALL_HIT,
+                  dt,
+                );
+              }
+            }
+            const spare = itemSprites[i];
+            if (spare) spare.visible = false;
+            continue;
+          }
           let sprite = itemSprites[i];
           if (!sprite) {
             sprite = new Sprite(resourceTextures[0]);
@@ -2845,8 +2937,14 @@ export function createRenderer(options: RendererOptions): Renderer {
           if (wanted && sprite.parent !== wanted) wanted.addChild(sprite);
           sprite.visible = true;
         }
-        for (let i = items.count; i < itemSprites.length; i++) itemSprites[i]!.visible = false;
+        // Pode haver buracos na lista: pedra e bola têm sprite próprio, em outro lugar.
+        for (let i = items.count; i < itemSprites.length; i++) {
+          const spare = itemSprites[i];
+          if (spare) spare.visible = false;
+        }
       }
+      standing?.beast(input.beast, input.alpha, dt, elapsed);
+      standing?.end();
 
       // A MÃO DO JOGADOR DENTRO DO MUNDO — e o que ela está segurando.
       //
@@ -3381,6 +3479,7 @@ export function createRenderer(options: RendererOptions): Renderer {
         weatherTint = null;
         groundPropLayer = null;
         fx = null;
+        standing = null;
         powerG = null;
         groundPainter = null;
         groundTextures = null;

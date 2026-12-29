@@ -90,11 +90,45 @@ export const POSE = {
   examine: 32,
   /** Mostra o que conseguiu, de peito cheio. */
   proud: 33,
+  // --- Com a bola --------------------------------------------------------
+  /** Arma o pé e chuta. */
+  kick: 34,
+  /** Pula e cabeceia. */
+  header: 35,
+  /** Segura a bola que chegou, antes de devolver. */
+  trap: 36,
+  /** Comemora. */
+  cheer: 37,
+  // --- O que a sua mão faz com ela ---------------------------------------
+  /** Ri de cócegas. */
+  laugh: 38,
+  /** Levou um tapa. */
+  slapped: 39,
+  // --- Com medo ----------------------------------------------------------
+  /** Congela no lugar. */
+  freeze: 40,
+  /** Esconde o rosto quando a sua mão chega perto. */
+  cower: 41,
+  /** Desmaia de susto. */
+  faint: 42,
+  /** Grita por alguém. */
+  scream: 43,
+  /** Chora de medo. */
+  weep: 44,
+  /** Desistiu: se encolhe num canto. */
+  huddle: 45,
+  /** Implora, de olho em você. */
+  beg: 46,
+  /** Se põe na frente, de peito aberto. */
+  brave: 47,
+  // --- E com as pedras ---------------------------------------------------
+  /** Empurra uma pedra maior que ela. */
+  push: 48,
 } as const;
 
 export type PoseId = (typeof POSE)[keyof typeof POSE];
 
-export const POSE_COUNT = 34;
+export const POSE_COUNT = 49;
 
 /** Quanto tempo cada pose dura, em segundos. */
 export const POSE_DURATION: readonly number[] = [
@@ -132,6 +166,21 @@ export const POSE_DURATION: readonly number[] = [
   1.8, // pull
   2.4, // examine
   1.8, // proud
+  0.7, // kick
+  0.6, // header
+  0.6, // trap
+  1.5, // cheer
+  1.3, // laugh
+  1.5, // slapped
+  0.9, // freeze
+  1.8, // cower
+  4.5, // faint
+  1.6, // scream
+  3, // weep
+  5, // huddle
+  2.4, // beg
+  1.8, // brave
+  2, // push
 ];
 
 /** Nome legível — usado nos relatórios de observação, não na tela. */
@@ -170,6 +219,21 @@ export const POSE_NAMES: readonly string[] = [
   'puxando um galho',
   'examinando uma coisa',
   'orgulhosa',
+  'chutando a bola',
+  'cabeceando a bola',
+  'segurando a bola',
+  'comemorando',
+  'rindo de cócegas',
+  'levou um tapa',
+  'congelada de susto',
+  'escondendo o rosto de você',
+  'desmaiada',
+  'gritando por alguém',
+  'chorando de medo',
+  'encolhida num canto',
+  'implorando',
+  'enfrentando',
+  'empurrando uma pedra',
 ];
 
 /**
@@ -196,4 +260,19 @@ export const FORCED_POSES: readonly number[] = [
   POSE.pull,
   POSE.examine,
   POSE.proud,
+  POSE.kick,
+  POSE.header,
+  POSE.trap,
+  POSE.cheer,
+  POSE.laugh,
+  POSE.slapped,
+  POSE.freeze,
+  POSE.cower,
+  POSE.faint,
+  POSE.scream,
+  POSE.weep,
+  POSE.huddle,
+  POSE.beg,
+  POSE.brave,
+  POSE.push,
 ];

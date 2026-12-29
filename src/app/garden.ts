@@ -8,6 +8,7 @@ import {
   dayNightSystem,
   forcesSystem,
   ForcesResource,
+  NoisesResource,
   createForces,
   itemSystem,
   plantGrowthSystem,
@@ -50,6 +51,12 @@ import {
   teachingSystem,
   tongueSystem,
   wonderSystem,
+  stoneSystem,
+  captivitySystem,
+  dreadSystem,
+  beastSystem,
+  LairResource,
+  createLair,
   SpeechwaysResource,
   createSpeechways,
   DictionaryResource,
@@ -122,6 +129,8 @@ export function createGarden(seed: number): Garden {
   world.setResource(DictionaryResource, createDictionary());
   world.setResource(ForcesResource, createForces());
   world.setResource(PleasResource, createPleas());
+  world.setResource(NoisesResource, []);
+  world.setResource(LairResource, createLair());
   world.setResource(ChronicleResource, createChronicle());
   // O historiador: olha o jardim de tempos em tempos e repara no que ninguém
   // anunciou — um grupo que se formou, um recorde, um costume.
@@ -144,6 +153,8 @@ export function createGarden(seed: number): Garden {
     .add(handReactionSystem)
     // Os milagres são sentidos ANTES de decidir: quem viu o fogo já corre.
     .add(wonderSystem)
+    .add(dreadSystem)
+    .add(stoneSystem)
     .add(carrySystem)
     .add(fearLearningSystem)
     .add(observationSystem)
@@ -161,6 +172,10 @@ export function createGarden(seed: number): Garden {
     .add(pleaSystem)
     .add(planSystem)
     .add(craftSystem)
+    // Presa, ou puxando a pedra: isto manda mais que qualquer historinha.
+    .add(captivitySystem)
+    // E a fera manda mais que tudo.
+    .add(beastSystem)
     .add(decisionSystem)
     .add(idleSystem)
     .add(movementSystem)
@@ -189,10 +204,10 @@ export function createGarden(seed: number): Garden {
 }
 
 /**
- * O que não se guarda: o cérebro é código, e os dois índices são refeitos a cada
- * passo.
+ * O que não se guarda: o cérebro é código, os dois índices são refeitos a cada
+ * passo, e barulho é do instante.
  */
-const REMADE = [BrainResource, FoodIndexResource, CreatureIndexResource];
+const REMADE = [BrainResource, FoodIndexResource, CreatureIndexResource, NoisesResource];
 
 /** O jardim em dados. Aponta para o mundo VIVO: entregue ao banco na hora. */
 export const packGarden = (world: World): GardenRecord => pack(world, REMADE);

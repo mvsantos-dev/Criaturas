@@ -54,7 +54,23 @@ export {
   VOICE_WORDS,
 } from './powerActions';
 export type { BlessReply, Hearing } from './powerActions';
-export { judge, DEED_TEXT } from './training';
+export { judge, lastDeed, DEED_TEXT } from './training';
+export { MAX_STONES, WALL_STEP, cage, crumble, dropStone, stoneAt, stoneSystem } from './stones';
+export type { StoneReply } from './stones';
+export { Captive, captiveFor, captivitySystem, inTheCage, isCaptive, openedBy } from './captivity';
+export { COWED, Dread, dreadCard, dreadOf, dreadSystem, onlookers, terrify } from './dread';
+export { roar, slap, tickle } from './terror';
+export type { SlapReply } from './terror';
+export {
+  LairResource,
+  beastOf,
+  beastSystem,
+  createLair,
+  dismissBeast,
+  looseBeast,
+  slapBeast,
+} from './beast';
+export type { Beast } from './beast';
 export {
   PLEA,
   Plea,
@@ -100,6 +116,7 @@ export {
   nameThing,
   wordForSpot,
 } from './toolActions';
+export { stockOf } from './stock';
 export type { BallReply, EggReply, FeedReply, ScrubReply } from './toolActions';
 export {
   Chatter,

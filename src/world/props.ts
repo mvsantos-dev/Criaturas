@@ -1,5 +1,5 @@
 import { BIOME, TAU, TREE, clamp, createRng } from '@core';
-import { defineResource, type System } from '@engine';
+import { defineResource, type System, type World } from '@engine';
 import { biomeAt, type BiomeMap } from './biomes';
 import { isWaterAt, type Terrain } from './terrain';
 import { countFor } from './density';
@@ -362,6 +362,29 @@ export function generateProps(
 }
 
 /** Faz balançar o que estiver perto do ponto tocado. Devolve quantos mexeram. */
+/**
+ * O MATO AMASSADO.
+ *
+ * Uma pedra caindo não pousa em cima do capim: ela o deita. O que fica debaixo some
+ * inteiro, e em volta some o que é alto — senão a roda de pedras nascia dentro de um
+ * matagal, e não dava para ver nem as pedras nem quem ficou no meio.
+ */
+export function flattenProps(
+  world: World,
+  x: number,
+  y: number,
+  under: number,
+  around: number,
+): void {
+  if (!world.hasResource(PropsResource)) return;
+  const props = world.getResource(PropsResource);
+  for (let i = props.length - 1; i >= 0; i--) {
+    const prop = props[i]!;
+    const away = Math.hypot(prop.x - x, prop.y - y);
+    if (away < under || (away < around && isTallProp(prop.kind))) props.splice(i, 1);
+  }
+}
+
 export function swayPropsNear(props: Prop[], x: number, y: number, radius: number): number {
   let touched = 0;
   const r2 = radius * radius;

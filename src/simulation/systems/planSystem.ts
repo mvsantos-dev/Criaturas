@@ -14,6 +14,7 @@ import {
 } from '../routines';
 import { ORDER, orderOf } from '../orders';
 import { PLEA, pleaOf } from '../pleas';
+import { inTheCage } from '../captivity';
 
 /**
  * Executa as rotinas — a camada que transforma ações soltas em história.
@@ -197,7 +198,12 @@ export const planSystem: System = {
 
       // Com uma ordem sua para cumprir, a história dela espera — e a que estava
       // no meio termina ali. Sem isto as duas puxavam o mesmo corpo.
-      if (orderOf(world, self) !== ORDER.none || pleaOf(world, self) !== PLEA.none) {
+      // Presa, ou puxando a pedra de alguém: também não é hora.
+      if (
+        orderOf(world, self) !== ORDER.none ||
+        pleaOf(world, self) !== PLEA.none ||
+        inTheCage(world, self)
+      ) {
         if (plan.routine !== ROUTINE.none) abandon(world, self, plan);
         return;
       }

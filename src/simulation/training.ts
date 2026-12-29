@@ -112,3 +112,11 @@ function deedOf(mind: Mind, habits: Habits): Intent | null {
   if (judged && TEACHABLE.has(judged) && (mind.since ?? 0) < JUST_NOW) return judged;
   return TEACHABLE.has(mind.intent) ? mind.intent : null;
 }
+
+/** De que o seu próximo gesto falaria, para a etiqueta da mão poder avisar antes. */
+export function lastDeed(world: World, id: number): Intent | null {
+  if (!world.hasComponent(Habits)) return null;
+  const habits = world.store(Habits).get(id);
+  const mind = world.store(Mind).get(id);
+  return habits && mind ? deedOf(mind, habits) : null;
+}

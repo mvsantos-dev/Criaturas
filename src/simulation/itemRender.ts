@@ -1,5 +1,5 @@
 import { RenderBuffer, Transform, type World } from '@engine';
-import { Ball, Item, STACK_STEP, ballVariant, itemRadius } from '@world';
+import { Ball, Item, Plunge, STACK_STEP, ballVariant, itemRadius } from '@world';
 
 /** Bit de "escondido" acima do byte de frescor, no campo `color` do buffer. */
 export const HIDDEN_FLAG = 256;
@@ -8,6 +8,7 @@ export const HIDDEN_FLAG = 256;
 export function writeItemBuffer(world: World, buffer: RenderBuffer): void {
   const transforms = world.store(Transform);
   const balls = world.hasComponent(Ball) ? world.store(Ball) : null;
+  const plunges = world.hasComponent(Plunge) ? world.store(Plunge) : null;
   buffer.clear();
   world.store(Item).forEach((item, entity) => {
     const transform = transforms.get(entity);
@@ -27,8 +28,10 @@ export function writeItemBuffer(world: World, buffer: RenderBuffer): void {
     // ela sobe reto, que é como uma coisa que quica se mexe.
     const ball = balls?.get(entity);
     const stack = item.stack * STACK_STEP;
-    const lift = stack + (ball?.z ?? 0);
-    const prevLift = stack + (ball?.prevZ ?? 0);
+    // E a pedra que você fez cair desce pelo mesmo caminho.
+    const plunge = plunges?.get(entity);
+    const lift = stack + (ball?.z ?? plunge?.z ?? 0);
+    const prevLift = stack + (ball?.prevZ ?? plunge?.prevZ ?? 0);
     // Frutas passadas ficam menores e mais opacas — o "color" carrega o frescor,
     // e o bit acima dele diz se o objeto está escondido.
     buffer.push(
@@ -39,6 +42,8 @@ export function writeItemBuffer(world: World, buffer: RenderBuffer): void {
       itemRadius(item),
       Math.round(item.freshness * 255) | (item.hidden ? HIDDEN_FLAG : 0),
       ball ? ballVariant(ball, Math.hypot(item.vx, item.vy)) : item.variant,
+      lift,
+      prevLift,
     );
   });
 }

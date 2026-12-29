@@ -18,6 +18,9 @@ import {
 } from '@world';
 import { isBaby, isElder } from '../age';
 
+/** O corpo levando a pancada, e o que vem logo depois dela. */
+const STRUCK: readonly number[] = [POSE.slapped, POSE.faint, POSE.scream];
+
 /**
  * O que a criatura faz quando não está indo a lugar nenhum.
  *
@@ -120,7 +123,11 @@ export const idleSystem: System = {
       // Dor manda em tudo. Machucada, ela encolhe onde está e não faz mais
       // nada até passar — é isso que torna o sofrimento VISÍVEL, e não apenas
       // um número escondido na ficha.
-      if (emotions.pain > PAIN_HOLDS) {
+      //
+      // Menos a cena que CAUSOU a dor: o tapa e o desmaio têm corpo próprio, e encolher
+      // por cima deles apagava a pancada no quadro seguinte ao dela.
+      const struck = STRUCK.includes(behavior.pose) && behavior.elapsed + dt < behavior.duration;
+      if (emotions.pain > PAIN_HOLDS && !struck) {
         behavior.pose = POSE.hurt;
         behavior.elapsed = 0;
         behavior.duration = 1;

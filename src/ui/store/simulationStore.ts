@@ -170,6 +170,11 @@ const NOBODY: GardenActions = {
   order: () => {},
 };
 
+export interface Stock {
+  have: number;
+  most: number;
+}
+
 interface UiState {
   isRunning: boolean;
   speed: SimulationSpeed;
@@ -194,6 +199,8 @@ interface UiState {
    * mundo — e por isso mora aqui, onde o cinto escreve e o jogo lê.
    */
   tool: number;
+  /** Do que se acaba, quantas já há no jardim e quantas cabem, por ferramenta. */
+  stock: Readonly<Record<number, Stock>>;
   /** A última ferramenta e o último poder pedem páginas diferentes no celular. */
   page: 'tools' | 'powers';
   /** O que a sua voz diz quando você fala. */
@@ -251,6 +258,7 @@ interface UiState {
   setChronicle: (recent: ChronicleEntry[], book: ChronicleEntry[]) => void;
   setTool: (tool: number) => void;
   setPage: (page: 'tools' | 'powers') => void;
+  setStock: (stock: Readonly<Record<number, Stock>>) => void;
   setVoiceWord: (meaning: number) => void;
   setVoiceWords: (words: readonly VoiceWord[]) => void;
   setHint: (hint: HandHint | null) => void;
@@ -271,6 +279,7 @@ export const useUiStore = create<UiState>((set) => ({
   // A mão aberta é o começo: pegar as coisas é o gesto mais antigo do jogo.
   tool: TOOL.hand,
   page: 'tools',
+  stock: {},
   voiceWord: MEANING.look,
   voiceWords: [],
   hint: null,
@@ -316,6 +325,7 @@ export const useUiStore = create<UiState>((set) => ({
       page: isPower(tool) ? 'powers' : tool === TOOL.hand ? state.page : 'tools',
     })),
   setPage: (page) => set({ page }),
+  setStock: (stock) => set({ stock }),
   setVoiceWord: (voiceWord) => set({ voiceWord }),
   setVoiceWords: (voiceWords) => set({ voiceWords }),
   setHint: (hint) => set({ hint }),

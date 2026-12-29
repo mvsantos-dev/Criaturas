@@ -367,19 +367,21 @@ function feel(world: World, id: number, spot: Transform, forces: Forces, dt: num
   }
 }
 
-function runFrom(
+/** Larga tudo e corre para longe daquilo. */
+export function runFrom(
   world: World,
   id: number,
   mind: Mind,
   spot: { x: number; y: number },
   danger: { x: number; y: number },
+  far = 130,
 ): void {
   const dx = spot.x - danger.x;
   const dy = spot.y - danger.y;
   const length = Math.hypot(dx, dy) || 1;
   mind.intent = 'flee';
-  mind.targetX = clamp(spot.x + (dx / length) * 130, 6, world.config.width - 6);
-  mind.targetY = clamp(spot.y + (dy / length) * 130, 6, world.config.height - 6);
+  mind.targetX = clamp(spot.x + (dx / length) * far, 6, world.config.width - 6);
+  mind.targetY = clamp(spot.y + (dy / length) * far, 6, world.config.height - 6);
   mind.targetEntity = -1;
   mind.commitment = 1.4;
   mind.pause = 0;

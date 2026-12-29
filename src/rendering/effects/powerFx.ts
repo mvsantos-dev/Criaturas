@@ -22,7 +22,22 @@ export interface ForcesView {
   glimmers: ReadonlyArray<{ x: number; y: number; age: number }>;
 }
 
-export type Burst = 'sprout' | 'dig' | 'fill' | 'smoke' | 'gold';
+export type Burst =
+  | 'sprout'
+  | 'dig'
+  | 'fill'
+  | 'smoke'
+  | 'gold'
+  /** A pedra que cai, a que se desfaz, a que é arrastada. */
+  | 'thud'
+  | 'rubble'
+  | 'scrape'
+  /** O estalo de um tapa ou de um chute. */
+  | 'smack'
+  | 'splash'
+  | 'cheer'
+  | 'shadow'
+  | 'ember';
 
 /** A que altura a nuvem passa: acima da copa mais alta. */
 const CLOUD_HEIGHT = 128;
@@ -39,7 +54,17 @@ const BURSTS: Record<Burst, { colors: number[]; count: number; rise: number; wei
   fill: { colors: [0xc79a5e, 0x9a6c3e, 0x6a4a2c], count: 12, rise: 36, weight: 130 },
   smoke: { colors: [0x8a8580, 0x6d6863, 0xa9a49e], count: 2, rise: 22, weight: -10 },
   gold: { colors: [0xffe27a, 0xfff6c8, 0xffb3c4], count: 14, rise: 40, weight: 20 },
+  thud: { colors: [0xd8cfae, 0xb8a67c, 0x9a8a64], count: 12, rise: 30, weight: 90 },
+  rubble: { colors: [0x9aa2aa, 0x7b838c, 0xb6c0ba, 0xd8cfae], count: 18, rise: 58, weight: 190 },
+  scrape: { colors: [0xd8cfae, 0xb8a67c], count: 4, rise: 14, weight: 40 },
+  smack: { colors: [0xffffff, 0xfff0a8, 0xffc24a], count: 8, rise: 46, weight: 60 },
+  splash: { colors: [0xe8f6ff, 0x8fd0f2, 0x4fa8e6], count: 13, rise: 56, weight: 170 },
+  cheer: { colors: [0xffe27a, 0xff9ab0, 0x9be05a, 0x8fd0f2], count: 9, rise: 48, weight: 70 },
+  shadow: { colors: [0x3a1f5c, 0x1d1230, 0x6b4a94], count: 16, rise: 44, weight: 40 },
+  ember: { colors: [0xffd23f, 0xff8a3a, 0x6b4a94], count: 12, rise: 50, weight: -14 },
 };
+/** O quanto do tremor passa a cada segundo. */
+const SETTLES = 16;
 
 interface Speck {
   x: number;
@@ -137,6 +162,7 @@ export class PowerFx {
   private readonly scorches: Array<{ x: number; y: number; life: number }> = [];
   private readonly bolts = new WeakMap<object, number[]>();
   private smokeIn = 0;
+  private tremor = 0;
   private readonly calm: boolean;
 
   constructor(
@@ -179,6 +205,11 @@ export class PowerFx {
     }
   }
 
+  /** O chão sacode. Quem pediu ao sistema menos movimento não sente. */
+  jolt(pixels: number): void {
+    if (!this.calm) this.tremor = Math.min(11, Math.max(this.tremor, pixels));
+  }
+
   /** Uma onda que ABRE a partir dali: a sua voz correndo pelo chão. */
   wave(x: number, y: number, reach: number, color: number): void {
     this.rings.push({ x, y, reach, color, age: 0, span: 0.9, closing: false });
@@ -214,7 +245,8 @@ export class PowerFx {
   ): void {
     this.rainG.clear();
     this.lightG.clear();
-    this.shake = 0;
+    this.tremor = Math.max(0, this.tremor - SETTLES * dt);
+    this.shake = this.tremor;
 
     this.drawClouds(forces.clouds, elapsed);
     this.drawBeams(forces.beams, elapsed);

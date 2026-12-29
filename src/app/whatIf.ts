@@ -1,4 +1,4 @@
-import { MEANING_TEXT, POWER, TOOL, WORD, WORD_TEXT, isPower, subjects } from '@core';
+import { DEED, MEANING_TEXT, POWER, TOOL, WORD, WORD_TEXT, isDeed, isPower, subjects } from '@core';
 import type { World } from '@engine';
 import { Memory } from '@creatures';
 import { Item, SceneryResource, VARIANT, type ItemKind } from '@world';
@@ -7,9 +7,15 @@ import {
   canPlantAt,
   craftOf,
   formsFor,
+  DEED_TEXT,
+  beastOf,
+  dreadOf,
   innerVoice,
+  isCaptive,
   isEgg,
   knows,
+  lastDeed,
+  stoneAt,
   wordForSpot,
 } from '@simulation';
 import type { UnderHand } from '@rendering';
@@ -49,7 +55,9 @@ export function whatIf(world: World, under: UnderHand, hand: HandState): Hint | 
   if (under.kind === 'nothing') return null;
   const main = isPower(hand.tool)
     ? powerHint(world, under, hand)
-    : toolHint(world, under, hand.tool, hand.selected);
+    : isDeed(hand.tool)
+      ? deedHint(world, under, hand.tool)
+      : toolHint(world, under, hand.tool, hand.selected);
   const errand = hand.selected === null ? null : errandAt(world, under, hand.selected);
   const who = hand.selected === null ? '' : creatureName(world, hand.selected);
   const order = errand ? `${who}: ${errand.text}` : undefined;
@@ -179,7 +187,9 @@ function toolHint(world: World, under: UnderHand, tool: number, who: number | nu
     }
     case TOOL.heart:
       if (kind !== 'creature') return null;
-      return { text: egg ? 'segure para aquecer o ovo' : `segure para fazer carinho em ${name}` };
+      return egg
+        ? { text: 'segure para aquecer o ovo' }
+        : { text: `toque: cócegas · segure: carinho em ${name}`, ...lessonOf(world, id, 'isso') };
     default:
       break;
   }
@@ -199,6 +209,58 @@ function toolHint(world: World, under: UnderHand, tool: number, who: number | nu
       return { text: 'mexer na moita' };
     case 'computer':
       return { text: 'ligar o computador' };
+    default:
+      return null;
+  }
+}
+
+/** O que ela acabou de fazer: é disso que o seu gesto vai falar. */
+function lessonOf(world: World, id: number, verdict: string): { note?: string } {
+  const deed = lastDeed(world, id);
+  const text = deed === null ? undefined : DEED_TEXT[deed];
+  return text ? { note: `“${verdict}”: ${text}` } : {};
+}
+
+const STONE_REACH = 17;
+const BEAST_REACH = 30;
+
+function deedHint(world: World, under: UnderHand, deed: number): Hint | null {
+  const { kind, id, x, y } = under;
+  const person = kind === 'creature' && !isEgg(world, id);
+  const name = kind === 'creature' ? creatureName(world, id) : '';
+  const beast = beastOf(world);
+  const onBeast = beast !== null && Math.hypot(beast.x - x, beast.y - y) < BEAST_REACH;
+  switch (deed) {
+    case DEED.stone:
+      if (kind === 'creature') {
+        return isCaptive(world, id)
+          ? { text: `${name} está presa`, note: 'toque uma pedra para abrir', tone: 'harm' }
+          : {
+              text: `cercar ${name} com pedras`,
+              note: 'lá dentro não há comida nem água',
+              tone: 'harm',
+            };
+      }
+      if (stoneAt(world, x, y, STONE_REACH) >= 0) return { text: 'desfazer a pedra' };
+      if (kind === 'water') return { text: 'na água ela afunda', tone: 'idle' };
+      return { text: 'cair uma pedra aqui', note: 'arraste para erguer um muro' };
+    case DEED.slap:
+      if (onBeast) return { text: 'bater na fera', note: 'três tapas e ela some' };
+      if (!person) return { text: 'toque uma criatura', tone: 'idle' };
+      return {
+        text: `dar um tapa em ${name}`,
+        tone: 'harm',
+        ...(dreadOf(world, id) > 0.6
+          ? { note: 'ela já tem pavor de você' }
+          : lessonOf(world, id, 'isso não')),
+      };
+    case DEED.roar:
+      return { text: 'rugir', note: 'quem estiver no círculo vai sentir', tone: 'harm' };
+    case DEED.beast:
+      if (onBeast) return { text: 'mandar a fera embora' };
+      if (beast) return { text: 'já há uma solta', tone: 'idle' };
+      if (kind === 'water') return { text: 'na água ela não entra', tone: 'idle' };
+      return { text: 'soltar uma fera aqui', note: 'pedra e água a seguram', tone: 'harm' };
     default:
       return null;
   }

@@ -1,7 +1,8 @@
 import { clamp01, subjects } from '@core';
 import { Transform, type System } from '@engine';
-import { Creature, Emotions, Memory, Mind, Personality } from '@creatures';
+import { Carried, Creature, Emotions, Memory, Mind, Personality } from '@creatures';
 import { TerrainResource, type Terrain } from '@world';
+import { WEARY_FROM, capture, captiveFor, isCaptive, release, showTheWay } from '../captivity';
 import { solids } from '../solids';
 
 /**
@@ -18,13 +19,18 @@ import { solids } from '../solids';
  * brusco: consequência que fica.
  */
 
-/** Grade do alagamento. Grossa o bastante para ser barata, fina para ser justa. */
-const CELL = 20;
 /**
- * Se a criatura alcança menos células que isto, está cercada. 24 células de 20px
- * é uma área de ~10.000px² — um quintalzinho de 100×100 num mundo de 600×600.
+ * Grade do alagamento.
+ *
+ * Era de vinte pixels, e uma pedra tirada de uma roda abre um vão de CATORZE: por ali
+ * passa um corpo, e não passava a conta. Quem estava solta continuava presa.
  */
-const FREE_CELLS = 24;
+const CELL = 10;
+/**
+ * Se a criatura alcança menos células que isto, está cercada: ~10.000px², um
+ * quintalzinho de 100×100 num mundo de 600×600.
+ */
+const FREE_CELLS = 96;
 
 /**
  * O jardim inteiro é reavaliado uma vez por segundo. O acumulador é daqui, e
@@ -34,21 +40,38 @@ const FREE_CELLS = 24;
 const CHECK_PERIOD = 1;
 let sinceCheck = 0;
 
+/**
+ * O MEDO SOBE, E DEPOIS CANSA.
+ *
+ * Enchendo sem parar, a presa passava dois minutos na mesma cara de pânico, e nem
+ * comia o que você jogava lá dentro. Ninguém fica em pânico por dois minutos: depois
+ * da primeira meia hora de corrida o que sobra é cansaço, e é ele que dói de ver.
+ */
+const FEAR_THAT_STAYS = 0.42;
 const MEDO_POR_SEGUNDO = 0.22;
 const ESTRESSE_POR_SEGUNDO = 0.3;
-const TRAUMA_POR_SEGUNDO = 0.02;
+const TRAUMA_POR_SEGUNDO = 0.013;
 
 // Buffers reaproveitados: o alagamento roda muitas vezes por segundo.
 const queueX = new Int32Array(FREE_CELLS * 4);
 const queueY = new Int32Array(FREE_CELLS * 4);
+/** De que célula se chegou a cada uma: é o caminho de volta, e portanto a saída. */
+const cameFrom = new Int32Array(FREE_CELLS * 4);
 const seen = new Set<number>();
+let lastReached = -1;
 
 /**
  * Alagamento limitado: devolve `true` se a região alcançável for pequena, isto
  * é, se a criatura estiver cercada. Para assim que encontra espaço suficiente,
  * então o caso comum (jardim aberto) custa quase nada.
  */
-function isPennedIn(terrain: Terrain, x: number, y: number, width: number, height: number): boolean {
+function isPennedIn(
+  terrain: Terrain,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+): boolean {
   const cols = Math.ceil(width / CELL);
   const rows = Math.ceil(height / CELL);
   const startX = Math.floor(x / CELL);
@@ -59,6 +82,7 @@ function isPennedIn(terrain: Terrain, x: number, y: number, width: number, heigh
   let tail = 0;
   queueX[tail] = startX;
   queueY[tail] = startY;
+  cameFrom[tail] = -1;
   tail++;
   seen.add(startY * cols + startX);
 
@@ -68,6 +92,7 @@ function isPennedIn(terrain: Terrain, x: number, y: number, width: number, heigh
     const cy = queueY[head]!;
     head++;
     reached++;
+    lastReached = head - 1;
     if (reached >= FREE_CELLS) return false; // tem para onde ir
 
     for (let i = 0; i < 4; i++) {
@@ -82,12 +107,29 @@ function isPennedIn(terrain: Terrain, x: number, y: number, width: number, heigh
       if (tail < queueX.length) {
         queueX[tail] = nx;
         queueY[tail] = ny;
+        cameFrom[tail] = head - 1;
         tail++;
       }
     }
   }
   // A fila secou sem alcançar espaço: está cercada.
   return true;
+}
+
+/**
+ * POR ONDE SE SAI: o caminho da última conta, do lado de fora até ela, ao contrário.
+ *
+ * Achar o vão não é óbvio para quem anda reto: medido, uma presa com a pedra já aberta
+ * passava mais um minuto batendo nas outras onze.
+ */
+function wayOut(): number[] {
+  const cells: number[] = [];
+  for (let at = lastReached; at >= 0; at = cameFrom[at]!) cells.push(at);
+  const path: number[] = [];
+  for (let i = cells.length - 1; i >= 0; i -= i > 2 ? 2 : 1) {
+    path.push(queueX[cells[i]!]! * CELL + CELL / 2, queueY[cells[i]!]! * CELL + CELL / 2);
+  }
+  return path;
 }
 
 export const confinementSystem: System = {
@@ -107,8 +149,7 @@ export const confinementSystem: System = {
     sinceCheck = 0;
 
     solids.rebuild(world);
-    // Sem pedra nenhuma solta no mundo não há como cercar ninguém.
-    if (solids.count === 0) return;
+    const carried = world.hasComponent(Carried) ? world.store(Carried) : null;
 
     world.store(Creature).forEach((_tag, entity) => {
       const transform = transforms.get(entity);
@@ -116,17 +157,34 @@ export const confinementSystem: System = {
       const mind = minds.get(entity);
       if (!transform || !emotions || !mind) return;
 
-      if (!isPennedIn(terrain, transform.x, transform.y, width, height)) return;
+      // Sem pedra nenhuma no jardim não há como cercar ninguém. E no seu colo ela
+      // está passando por cima do muro.
+      const penned =
+        solids.count > 0 &&
+        !carried?.has(entity) &&
+        isPennedIn(terrain, transform.x, transform.y, width, height);
+      if (!penned) {
+        if (!isCaptive(world, entity)) return;
+        // Há um vão: ela o vê, e vai. Livre, só depois de atravessar.
+        if (solids.count === 0 || carried?.has(entity)) release(world, entity);
+        else showTheWay(world, entity, wayOut());
+        return;
+      }
+      capture(world, entity);
 
       // Quanto mais medrosa, pior é ficar sem saída.
       const traits = traitsStore.get(entity);
       const timid = 1 - (traits?.bravery ?? 0.5);
       const weight = elapsed * (0.6 + timid);
 
-      emotions.fear = clamp01(emotions.fear + MEDO_POR_SEGUNDO * weight);
+      if (captiveFor(world, entity) < WEARY_FROM || emotions.fear < FEAR_THAT_STAYS) {
+        emotions.fear = clamp01(emotions.fear + MEDO_POR_SEGUNDO * weight);
+      } else emotions.fear = clamp01(emotions.fear - 0.03 * elapsed);
       emotions.stress = clamp01(emotions.stress + ESTRESSE_POR_SEGUNDO * weight);
       emotions.happiness = clamp01(emotions.happiness - 0.2 * weight);
-      emotions.trauma = clamp01(emotions.trauma + TRAUMA_POR_SEGUNDO * weight);
+      // O que marca é o pânico. O cansaço que vem depois marca bem mais devagar.
+      const raw = captiveFor(world, entity) < WEARY_FROM ? 1 : 0.35;
+      emotions.trauma = clamp01(emotions.trauma + TRAUMA_POR_SEGUNDO * raw * weight);
       emotions.trust = clamp01(emotions.trust - 0.05 * weight);
       mind.commitment = 0;
 

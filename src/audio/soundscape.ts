@@ -1,4 +1,5 @@
 import { BIOME } from '@core';
+import { EFFECT_GAP, EFFECT_LEVEL, playEffect, type Effect } from './effects';
 
 /**
  * O SOM DO LUGAR E A VOZ DE CADA UMA.
@@ -58,6 +59,8 @@ export interface Soundscape {
   speak(throat: Throat, feeling: VoiceFeeling, volume?: number, pan?: number, beats?: number): void;
   /** Um poder seu, ou alguém te chamando. O volume já vem com a distância. */
   miracle(kind: Miracle, volume?: number, pan?: number): void;
+  /** Uma coisa bateu, rolou, quebrou; ou alguém mordeu, pisou, chorou. */
+  effect(kind: Effect, volume?: number, pan?: number): void;
   setMuted(muted: boolean): void;
   dispose(): void;
 }
@@ -67,6 +70,8 @@ const MASTER = 0.55;
 const EASE = 1.6;
 /** Vozes ao mesmo tempo. Acima disto é algazarra, não é jardim. */
 const MAX_VOICES = 5;
+/** E de batidas, passos e estalos. */
+const MAX_EFFECTS = 18;
 
 /** Quanto de cada camada, em cada lugar: vento, folhas, água parada. */
 const BED: Record<number, { wind: number; leaves: number; pond: number; tone: number }> = {
@@ -602,6 +607,37 @@ export function createSoundscape(): Soundscape {
     window.setTimeout(() => side.disconnect(), 3200);
   };
 
+  /** Quando cada um tocou por último, e quantos estão no ar. */
+  const lastPlayed = new Map<Effect, number>();
+  let playing = 0;
+
+  const effect = (kind: Effect, volume = 1, pan = 0): void => {
+    if (!ctx || !master || muted || document.hidden || volume < 0.03) return;
+    const now = ctx.currentTime;
+    if (now - (lastPlayed.get(kind) ?? -1) < (EFFECT_GAP[kind] ?? 0.04)) return;
+    if (playing >= MAX_EFFECTS) return;
+    lastPlayed.set(kind, now);
+    const out = ctx.createGain();
+    out.gain.value = Math.min(1.2, volume) * (EFFECT_LEVEL[kind] ?? 1);
+    // Longe não é só mais baixo: é mais abafado. O agudo não atravessa o mato.
+    const air = ctx.createBiquadFilter();
+    air.type = 'lowpass';
+    air.frequency.value = 900 + Math.min(1, volume) * 11000;
+    const side = ctx.createStereoPanner();
+    side.pan.value = pan;
+    out.connect(air).connect(side).connect(master);
+    playEffect(kind, {
+      now: now + 0.006,
+      pipe: (at, notes, loud, type = 'sine') => pipe(at, notes, loud, 0, type, out),
+      rush: (at, length, loud, type, from, to, q) => rush(out, at, length, loud, type, from, to, q),
+    });
+    playing += 1;
+    window.setTimeout(() => {
+      playing -= 1;
+      side.disconnect();
+    }, 1700);
+  };
+
   const onGesture = (): void => {
     wake();
     if (ctx?.state === 'suspended') void ctx.resume();
@@ -627,6 +663,7 @@ export function createSoundscape(): Soundscape {
     },
     speak,
     miracle,
+    effect,
     setMuted(next) {
       muted = next;
       if (ctx && master) master.gain.setTargetAtTime(muted ? 0 : MASTER, ctx.currentTime, 0.12);

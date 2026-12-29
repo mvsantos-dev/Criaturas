@@ -25,6 +25,9 @@ export {
 } from './items';
 export type { ItemKind } from './items';
 export { Ball, ballSystem, ballVariant, kickBall } from './ball';
+export { Plunge } from './plunge';
+export { NoisesResource, makeNoise } from './noises';
+export type { Noise, NoiseKind } from './noises';
 export {
   SceneryResource,
   generateScenery,
@@ -47,6 +50,7 @@ export {
   sproutProp,
   propSystem,
   isTallProp,
+  flattenProps,
   swayPropsNear,
 } from './props';
 export type { Prop, PropKind } from './props';

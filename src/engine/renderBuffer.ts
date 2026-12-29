@@ -14,6 +14,13 @@ export class RenderBuffer {
   readonly radius: Float32Array;
   readonly color: Uint32Array;
   readonly variant: Uint8Array;
+  /**
+   * A altura acima do chão. `x` e `y` já vêm erguidos — é onde a coisa aparece, e é
+   * onde a mão a encontra —; isto serve para achar o CHÃO de volta: a sombra fica lá,
+   * e é o chão que diz quem está na frente de quem.
+   */
+  readonly lift: Float32Array;
+  readonly prevLift: Float32Array;
   count = 0;
 
   constructor(readonly capacity: number) {
@@ -24,6 +31,8 @@ export class RenderBuffer {
     this.radius = new Float32Array(capacity);
     this.color = new Uint32Array(capacity);
     this.variant = new Uint8Array(capacity);
+    this.lift = new Float32Array(capacity);
+    this.prevLift = new Float32Array(capacity);
   }
 
   clear(): void {
@@ -38,6 +47,8 @@ export class RenderBuffer {
     radius: number,
     color: number,
     variant: number,
+    lift = 0,
+    prevLift = 0,
   ): void {
     const i = this.count;
     if (i >= this.capacity) return;
@@ -48,6 +59,8 @@ export class RenderBuffer {
     this.radius[i] = radius;
     this.color[i] = color;
     this.variant[i] = variant;
+    this.lift[i] = lift;
+    this.prevLift[i] = prevLift;
     this.count = i + 1;
   }
 }

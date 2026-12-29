@@ -1,100 +1,133 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { TOOL, TOOL_COUNT, TOOL_HINTS, TOOL_NAMES, isPower } from '@core';
+import {
+  DEED,
+  TOOL,
+  TOOL_COUNT,
+  TOOL_HINTS,
+  TOOL_NAMES,
+  deedForKey,
+  deedInfo,
+  isDeed,
+  isPower,
+} from '@core';
 import { useUiStore } from '../store/simulationStore';
-import beltUrl from '../../assets/ui/belt.png';
+import iconsUrl from '../../assets/ui/icons.png';
+import { letterIcon } from './letterIcon';
 
 /**
  * O CINTO.
  *
  * O CURSOR DA FERRAMENTA NÃO MORA AQUI. Ele é desenhado DENTRO do jardim, pelo
- * renderer, junto com a mão — porque é lá que a maçã encosta na criatura. Já
- * existiu uma versão que trocava o cursor do documento inteiro, e o efeito era
- * a esponja seguindo o mouse por cima do próprio cinto e do livro: a interface
- * ficava sem ponteiro e ninguém sabia mais onde estava clicando.
+ * renderer, junto com a mão — porque é lá que a maçã encosta na criatura.
  *
- * É a única coisa parada na tela, e existe para poder ser esquecida: oito
- * botões desenhados como objetos pendurados, sem janela, sem aba, sem
- * confirmação. Clicar num deles não faz nada acontecer no jardim — só troca o
- * que está na sua mão. Tudo o que acontece de verdade, acontece depois, no
- * mundo, em cima de uma criatura ou de uma coisa.
+ * Eram oito botões iguais em duas colunas, sem nome nenhum: para saber qual era o
+ * banho era preciso parar em cima e ler embaixo. Com mais quatro coisas para pendurar,
+ * virava um tabuleiro. Agora é uma tábua com quatro prateleiras, e cada prateleira é
+ * uma INTENÇÃO — cuidar, dar, mexer, assustar. Você sabe o que quer fazer antes de saber
+ * com o quê; o cinto passou a ser arrumado do mesmo jeito.
  *
- * O atlas traz cada ferramenta em quatro estados (normal, sob o dedo, apertada,
- * indisponível). Usamos três: o repouso, o realce ao passar por cima e o
- * "apertado" para a que está na mão — assim o cinto conta o que você está
- * segurando sem escrever nada.
+ * O nome fica escrito, a tecla também, e as coisas que acabam (três bolas, seis
+ * presentes) dizem quantas já estão lá fora. Parar em cima abre um cartão ao lado, com
+ * o que se faz com a mão; o que está nela agora fica dito embaixo.
+ *
+ * A prateleira de assustar é de outro material. Não é castigo de quem escolhe: é para
+ * ninguém dar um tapa achando que era um afago.
  */
+const SHELVES: ReadonlyArray<{ name: string; tools: readonly number[]; dark?: boolean }> = [
+  { name: 'mexer', tools: [TOOL.hand, DEED.stone] },
+  { name: 'cuidar', tools: [TOOL.food, TOOL.bath, TOOL.heart, TOOL.book] },
+  { name: 'dar', tools: [TOOL.ball, TOOL.gift, TOOL.egg] },
+  { name: 'assustar', tools: [DEED.slap, DEED.roar, DEED.beast], dark: true },
+];
 
-/**
- * O TAMANHO DO BOTÃO NÃO MORA MAIS AQUI — mora no CSS, em `--slot`.
- *
- * Era quarenta e quatro pixels fixos, e isso é uma suposição sobre o tamanho da
- * tela. O jardim escala com a janela (a câmera enquadra o mundo inteiro), a
- * interface não escalava, e numa tela grande — ou num navegador com zoom para
- * fora — o cinto virava uma pulga de nove pixels no canto, pequena demais para
- * ler e para acertar com o dedo. Foi assim que o jogador viu.
- *
- * O recorte do atlas segue o mesmo `--slot` por `calc`, então o sprite continua
- * certo em qualquer tamanho. A linha e o estado vão como variáveis; a conta é do
- * CSS, que é quem sabe quanto o botão está medindo agora.
- */
-/** Colunas do atlas: normal, hover, press, desabilitado. */
-const STATE = { normal: 0, hover: 1, press: 2, off: 3 } as const;
+const nameOf = (tool: number): string => (isDeed(tool) ? deedInfo(tool).name : TOOL_NAMES[tool]!);
+const hintOf = (tool: number): string => (isDeed(tool) ? deedInfo(tool).hint : TOOL_HINTS[tool]!);
+const keyOf = (tool: number): string =>
+  isDeed(tool) ? deedInfo(tool).key.toUpperCase() : String(tool + 1);
+
+/** Pedra o jardim já tem de nascença: só se conta quando está acabando o lugar. */
+const quietUntil = (tool: number): number => (tool === DEED.stone ? 85 : 0);
+
+/** O atlas de ícones tem oito por linha, e as ferramentas são a primeira linha. */
+const iconStyle = (tool: number): CSSProperties =>
+  isDeed(tool)
+    ? { backgroundImage: `url(${letterIcon(tool)})`, backgroundSize: '100% 100%' }
+    : {
+        backgroundImage: `url(${iconsUrl})`,
+        backgroundSize: '800% 200%',
+        backgroundPosition: `${(tool / 7) * 100}% 0`,
+      };
 
 export function ToolBelt() {
   const tool = useUiStore((state) => state.tool);
   const setTool = useUiStore((state) => state.setTool);
   const page = useUiStore((state) => state.page);
   const setPage = useUiStore((state) => state.setPage);
+  const stock = useUiStore((state) => state.stock);
   const [hover, setHover] = useState(-1);
 
-  // Os números escolhem a ferramenta sem tirar a mão do mouse. Não é um menu:
-  // é o mesmo cinto, alcançado por outro caminho.
-  //
-  // E o ESC larga o que está na mão. A ferramenta ficar até ser trocada é a
-  // regra certa — só faltava um jeito de NÃO estar com nada: antes, escolher a
-  // esponja era ficar com a esponja para sempre, e a única saída era escolher
-  // outra coisa. Largar volta para a mão vazia, que é a ferramenta que pega,
-  // arrasta e manda.
+  // Os números e a fileira de baixo do teclado escolhem sem tirar a mão do mouse. E o
+  // ESC larga o que está na mão: sem isto, escolher a esponja era ficar com a esponja
+  // para sempre. Largar volta para a mão vazia, que é a que pega, arrasta e manda.
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+      // Quem está escrevendo um nome não está trocando de ferramenta.
+      if (event.target instanceof HTMLInputElement) return;
       if (event.key === 'Escape') {
         setTool(TOOL.hand);
         return;
       }
       const digit = Number(event.key);
-      if (Number.isInteger(digit) && digit >= 1 && digit <= TOOL_COUNT) setTool(digit - 1);
+      if (Number.isInteger(digit) && digit >= 1 && digit <= TOOL_COUNT) {
+        setTool(digit - 1);
+        return;
+      }
+      const deed = deedForKey(event.key);
+      if (deed >= 0) setTool(useUiStore.getState().tool === deed ? TOOL.hand : deed);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [setTool]);
 
-  const slots = [];
-  for (let i = 0; i < TOOL_COUNT; i++) {
-    const state = tool === i ? STATE.press : hover === i ? STATE.hover : STATE.normal;
-    slots.push(
+  const slot = (id: number) => {
+    const count = stock[id];
+    const full = count !== undefined && count.have >= count.most;
+    const held = tool === id;
+    const classes = ['belt__slot'];
+    if (held) classes.push('belt__slot--on');
+    if (full) classes.push('belt__slot--full');
+    return (
       <button
-        key={i}
-        className="belt__slot"
-        style={
-          {
-            backgroundImage: `url(${beltUrl})`,
-            '--state': state,
-            '--row': i,
-          } as CSSProperties
-        }
-        onMouseEnter={() => setHover(i)}
-        onMouseLeave={() => setHover((was) => (was === i ? -1 : was))}
-        // Clicar na ferramenta que já está na mão a devolve ao cinto: é o
-        // mesmo gesto de guardar, sem precisar procurar outra.
-        onClick={() => setTool(tool === i ? TOOL.hand : i)}
-        title={`${TOOL_NAMES[i]} — ${TOOL_HINTS[i]}`}
-        aria-label={TOOL_NAMES[i]}
+        key={id}
+        type="button"
+        className={classes.join(' ')}
+        onMouseEnter={() => setHover(id)}
+        onMouseLeave={() => setHover((was) => (was === id ? -1 : was))}
+        onFocus={() => setHover(id)}
+        onBlur={() => setHover((was) => (was === id ? -1 : was))}
+        // Clicar no que já está na mão devolve ao cinto: é o mesmo gesto de guardar.
+        onClick={() => setTool(held ? TOOL.hand : id)}
+        aria-label={`${nameOf(id)}: ${hintOf(id)}`}
+        aria-pressed={held}
       >
-        <kbd>{i + 1}</kbd>
-      </button>,
+        <i className="belt__icon" style={iconStyle(id)} />
+        <span className="belt__label">{nameOf(id)}</span>
+        <kbd>{keyOf(id)}</kbd>
+        {count !== undefined && count.have > quietUntil(id) && (
+          <b className="belt__count">{count.have}</b>
+        )}
+        {hover === id && (
+          <span className="belt__card" role="tooltip">
+            <b>{nameOf(id)}</b>
+            <em>tecla {keyOf(id)}</em>
+            <span>{hintOf(id)}</span>
+            {full && <strong>já há {count.have} no jardim: por ora não cabe mais</strong>}
+          </span>
+        )}
+      </button>
     );
-  }
+  };
 
   // Um poder na mão não é do cinto: quem o explica é a barra dele.
   return (
@@ -106,17 +139,27 @@ export function ToolBelt() {
       >
         {page === 'powers' ? 'objetos' : 'poderes'}
       </button>
-      <div className="belt__grid">{slots}</div>
-      {!isPower(tool) && (
-        <>
-          <div className="belt__name">{TOOL_NAMES[tool]}</div>
-          <div className="belt__hint">
-            {TOOL_HINTS[tool]}
-            {/* Com algo na mão, o jogo diz como largar. Sem isto, a única saída
-                era pegar outra ferramenta — e ficar com a esponja para sempre. */}
-            {tool !== TOOL.hand && <span className="belt__drop"> · esc larga</span>}
-          </div>
-        </>
+      <div className="belt__board">
+        {SHELVES.map((shelf) => (
+          <section
+            key={shelf.name}
+            className={shelf.dark ? 'belt__shelf belt__shelf--dark' : 'belt__shelf'}
+            aria-label={shelf.name}
+          >
+            <h2>{shelf.name}</h2>
+            <div className="belt__slots">{shelf.tools.map(slot)}</div>
+          </section>
+        ))}
+      </div>
+      {!isPower(tool) && tool !== TOOL.hand && hover < 0 && (
+        <div
+          className={
+            isDeed(tool) && tool !== DEED.stone ? 'belt__hand belt__hand--dark' : 'belt__hand'
+          }
+        >
+          <b>{nameOf(tool)}</b> {hintOf(tool)}
+          <span> · esc larga</span>
+        </div>
       )}
     </div>
   );

@@ -36,13 +36,16 @@ const GHOST = 0xfff6e0;
 const GHOST_MIN = 8;
 
 /**
- * AS CORES QUE SÓ EXISTEM NOS OBJETOS: o azul da bola e os dois tons da mão.
+ * AS CORES QUE SÓ EXISTEM NOS OBJETOS: o azul da bola, os dois tons da mão, e os da
+ * pedra que ela empurra com a poeira que levanta.
  *
  * Quando a bola encosta na barriga as duas viram uma mancha só, e aí não há
  * coluna nem mancha que separe. Mas o corpo inteiro usa nove cores, e nenhuma é
  * estas — então a bola se acha pela cor e se apaga junto com o contorno dela.
  */
-const TOY = new Set([0x6fa0d0, 0xe8b888, 0xc08a5a]);
+const TOY = new Set([
+  0x6fa0d0, 0xe8b888, 0xc08a5a, 0x8a9490, 0x4e5c5c, 0xb6c0ba, 0xd8cfae, 0x8c7f5e,
+]);
 /** O contorno e os brilhos: apagam-se só quando estão ligados a uma cor acima. */
 const TOY_TRIM = new Set([0x241a12, 0xf2e3c0, GHOST]);
 

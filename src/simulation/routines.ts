@@ -123,7 +123,7 @@ const nameOf = (world: World, entity: number): string =>
   world.store(Identity).get(entity)?.name ?? 'alguém';
 
 /** Põe o objeto na "boca" da criatura. */
-function pickUp(world: World, carrier: number, itemId: number): boolean {
+export function pickUp(world: World, carrier: number, itemId: number): boolean {
   const item = world.store(Item).get(itemId);
   if (!item || item.held || item.carriedBy >= 0) return false;
   item.carriedBy = carrier;

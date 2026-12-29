@@ -366,6 +366,17 @@ body {
   margin: 0 0 6px;
 }
 
+.caged {
+  display: grid;
+  gap: 1px;
+  margin: 0 0 8px;
+  padding: 6px 9px 7px;
+  background: #3a2330;
+  color: #ffe1d6;
+  font-size: 0.92em;
+  line-height: 1.35;
+}
+
 .note--sad {
   color: var(--rust);
 }
@@ -552,93 +563,260 @@ body {
    `vmin` segue a menor dimensão, que é a que manda numa janela alta e estreita;
    os limites impedem tanto o botão de sumir quanto de virar um portão. */
 .belt {
-  --slot: clamp(38px, 5.4vmin, 84px);
+  --slot: clamp(48px, 6.1vmin, 76px);
+  --wood: #6b4a30;
+  --wood-dark: #4a3020;
+  --wood-light: #8a6340;
   position: fixed;
-  left: 10px;
+  left: 14px;
   top: 50%;
   transform: translateY(-50%);
   z-index: 12;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 4px;
+  align-items: flex-start;
+  gap: 9px;
   user-select: none;
 }
 
-.belt__grid {
-  display: grid;
-  grid-template-columns: repeat(2, auto);
-  gap: 2px;
+.belt__board {
+  display: flex;
+  flex-direction: column;
+  padding: 3px 5px 6px;
+  background: linear-gradient(var(--wood-light) 0 3px, transparent 3px), var(--wood);
+  box-shadow:
+    var(--frame),
+    0 9px 20px rgba(20, 14, 8, 0.32);
 }
 
-.belt__drop {
-  opacity: 0.6;
+.belt__shelf {
+  padding: 1px 1px 4px;
 }
 
-.belt__slot {
-  width: var(--slot);
-  height: var(--slot);
-  /* O atlas tem quatro estados por linha e oito ferramentas por coluna: a
-     folha inteira mede quatro e oito vezes o botão, em qualquer tamanho. */
-  background-size: calc(var(--slot) * 4) calc(var(--slot) * 8);
-  background-position: calc(var(--state) * var(--slot) * -1) calc(var(--row) * var(--slot) * -1);
-  border: none;
-  padding: 0;
-  background-color: transparent;
-  background-repeat: no-repeat;
-  image-rendering: pixelated;
-  /* Botão é botão: sobre o cinto vale a seta do sistema, não a ferramenta. */
-  cursor: pointer;
-  transition: transform 0.08s;
+.belt__shelf + .belt__shelf {
+  border-top: 2px solid var(--wood-dark);
+}
+
+.belt__shelf h2 {
+  margin: 0;
+  padding: 2px 0 3px;
+  color: #f0d7a8;
+  font-size: clamp(11px, 1.2vmin, 14px);
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+}
+
+/* De outro material: ninguém dá um tapa achando que era um afago. */
+.belt__shelf--dark {
+  margin: 0 -5px -6px;
+  padding: 1px 6px 9px;
+  background: #3a2330;
+}
+
+.belt__shelf--dark h2 {
+  color: #f0a08c;
+}
+
+.belt__slots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  width: calc(var(--slot) * 2 + 4px);
 }
 
 .belt__slot {
   position: relative;
-}
-
-/* O número da tecla, só para quem tem teclado e só quando a mão chega perto. */
-.belt__slot kbd {
-  position: absolute;
-  right: 4px;
-  bottom: 3px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  width: var(--slot);
+  padding: 3px 0 2px;
+  border: none;
+  background: var(--wood-dark);
+  box-shadow:
+    inset 0 2px 0 0 #33200f,
+    inset 0 -2px 0 0 #5b3d26;
   color: #f4dfb6;
-  font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
-  font-size: 11px;
-  line-height: 1;
-  opacity: 0;
+  font: inherit;
+  cursor: pointer;
 }
 
-@media (hover: hover) {
-  .belt:hover .belt__slot kbd {
-    opacity: 0.9;
-  }
+.belt__shelf--dark .belt__slot {
+  background: #271721;
+  box-shadow:
+    inset 0 2px 0 0 #180d14,
+    inset 0 -2px 0 0 #54303f;
+  color: #f3c9bd;
 }
 
-.belt__slot:active {
+.belt__slot:hover {
+  background: #7d5836;
+}
+
+.belt__shelf--dark .belt__slot:hover {
+  background: #54303f;
+}
+
+.belt__slot:focus-visible {
+  outline: 2px solid #fff6e4;
+  outline-offset: 1px;
+}
+
+.belt__slot:active .belt__icon {
   transform: translateY(1px);
 }
 
-/* O nome do que está na mão, e uma linha dizendo o que fazer com aquilo.
-   É a única explicação que o jogo dá — e some da vista sozinha, porque é
-   pequena e discreta. */
-.belt__name {
-  margin-top: 6px;
-  padding: 1px 8px 2px;
+/* O que está na sua mão saiu da tábua: o fundo é papel, e ele brilha. */
+.belt__slot--on,
+.belt__slot--on:hover {
   background: var(--paper);
   color: var(--ink);
-  font-size: clamp(12px, 1.35vmin, 17px);
-  font-weight: 700;
-  box-shadow: 0 0 0 2px var(--edge);
+  box-shadow:
+    0 0 0 2px #ffd34d,
+    0 0 0 4px var(--edge);
+  z-index: 1;
 }
 
-.belt__hint {
-  max-width: calc(var(--slot) * 2.6);
-  padding: 3px 7px 4px;
-  background: rgba(35, 24, 18, 0.74);
-  color: #fff3d8;
-  font-size: clamp(12px, 1.25vmin, 16px);
+.belt__shelf--dark .belt__slot--on,
+.belt__shelf--dark .belt__slot--on:hover {
+  background: #ffd9c9;
+  color: #4a1a1a;
+  box-shadow:
+    0 0 0 2px #ff7a55,
+    0 0 0 4px #271721;
+}
+
+.belt__icon {
+  display: block;
+  width: calc(var(--slot) * 0.66);
+  height: calc(var(--slot) * 0.66);
+  /* De dezesseis em dezesseis: cada pixel da arte vira um quadrado inteiro. */
+  width: round(nearest, calc(var(--slot) * 0.68), 16px);
+  height: round(nearest, calc(var(--slot) * 0.68), 16px);
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+
+.belt__slot--full .belt__icon {
+  opacity: 0.45;
+}
+
+.belt__label {
+  font-size: clamp(11px, 1.12vmin, 14px);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+/* A tecla, para quem tem teclado. */
+.belt__slot kbd {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  opacity: 0.62;
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.belt__count {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  padding: 0 3px 1px;
+  background: #ffd34d;
+  color: #3b2519;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+@media (hover: none) {
+  .belt__slot kbd,
+  .belt__card {
+    display: none;
+  }
+}
+
+/* O cartão ao lado: o que se faz com aquilo, dito como gesto de mão. */
+.belt__card {
+  position: absolute;
+  left: calc(100% + 16px);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 3;
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 2px 14px;
+  width: max-content;
+  max-width: 250px;
+  padding: 7px 11px 9px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--frame);
+  font-size: clamp(13px, 1.35vmin, 16px);
   line-height: 1.35;
-  text-align: center;
+  text-align: left;
+  pointer-events: none;
+}
+
+/* Na coluna da esquerda, o cartão pula a vizinha. */
+.belt__slot:nth-child(odd):not(:last-child) .belt__card {
+  left: calc(200% + 20px);
+}
+
+.belt__shelf .belt__slot:last-child:nth-child(odd) .belt__card {
+  left: calc(150% + 18px);
+}
+
+.belt__card b {
+  font-size: 1.1em;
+}
+
+.belt__card em {
+  color: var(--ink-soft);
+  font-size: 0.85em;
+  font-style: normal;
+}
+
+.belt__card span,
+.belt__card strong {
+  grid-column: 1 / -1;
+}
+
+.belt__card strong {
+  color: var(--rust);
+  font-weight: 600;
+}
+
+/* E o que está na mão agora, enquanto estiver. Ao lado, e não embaixo: embaixo ele
+   empurrava a tábua para cima toda vez que você pegava alguma coisa. */
+.belt__hand {
+  position: absolute;
+  left: calc(100% + 13px);
+  top: 0;
+  width: max-content;
+  max-width: 212px;
+  padding: 5px 9px 7px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--frame);
+  font-size: clamp(12px, 1.25vmin, 15px);
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+.belt__hand--dark {
+  background: #3a2330;
+  color: #ffe1d6;
+}
+
+.belt__hand span {
+  opacity: 0.68;
 }
 
 /* Só no celular: o cinto e os poderes dividem o mesmo canto. */
@@ -1647,9 +1825,8 @@ body {
     cursor: pointer;
   }
 
-  .belt--powers .belt__grid,
-  .belt--powers .belt__name,
-  .belt--powers .belt__hint {
+  .belt--powers .belt__board,
+  .belt--powers .belt__hand {
     display: none;
   }
 
@@ -1779,7 +1956,33 @@ body {
     transform: none;
   }
 
-  .belt__hint {
+  .belt {
+    --slot: 42px;
+  }
+
+  /* Doze coisas num telefone: sem nomes, e as prateleiras coladas. */
+  .belt__shelf h2,
+  .belt__label,
+  .belt__hand {
     display: none;
+  }
+
+  .belt__slot {
+    height: var(--slot);
+    justify-content: center;
+    padding: 0;
+  }
+
+  .belt__icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .belt__shelf {
+    padding: 4px 1px;
+  }
+
+  .belt__shelf--dark {
+    padding: 5px 6px 7px;
   }
 }

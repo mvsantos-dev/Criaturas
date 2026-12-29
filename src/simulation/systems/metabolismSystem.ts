@@ -4,6 +4,7 @@ import { Behavior, Bio, Creature, Emotions, Identity, Mind, Needs, Personality }
 import { TerrainResource, WeatherResource, findNearestWater } from '@world';
 import { DeathsResource } from './socialSystem';
 import { growthScale, isBaby } from '../age';
+import { CAPTIVE_BODY, CAPTIVE_DRAIN, isCaptive } from '../captivity';
 
 /**
  * A FOME DEIXA A VIDA ACONTECER ENTRE UMA REFEIÇÃO E OUTRA.
@@ -72,7 +73,8 @@ export const metabolismSystem: System = {
       // Corpo pequeno gasta menos. Sem isto o filhote consome como um adulto
       // feito, e como ele ainda não sabe onde ficam a comida e a água, morria
       // de fome antes de crescer — nenhuma geração chegava à idade adulta.
-      const body = growthScale(bio);
+      const captive = isCaptive(world, entity);
+      const body = growthScale(bio) * (captive ? CAPTIVE_BODY : 1);
       needs.hunger = clamp01(needs.hunger + HUNGER_RATE * bio.metabolism * body * dt);
       needs.thirst = clamp01(needs.thirst + THIRST_RATE * bio.metabolism * body * dt);
 
@@ -149,7 +151,9 @@ export const metabolismSystem: System = {
       bio.matingCooldown = Math.max(0, bio.matingCooldown - dt);
 
       if (needs.hunger >= 1 || needs.thirst >= 1) {
-        needs.health = clamp01(needs.health - HEALTH_DRAIN * dt);
+        // Presa, ela definha em vez de cair: dá tempo de alguém vir, e de você olhar.
+        const held = captive ? CAPTIVE_DRAIN : 1;
+        needs.health = clamp01(needs.health - HEALTH_DRAIN * held * dt);
         emotions.stress = clamp01(emotions.stress + 0.05 * dt);
       } else if (needs.hunger < 0.7 && needs.thirst < 0.7 && needs.energy > 0.2) {
         needs.health = clamp01(needs.health + HEALTH_REGEN * dt);

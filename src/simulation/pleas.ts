@@ -27,6 +27,7 @@ import { chronicle } from './chronicle';
 import { formsFor } from './dictionary';
 import { DEVOUT, aweOf, faithOf } from './faith';
 import { ORDER, orderOf } from './orders';
+import { Captive, inTheCage, isCaptive } from './captivity';
 import { PlayerResource } from './player';
 import { ROUTINE, dropCarried } from './routines';
 import { Plan } from './systems/planSystem';
@@ -66,6 +67,8 @@ export const PLEA = {
   gift: 9,
   egg: 10,
   thanks: 11,
+  /** Está presa entre as pedras, e sabe de quem são as pedras. */
+  free: 12,
 } as const;
 export type PleaKind = (typeof PLEA)[keyof typeof PLEA];
 
@@ -117,6 +120,7 @@ const SAYS: Readonly<Record<number, readonly number[]>> = {
   [PLEA.gift]: [MEANING.gift, MEANING.player],
   [PLEA.egg]: [MEANING.look, MEANING.baby],
   [PLEA.thanks]: [MEANING.thanks, MEANING.player],
+  [PLEA.free]: [MEANING.danger, MEANING.rock],
 };
 
 /** E o que o corpo dela mostra, para quem ainda não entende palavra nenhuma. */
@@ -132,6 +136,7 @@ const SHOWS: Readonly<Record<number, string>> = {
   [PLEA.gift]: 'estende alguma coisa para você',
   [PLEA.egg]: 'quer que você veja uma coisa',
   [PLEA.thanks]: 'olha para cima e sorri',
+  [PLEA.free]: 'bate nas pedras e olha para você',
 };
 
 const POSES: Readonly<Record<number, number>> = {
@@ -146,7 +151,11 @@ const POSES: Readonly<Record<number, number>> = {
   [PLEA.gift]: POSE.offer,
   [PLEA.egg]: POSE.beckon,
   [PLEA.thanks]: POSE.thank,
+  [PLEA.free]: POSE.beg,
 };
+
+/** As poses que são de um pedido, e que terminam com ele. */
+const pleading = (pose: number): boolean => pose >= POSE.ask && pose <= POSE.thank;
 
 /** Quem fala de um lugar mostra o lugar. */
 const LEADS: ReadonlySet<number> = new Set([PLEA.heal, PLEA.fire, PLEA.egg]);
@@ -162,6 +171,11 @@ const GONE = 300;
 const WALKS = 420;
 /** Encostar na sua mão. */
 const AT_HAND = 34;
+/** Segundos presa até ela entender que é com você que tem de falar. */
+const BEFORE_BEGGING = 9;
+/** Ninguém abriu ainda; e a sua mão, quando foi ela. */
+const UNOPENED = -2;
+const BY_YOU = -1;
 const PATIENCE = 46;
 const PATIENCE_SHORT = 20;
 /** O quanto ela fica diante de você antes de ir mostrar. */
@@ -261,7 +275,7 @@ function finish(world: World, id: number, plea: Plea, rest: number): void {
   plea.about = -1;
   plea.rest = rest;
   const behavior = world.store(Behavior).get(id);
-  if (behavior && behavior.pose >= POSE.ask) behavior.pose = POSE.none;
+  if (behavior && pleading(behavior.pose)) behavior.pose = POSE.none;
   const mind = world.store(Mind).get(id);
   if (mind) mind.commitment = 0;
   const pleas = world.getResource(PleasResource);
@@ -309,6 +323,7 @@ const ANSWERED: Readonly<Record<number, string>> = {
   [PLEA.company]: 'Eu queria a sua mão, e ela veio',
   [PLEA.gift]: 'Dei uma coisa minha para você, e você quis',
   [PLEA.egg]: 'Mostrei o ovo para você',
+  [PLEA.free]: 'Eu gritava nas pedras e você me tirou de lá',
 };
 
 /** Você não veio. */
@@ -341,7 +356,9 @@ function ignored(world: World, id: number, plea: Plea): void {
       });
     }
   }
-  finish(world, id, plea, rng.range(150, 260) * (1 + Math.min(3, plea.ignored) * 0.3));
+  // De dentro da cerca não há mais nada para fazer além de pedir de novo.
+  if (plea.kind === PLEA.free) finish(world, id, plea, rng.range(18, 34));
+  else finish(world, id, plea, rng.range(150, 260) * (1 + Math.min(3, plea.ignored) * 0.3));
 }
 
 /** Aquilo de que ela falou mudou? Foi você, a chuva ou o acaso: para ela, foi você. */
@@ -611,6 +628,20 @@ export const pleaSystem: System = {
     let who = -1;
     let best: Wish | null = null;
     world.store(Creature).forEach((_tag, id) => {
+      const cage = world.hasComponent(Captive) ? world.store(Captive).get(id) : undefined;
+      if (cage) {
+        // Presa, ela não espera a vez de ninguém — e medo de você não a cala: quem
+        // tem a pedra na mão é você, e não há mais ninguém a quem pedir.
+        const mine = world.store(Plea).get(id);
+        if (cage.since < BEFORE_BEGGING || (mine && mine.rest > 0)) return;
+        if (mine && mine.kind !== PLEA.none) return;
+        const here = world.store(Transform).get(id);
+        if (here && (!best || best.score < 9)) {
+          best = { kind: PLEA.free, score: 9, about: -1, x: here.x, y: here.y, was: UNOPENED };
+          who = id;
+        }
+        return;
+      }
       if (!free(world, id)) return;
       const wish = wishOf(world, id, pleas);
       if (wish && (!best || wish.score > best.score)) {
@@ -624,6 +655,7 @@ export const pleaSystem: System = {
 
 /** Ela pode largar o que está fazendo para falar com você? */
 function free(world: World, id: number): boolean {
+  if (inTheCage(world, id)) return false;
   const plea = world.store(Plea).get(id);
   if (plea && (plea.kind !== PLEA.none || plea.rest > 0)) return false;
   const mind = world.store(Mind).get(id);
@@ -643,6 +675,15 @@ function conduct(world: World, id: number, plea: Plea, pleas: Pleas, dt: number)
   plea.age += dt;
   plea.clock += dt;
   plea.again -= dt;
+
+  if (plea.kind === PLEA.free && plea.stage !== STAGE.thanking) {
+    fromTheCage(world, id, plea);
+    return;
+  }
+  if (isCaptive(world, id)) {
+    finish(world, id, plea, 0);
+    return;
+  }
 
   const thanking = plea.stage === STAGE.thanking || plea.kind === PLEA.thanks;
   if (!thanking && granted(world, id, plea)) {
@@ -707,7 +748,7 @@ function conduct(world: World, id: number, plea: Plea, pleas: Pleas, dt: number)
     const fruit = fruitNear(world, here, 110);
     if (fruit) {
       const behavior = world.store(Behavior).get(id);
-      if (behavior && behavior.pose >= POSE.ask) behavior.pose = POSE.none;
+      if (behavior && pleading(behavior.pose)) behavior.pose = POSE.none;
       goTo('seekFood', fruit.x, fruit.y);
       mind.targetEntity = fruit.id;
       if (plea.age < PATIENCE + 20) return;
@@ -783,6 +824,30 @@ function conduct(world: World, id: number, plea: Plea, pleas: Pleas, dt: number)
   if (plea.age > patience + (plea.stage === STAGE.showing ? 14 : 0)) ignored(world, id, plea);
 }
 
+/**
+ * PEDINDO DE DENTRO.
+ *
+ * O corpo não é deste módulo: lá dentro ela corre, empurra, se encolhe (`captivity`).
+ * Aqui é só a voz — e saber, no fim, se foi você quem abriu.
+ */
+function fromTheCage(world: World, id: number, plea: Plea): void {
+  const captive = world.store(Captive).get(id);
+  if (!captive) {
+    const trust = world.store(Emotions).get(id)?.trust ?? 0;
+    const lifted = world.hasComponent(Carried) && world.store(Carried).has(id);
+    // Agradecer a quem prendeu custa. Quem já não confiava nada só vai embora.
+    if ((plea.was === BY_YOU || lifted) && trust > 0.08) answered(world, id, plea);
+    else finish(world, id, plea, 120);
+    return;
+  }
+  plea.was = captive.opened > 0 ? captive.opener : UNOPENED;
+  if (plea.again <= 0) {
+    plea.again = world.rng.range(REPEAT_MIN, REPEAT_MAX);
+    utter(world, id, SAYS[PLEA.free]!, { tone: 'plea' });
+  }
+  if (plea.age > PATIENCE * 1.4) ignored(world, id, plea);
+}
+
 /** O que está sendo pedido a você agora, para a tela contar. */
 export interface PleaView {
   id: number;
@@ -797,13 +862,24 @@ export interface PleaView {
   thanking: boolean;
 }
 
+/** Como está quem está presa. A tela diz, porque é de propósito que você saiba. */
+function plight(world: World, id: number): string {
+  const needs = world.store(Needs).get(id);
+  if (!needs) return SHOWS[PLEA.free]!;
+  if (needs.hunger > 0.6 && needs.thirst > 0.6) return 'presa nas pedras, com fome e com sede';
+  if (needs.thirst > 0.6) return 'presa nas pedras, com a boca seca';
+  if (needs.hunger > 0.6) return 'presa nas pedras, de barriga vazia';
+  return SHOWS[PLEA.free]!;
+}
+
 export function readPleas(world: World, gloss: (meaning: number) => string): PleaView[] {
   const views: PleaView[] = [];
   if (!world.hasComponent(Plea)) return views;
   world.store(Plea).forEach((plea, id) => {
     if (plea.kind === PLEA.none) return;
     const thanking = plea.stage === STAGE.thanking || plea.kind === PLEA.thanks;
-    const words = SAYS[thanking ? PLEA.thanks : plea.kind]!;
+    const kind = thanking ? PLEA.thanks : plea.kind;
+    const words = SAYS[kind]!;
     const forms = words.map((meaning) => sayingFor(world, id, meaning));
     const known = words.every((meaning, i) => formsFor(world, meaning).includes(forms[i]!));
     const patience = plea.kind === PLEA.gift || plea.kind === PLEA.play ? PATIENCE_SHORT : PATIENCE;
@@ -813,7 +889,7 @@ export function readPleas(world: World, gloss: (meaning: number) => string): Ple
       kind: plea.kind,
       said: forms.join(' '),
       means: known ? words.map(gloss).join(' ') : null,
-      shows: SHOWS[thanking ? PLEA.thanks : plea.kind]!,
+      shows: plea.kind === PLEA.free && !thanking ? plight(world, id) : SHOWS[kind]!,
       hope: clamp01(1 - plea.age / patience),
       thanking,
     });

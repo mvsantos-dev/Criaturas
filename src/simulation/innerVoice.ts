@@ -14,7 +14,9 @@ import {
 } from '@creatures';
 import { DayNightResource, WeatherResource, biomeIn } from '@world';
 import { isBaby, isElder } from './age';
+import { BROKEN_FROM, WEARY_FROM, captiveFor, inTheCage } from './captivity';
 import { chillOf } from './climate';
+import { COWED, dreadOf } from './dread';
 import { PLEA, pleaOf } from './pleas';
 import { ROUTINE } from './routines';
 import { Plan } from './systems/planSystem';
@@ -101,6 +103,11 @@ const PLEADING: Readonly<Record<number, Thought>> = {
     body: ['quer que você veja uma coisa', 'anda até ali e olha para você'],
     speech: ['Vem ver! Vem ver!', 'Olha o que eu fiz.'],
   },
+  [PLEA.free]: {
+    word: WORD.danger,
+    body: ['junta as duas mãos e olha para você', 'aponta para a pedra, e depois para você'],
+    speech: ['Abre. Por favor, abre.', 'O que foi que eu fiz?'],
+  },
   [PLEA.thanks]: {
     word: WORD.player,
     body: ['olha para cima e sorri', 'põe a mão no peito'],
@@ -140,6 +147,36 @@ const DOING: Readonly<Record<number, Thought>> = {
     body: ['escolhe com calma, e parece satisfeita', 'leva uma coisa na boca, com pressa'],
     speech: ['Ela vai gostar deste.', 'Não é para mim.'],
   },
+};
+
+/** Lá dentro das pedras, em três tempos. */
+const CAGED: readonly Thought[] = [
+  {
+    word: WORD.danger,
+    body: ['corre de uma pedra à outra', 'empurra a pedra com o corpo todo', 'chama por alguém'],
+    speech: ['Não tem saída. Não tem saída!', 'Alguém me ouve?', 'Se eu empurrar com força...'],
+  },
+  {
+    word: WORD.player,
+    body: ['senta no chão e olha para cima', 'a pedra tem marcas dos dedos dela'],
+    speech: ['Você está vendo, não está?', 'Eu fico quietinha, se você abrir.', 'Estou com sede.'],
+  },
+  {
+    word: WORD.home,
+    body: ['encolhida num canto, nem levanta a cabeça', 'desenha com o dedo na terra'],
+    speech: ['Tanto faz.', 'Eu sonhei que estava lá fora.', 'Ninguém vem.'],
+  },
+];
+
+/** O pavor de você, quando você está por perto. */
+const COWERING: Thought = {
+  word: WORD.player,
+  body: [
+    'não tira os olhos da sua mão',
+    'faz o que você manda, e treme fazendo',
+    'encolhe os ombros quando a sua sombra passa',
+  ],
+  speech: ['Eu obedeço. Eu obedeço.', 'Hoje você está bravo?', 'Não fui eu.'],
 };
 
 export function innerVoice(world: World, id: number): InnerVoice {
@@ -189,6 +226,10 @@ function thinking(world: World, id: number): Thought {
 
   const plea = PLEADING[pleaOf(world, id)];
   if (plea) return plea;
+  if (inTheCage(world, id)) {
+    const since = captiveFor(world, id);
+    return CAGED[since < WEARY_FROM ? 0 : since < BROKEN_FROM ? 1 : 2]!;
+  }
   const doing = DOING[world.store(Plan).get(id)?.routine ?? ROUTINE.none];
   if (doing) return doing;
 
@@ -199,6 +240,7 @@ function thinking(world: World, id: number): Thought {
       speech: ['Está doendo.', 'Fica aqui um pouco?', 'Não estou bem hoje.'],
     };
   }
+  if (dreadOf(world, id) > COWED) return COWERING;
   if (feel.scar > 0.3 && feel.fear > 0.3) {
     return {
       word: WORD.player,

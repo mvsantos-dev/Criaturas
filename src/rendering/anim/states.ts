@@ -133,6 +133,7 @@ export interface CreatureSignals {
 export type StateName =
   | 'Dead'
   | 'Held'
+  | 'Scene'
   | 'Falling'
   | 'Sick'
   | 'Fear'
@@ -331,6 +332,12 @@ export const PROP_IN_THE_WORLD: ReadonlyMap<string, Cleaning> = new Map([
       // A mão só está na cena quando é a SUA.
       'pedirColo',
       'agradecer',
+      // E a sua já está na tela: a do desenho seria a terceira.
+      'tapa',
+      'cocegas',
+      'assustar',
+      // A pedra que ela empurra é a que a prende.
+      'empurrarPedra',
     ] as const
   ).map((key): [string, Cleaning] => [key, 'everything']),
   // O outro bicho está ali do lado, com corpo, cor e genoma próprios.
@@ -357,6 +364,7 @@ export const PROP_IN_THE_WORLD: ReadonlyMap<string, Cleaning> = new Map([
       'empurrarOutro',
       'ignorar',
       'limparFilhote',
+      'defenderAmigo',
     ] as const
   ).map((key): [string, Cleaning] => [key, 'companion']),
 ]);
@@ -423,6 +431,17 @@ const CLIP_FPS: Readonly<Record<string, number>> = {
   acordar: 4,
   bocejar: 5,
   espreguicar: 5,
+  // As cenas de um segundo só
+  chutarBola: 13,
+  jogarBola: 10,
+  pegarBola: 9,
+  cocegas: 9,
+  tapa: 9,
+  esconderRosto: 4,
+  desmaiar: 5,
+  chorarT: 4.5,
+  empurrarPedra: 5,
+  defenderAmigo: 6,
   // Comer e beber
   mastigar: 6,
   beber: 5,
@@ -737,6 +756,32 @@ export const CRAFT_CLIP: Readonly<Record<number, string>> = {
 };
 
 /**
+ * AS CENAS QUE MANDAM NO CORPO INTEIRO: levar um tapa, chutar, desmaiar, empurrar.
+ *
+ * Quase todas estas tiras o artista desenhou no primeiro dia, e nenhuma tinha quando
+ * aparecer — ninguém no jardim chutava, ria, desmaiava ou empurrava uma pedra. Elas vêm
+ * na frente do medo e da doença porque duram um segundo e SÃO o acontecimento: quem leva
+ * um tapa com medo leva o tapa primeiro, e depois volta a ter medo.
+ */
+export const SCENE_CLIP: Readonly<Record<number, string>> = {
+  [POSE.kick]: 'chutarBola',
+  [POSE.header]: 'jogarBola',
+  [POSE.trap]: 'pegarBola',
+  [POSE.cheer]: 'comemorar',
+  [POSE.laugh]: 'cocegas',
+  [POSE.slapped]: 'tapa',
+  [POSE.freeze]: 'congelar',
+  [POSE.cower]: 'esconderRosto',
+  [POSE.faint]: 'desmaiar',
+  [POSE.scream]: 'gritar',
+  [POSE.weep]: 'chorarT',
+  [POSE.huddle]: 'encolher',
+  [POSE.beg]: 'desculpas',
+  [POSE.brave]: 'defenderAmigo',
+  [POSE.push]: 'empurrarPedra',
+};
+
+/**
  * A TABELA. Lida de cima para baixo; a primeira regra que casar é o estado.
  */
 export const STATES: readonly StateRule[] = [
@@ -768,6 +813,13 @@ export const STATES: readonly StateRule[] = [
     rate: (s) => (s.speed > SHAKE_SPEED ? 1.5 : s.fear > 0.5 ? 1.4 : 0.9),
     withProp: true,
     fillers: HELD_FILLERS,
+  },
+  {
+    state: 'Scene',
+    when: (s) => SCENE_CLIP[s.pose] !== undefined,
+    clip: (s) => SCENE_CLIP[s.pose]!,
+    priority: PRIORITY.fatal - 1,
+    withProp: true,
   },
   {
     state: 'Sick',

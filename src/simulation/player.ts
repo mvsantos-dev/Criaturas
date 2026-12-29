@@ -10,6 +10,8 @@ export interface PlayerPresence {
   present: boolean;
   /** O tempo está correndo depressa demais para uma conversa. */
   hurried?: boolean;
+  /** O que está na sua mão é para machucar, ou para assustar. Dá para ver de longe. */
+  menace?: boolean;
 }
 
 export const PlayerResource = defineResource<PlayerPresence>('Player');

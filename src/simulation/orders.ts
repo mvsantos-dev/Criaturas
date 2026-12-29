@@ -2,6 +2,7 @@ import { MEANING, clamp, clamp01, subjects } from '@core';
 import { Transform, defineComponent, type World } from '@engine';
 import { Creature, Emotions, Habits, Memory, Mind, Needs, Nest, Personality } from '@creatures';
 import { Ball, Item, SceneryResource, TerrainResource, findNearestWater } from '@world';
+import { COWED, dreadOf } from './dread';
 import { aweOf } from './faith';
 import { PlayerResource } from './player';
 import { dropCarried } from './routines';
@@ -160,6 +161,8 @@ export function willingness(world: World, id: number, kind: number): number {
   const traits = world.hasComponent(Personality) ? world.store(Personality).get(id) : undefined;
   const whim = world.hasComponent(Habits) ? (world.store(Habits).get(id)?.whim ?? 0.5) : 0.5;
   let will = 0.42 + memory.valenceOf(subjects.player()) * 0.55 + aweOf(world, id) * 0.5;
+  // Quem tem pavor de você não discute. É feio, e funciona.
+  will += dreadOf(world, id) * 0.75;
   will += ((traits?.kindness ?? 0.5) - 0.5) * 0.25 - ((traits?.aggression ?? 0.5) - 0.5) * 0.4;
   will += (whim - 0.5) * 0.3;
   // Pedir a alguém o que ela já gosta de fazer é outra conversa.
@@ -185,10 +188,11 @@ export function reluctance(world: World, id: number, kind: number): Reluctance |
   if (emotions.pain > PANIC_PAIN && !RESTS.has(kind)) return 'pain';
   // E medo de você é motivo de sobra para não obedecer — a não ser que o medo
   // seja maior que ela: há quem obedeça tremendo.
-  if (memory.valenceOf(subjects.player()) < DISTRUST && aweOf(world, id) < CRUSHED) {
+  const cowed = dreadOf(world, id) >= COWED;
+  if (!cowed && memory.valenceOf(subjects.player()) < DISTRUST && aweOf(world, id) < CRUSHED) {
     return 'distrust';
   }
-  if (emotions.fear > TERROR) return 'fear';
+  if (emotions.fear > (cowed ? 0.97 : TERROR)) return 'fear';
   if (needs.energy < SPENT && !RESTS.has(kind)) return 'exhausted';
   if (mind.intent === 'sleep' && needs.energy < 0.45 && !RESTS.has(kind)) return 'asleep';
   return willingness(world, id, kind) < UNWILLING ? 'stubborn' : null;

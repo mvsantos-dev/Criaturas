@@ -1,0 +1,248 @@
+import { Sprite, Texture, type Container, type Graphics } from 'pixi.js';
+import { isoDepth, isoX, isoY } from '../iso';
+import { rasterTexture } from '../pixel/rasterTexture';
+import {
+  BEAST_FOOT,
+  BEAST_FRAME,
+  BEAST_MIDDLE,
+  BEAST_PIXEL,
+  paintBeast,
+  rising,
+} from '../textures/beast';
+import { STONE_FOOT, STONE_PIXEL, paintStones } from '../textures/stones';
+
+/**
+ * O QUE FICA DE PÉ ENTRE ELAS: a pedra, a bola e a fera.
+ *
+ * Todo objeto era desenhado numa camada só, por cima das criaturas. Para uma fruta não
+ * fazia diferença. Para uma PEDRA fazia toda: presa numa roda, ela aparecia atrás das
+ * doze, inclusive das que estavam no fundo — não parecia uma cerca, parecia um monte.
+ * Aqui eles entram na mesma ordem de profundidade de quem anda, e a cerca tem frente e
+ * tem fundo.
+ *
+ * E têm SOMBRA no chão, separada do corpo. É ela que diz a altura: uma pedra caindo é
+ * uma mancha que cresce debaixo de alguém que ainda não olhou para cima.
+ */
+export interface BeastView {
+  x: number;
+  y: number;
+  prevX: number;
+  prevY: number;
+  mood: 'rising' | 'prowling' | 'chasing' | 'biting' | 'cowed' | 'sinking';
+  clock: number;
+  hurt: number;
+}
+
+interface Body {
+  sprite: Sprite;
+  seen: number;
+  x: number;
+  y: number;
+  lift: number;
+  spin: number;
+  /** 1 = acabou de bater em alguma coisa; vai a zero. */
+  shock: number;
+  size: number;
+}
+
+const INK = 0x1a2418;
+const RISE_STEPS = 10;
+/** De que altura a sombra de uma pedra caindo começa a aparecer. */
+const FAR = 170;
+const BALL_SIZE = 7;
+/** Rastro: quantas posições antigas a bola deixa no ar quando vai depressa. */
+const TRAIL = 5;
+
+export class Standing {
+  private readonly bodies = new Map<number, Body>();
+  private readonly stones: Texture[];
+  private readonly beastArt: Texture[];
+  private readonly beastRise: Texture[];
+  private readonly beastSprite = new Sprite();
+  private readonly trail: Array<{ x: number; y: number; lift: number }> = [];
+  private trailOf = -1;
+  private frame = 0;
+  private stride = 0;
+  private facing = 1;
+  private lastX = 0;
+
+  constructor(
+    private readonly layer: Container,
+    /** Aqui um círculo é um círculo no chão. */
+    private readonly shadow: Graphics,
+    private readonly air: Graphics,
+  ) {
+    this.stones = paintStones().map(rasterTexture);
+    const beast = paintBeast();
+    this.beastArt = beast.map(rasterTexture);
+    this.beastRise = Array.from({ length: RISE_STEPS }, (_unused, i) =>
+      rasterTexture(rising(beast[BEAST_FRAME.still]!, (i + 1) / RISE_STEPS)),
+    );
+    this.beastSprite.anchor.set(BEAST_MIDDLE, BEAST_FOOT);
+    this.beastSprite.visible = false;
+    layer.addChild(this.beastSprite);
+  }
+
+  begin(): void {
+    this.frame += 1;
+    this.air.clear();
+  }
+
+  /** Some com quem não apareceu neste quadro. */
+  end(): void {
+    for (const [id, body] of this.bodies) {
+      if (body.seen === this.frame) continue;
+      this.layer.removeChild(body.sprite);
+      body.sprite.destroy();
+      this.bodies.delete(id);
+    }
+  }
+
+  private bodyOf(id: number, x: number, y: number, lift: number): Body {
+    let body = this.bodies.get(id);
+    if (!body) {
+      const sprite = new Sprite();
+      this.layer.addChild(sprite);
+      body = { sprite, seen: 0, x, y, lift, spin: 0, shock: 0, size: 0 };
+      this.bodies.set(id, body);
+    }
+    body.seen = this.frame;
+    return body;
+  }
+
+  stone(id: number, x: number, y: number, lift: number, held: boolean, dt: number): void {
+    const body = this.bodyOf(id, x, y, lift);
+    const { sprite } = body;
+    if (sprite.texture === Texture.EMPTY) {
+      const look = id % this.stones.length;
+      sprite.texture = this.stones[look]!;
+      sprite.anchor.set(0.5, STONE_FOOT);
+      // Uma pequena, uma grande, uma virada: doze pedras, e não doze cópias.
+      body.size = 0.92 + ((id * 7) % 5) * 0.045;
+      body.spin = (id >> 2) % 2 === 0 ? 1 : -1;
+    }
+    if (body.lift > 3 && lift <= 3) body.shock = 1;
+    // Alguém a está empurrando: ela range de um lado para o outro.
+    const pushed = lift <= 0 && Math.hypot(x - body.x, y - body.y) > 0.001 && !held;
+    body.shock = Math.max(0, body.shock - dt * 4.5);
+    const squash = body.shock * 0.2;
+    const scale = STONE_PIXEL * body.size;
+    sprite.scale.set(scale * body.spin * (1 + squash), scale * (1 - squash));
+    sprite.rotation = pushed ? Math.sin(this.frame * 0.9) * 0.035 : 0;
+    // O pé do desenho desce um tanto: o centro da pedra é o meio do disco que barra.
+    sprite.position.set(isoX(x, y), isoY(x, y) + 6 - lift);
+    // Ainda no alto, ela passa na frente de tudo.
+    sprite.zIndex = isoDepth(x, y) + (lift > 40 ? 90 : 0);
+    const near = 1 - Math.min(1, lift / FAR);
+    this.shadow
+      .circle(x + 3, y + 3, 6 + 10 * near)
+      .fill({ color: INK, alpha: held ? 0.2 : 0.1 + near * 0.2 });
+    body.x = x;
+    body.y = y;
+    body.lift = lift;
+  }
+
+  /**
+   * A BOLA: gira com o chão que percorre, estica no ar, amassa quando bate.
+   */
+  ball(
+    id: number,
+    texture: Texture,
+    x: number,
+    y: number,
+    lift: number,
+    flying: boolean,
+    hit: boolean,
+    dt: number,
+  ): void {
+    const body = this.bodyOf(id, x, y, lift);
+    const { sprite } = body;
+    const wentX = isoX(x, y) - isoX(body.x, body.y);
+    const wentY = isoY(x, y) - isoY(body.x, body.y);
+    const speed = Math.hypot(x - body.x, y - body.y) / Math.max(dt, 1 / 240);
+    const rise = (lift - body.lift) / Math.max(dt, 1 / 240);
+    sprite.texture = texture;
+    sprite.anchor.set(0.5, flying || hit ? 0.62 : 0.78);
+    if (hit) {
+      body.shock = 1;
+      body.spin = 0;
+    } else {
+      const way = Math.abs(wentX) > Math.abs(wentY) ? wentX : wentX + Math.abs(wentY) * 0.6;
+      body.spin += (way / BALL_SIZE) * (lift > 1 ? 0.75 : 0.9);
+    }
+    body.shock = Math.max(0, body.shock - dt * 7);
+    const stretch = Math.max(-0.1, Math.min(0.2, Math.abs(rise) / 900));
+    const flat = body.shock * 0.22;
+    const size = 0.98;
+    sprite.scale.set(size * (1 - stretch * 0.6 + flat), size * (1 + stretch - flat));
+    sprite.rotation = body.shock > 0.4 ? 0 : body.spin;
+    sprite.position.set(isoX(x, y), isoY(x, y) - lift + (flying || hit ? -2 : 0));
+    sprite.zIndex = isoDepth(x, y) + 0.5 + (lift > 34 ? 60 : 0);
+    const near = 1 - Math.min(1, lift / 90);
+    this.shadow.circle(x + 2, y + 2, 3 + 4.5 * near).fill({ color: INK, alpha: 0.12 + near * 0.2 });
+
+    if (this.trailOf === -1 || this.trailOf === id || speed > 90) {
+      if (this.trailOf !== id) this.trail.length = 0;
+      this.trailOf = id;
+      this.trail.unshift({ x, y, lift });
+      if (this.trail.length > TRAIL) this.trail.pop();
+      if (speed > 62) {
+        for (let i = 1; i < this.trail.length; i++) {
+          const mark = this.trail[i]!;
+          const side = 6 - i;
+          this.air
+            .rect(isoX(mark.x, mark.y) - side / 2, isoY(mark.x, mark.y) - mark.lift - 7, side, side)
+            .fill({ color: 0xffffff, alpha: 0.4 - i * 0.07 });
+        }
+      }
+    }
+    body.x = x;
+    body.y = y;
+    body.lift = lift;
+  }
+
+  beast(view: BeastView | null | undefined, alpha: number, dt: number, elapsed: number): void {
+    const { beastSprite: sprite } = this;
+    sprite.visible = !!view;
+    if (!view) return;
+    const x = view.prevX + (view.x - view.prevX) * alpha;
+    const y = view.prevY + (view.y - view.prevY) * alpha;
+    const sx = isoX(x, y);
+    const went = sx - this.lastX;
+    if (Math.abs(went) > 0.08 && Math.abs(went) < 40) this.facing = went > 0 ? 1 : -1;
+    this.lastX = sx;
+    const speed = Math.hypot(view.x - view.prevX, view.y - view.prevY) * 20;
+    this.stride += (speed * dt) / 11;
+    const { run, open, shut, cowed, still } = BEAST_FRAME;
+    let pool = 0;
+    let squash = 0;
+    let lunge = 0;
+    if (view.mood === 'rising' || view.mood === 'sinking') {
+      const t = Math.min(1, view.clock / (view.mood === 'rising' ? 1.3 : 1.2));
+      const shown = view.mood === 'rising' ? t : 1 - t;
+      const step = Math.min(RISE_STEPS - 1, Math.floor(shown * RISE_STEPS));
+      sprite.texture = this.beastRise[step]!;
+      pool = Math.sin(Math.min(1, t * 1.1) * Math.PI);
+    } else if (view.mood === 'biting') {
+      sprite.texture = this.beastArt[view.clock < 0.26 ? open : view.clock < 0.7 ? shut : still]!;
+      lunge = view.clock < 0.26 ? view.clock * 24 : Math.max(0, 6 - (view.clock - 0.26) * 16);
+    } else if (view.mood === 'cowed') {
+      sprite.texture =
+        this.beastArt[view.clock < 0.45 ? cowed : run[Math.floor(this.stride) % 4]!]!;
+    } else {
+      sprite.texture = this.beastArt[speed > 2 ? run[Math.floor(this.stride) % 4]! : still]!;
+      squash = Math.sin(elapsed * 3) * 0.015;
+    }
+    const shiver = view.mood === 'cowed' ? Math.sin(elapsed * 60) * 1.2 : 0;
+    sprite.scale.set(this.facing * BEAST_PIXEL, BEAST_PIXEL * (1 + squash));
+    sprite.position.set(sx + shiver + lunge * this.facing, isoY(x, y) + 5);
+    sprite.zIndex = isoDepth(x, y) + 2;
+    sprite.tint =
+      view.hurt > 0 && view.mood === 'cowed' && Math.sin(elapsed * 40) > 0 ? 0xffb0a0 : 0xffffff;
+    this.shadow.circle(x + 3, y + 3, 17).fill({ color: INK, alpha: 0.28 });
+    if (pool > 0) {
+      this.shadow.circle(x, y, 26 * pool).fill({ color: 0x1d1230, alpha: 0.85 });
+      this.shadow.circle(x, y, 17 * pool).fill({ color: 0x3a1f5c, alpha: 0.9 });
+    }
+  }
+}

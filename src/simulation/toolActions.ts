@@ -30,11 +30,11 @@ import { showAndTell } from './systems/teachingSystem';
  */
 
 /** Quantas bolas cabem no jardim ao mesmo tempo. */
-const MAX_BALLS = 3;
+export const MAX_BALLS = 3;
 /** E de presentes espalhados. Ver `placeGift`. */
-const MAX_GIFTS = 6;
+export const MAX_GIFTS = 6;
 /** E quantos ovos podem estar chocando de uma vez. */
-const MAX_EGGS = 4;
+export const MAX_EGGS = 4;
 /** Teto de população: a partir daqui o jardim não aceita mais ovos. */
 const MAX_POPULATION = 40;
 /** Quanto de sujeira uma esfregada tira por segundo. */

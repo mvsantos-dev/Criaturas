@@ -4,6 +4,7 @@ import { isWaterAt } from './terrain';
 import { TerrainResource } from './terrainResource';
 import { countIn } from './density';
 import { Ball } from './ball';
+import { Plunge } from './plunge';
 
 /**
  * Objeto físico do mundo: pode ser pego, arrastado, arremessado e — no caso
@@ -164,6 +165,7 @@ export function spawnBoulder(world: World, x: number, y: number): number {
 
 export function registerItems(world: World): void {
   world.register(Item);
+  world.register(Plunge);
 }
 
 export function spawnFruit(

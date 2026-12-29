@@ -119,6 +119,17 @@ export function Companion() {
         </div>
       )}
 
+      {creature.captive > 0 && (
+        <p className="caged">
+          <b>presa entre as pedras {howLong(creature.captive)}</b>
+          {creature.needs.thirst > 0.75
+            ? 'sem água, ela não dura muito'
+            : creature.needs.hunger > 0.75
+              ? 'a barriga está vazia'
+              : 'jogue comida por cima, ou tire uma pedra'}
+        </p>
+      )}
+
       {!egg && <Commands creature={creature} />}
 
       {!small && !egg && (
@@ -299,6 +310,7 @@ function Now({ creature }: { creature: CreatureSnapshot }) {
         creature.story && <p className="note">agora: {creature.story}</p>
       )}
       <p className="note">{aweText(creature)}</p>
+      {creature.dread > 0.1 && <p className="note note--sad">{dreadText(creature.dread)}</p>}
       {creature.goal && <p className="note">na vida, anda {creature.goal}</p>}
       {creature.scar > 0.08 && <p className="note note--sad">{scarText(creature.scar)}</p>}
       <h4>sabe dizer</h4>
@@ -317,6 +329,17 @@ function Now({ creature }: { creature: CreatureSnapshot }) {
       )}
     </>
   );
+}
+
+const howLong = (seconds: number): string =>
+  seconds < 60 ? `há ${Math.round(seconds)} s` : `há ${Math.floor(seconds / 60)} min`;
+
+/** E o quanto ela tem medo de você. Passa — devagar, e só em paz. */
+function dreadText(dread: number): string {
+  if (dread > 0.7) return 'tem pavor de você: obedece tudo, e foge do que pode';
+  if (dread > 0.45) return 'tem medo da sua mão, e obedece por medo';
+  if (dread > 0.22) return 'fica atenta quando você chega perto';
+  return 'levou um susto com você faz pouco';
 }
 
 /** O que ela acha que VOCÊ é. Muda com o que você faz no céu dela. */

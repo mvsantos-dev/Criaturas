@@ -5,3 +5,4 @@ export { createMusic } from './music';
 export type { Music } from './music';
 export { createSoundscape } from './soundscape';
 export type { Miracle, Scene, Soundscape, Throat, VoiceFeeling } from './soundscape';
+export type { Effect } from './effects';
