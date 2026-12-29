@@ -395,11 +395,11 @@ function moot(world: World, plea: Plea): boolean {
   return false;
 }
 
-const inside = (world: World, what: 'beams' | 'clouds', at: { x: number; y: number }): boolean =>
-  world.hasResource(ForcesResource) &&
-  world
-    .getResource(ForcesResource)
-    [what].some((one) => one.body > 0.4 && Math.hypot(one.x - at.x, one.y - at.y) < 62);
+const inside = (world: World, what: 'beams' | 'clouds', at: { x: number; y: number }): boolean => {
+  if (!world.hasResource(ForcesResource)) return false;
+  const all = world.getResource(ForcesResource)[what];
+  return all.some((one) => one.body > 0.4 && Math.hypot(one.x - at.x, one.y - at.y) < 62);
+};
 
 const rainingNow = (world: World): boolean =>
   world.hasResource(WeatherResource) && world.getResource(WeatherResource).intensity > 0.3;
