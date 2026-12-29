@@ -39,6 +39,7 @@ import {
   orderSystem,
   planSystem,
   craftSystem,
+  companySystem,
   pleaSystem,
   PleasResource,
   createPleas,
@@ -172,6 +173,8 @@ export function createGarden(seed: number): Garden {
     .add(pleaSystem)
     .add(planSystem)
     .add(craftSystem)
+    // As cenas de duas: pega-pega, consolo, e o tapa de tédio.
+    .add(companySystem)
     // Presa, ou puxando a pedra: isto manda mais que qualquer historinha.
     .add(captivitySystem)
     // E a fera manda mais que tudo.

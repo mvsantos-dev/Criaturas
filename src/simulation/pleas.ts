@@ -28,6 +28,7 @@ import { formsFor } from './dictionary';
 import { DEVOUT, aweOf, faithOf } from './faith';
 import { ORDER, orderOf } from './orders';
 import { Captive, inTheCage, isCaptive } from './captivity';
+import { COWED, dreadCard, dreadOf } from './dread';
 import { PlayerResource } from './player';
 import { ROUTINE, dropCarried } from './routines';
 import { Plan } from './systems/planSystem';
@@ -171,6 +172,8 @@ const GONE = 300;
 const WALKS = 420;
 /** Encostar na sua mão. */
 const AT_HAND = 34;
+/** E a distância de quem prefere não ser alcançada. */
+const OUT_OF_REACH = 80;
 /** Segundos presa até ela entender que é com você que tem de falar. */
 const BEFORE_BEGGING = 9;
 /** Ninguém abriu ainda; e a sua mão, quando foi ela. */
@@ -307,6 +310,11 @@ function answered(world: World, id: number, plea: Plea): void {
     y: here?.y ?? 0,
     actor: 'você',
   });
+  if (plea.kind === PLEA.gift && dreadOf(world, id) > 0.2) {
+    // Você pegou, e não aconteceu nada de ruim.
+    const dread = dreadCard(world, id);
+    dread.level = clamp01(dread.level - 0.14);
+  }
   const faith = faithOf(world, id);
   faith.awe = clamp01(faith.awe + 0.08);
   chronicle(world, 'primeiro-pedido', `${nameOf(world, id)} pediu ajuda, e você entendeu`, true);
@@ -433,7 +441,7 @@ const fireNear = (
       .fires.find((one) => Math.hypot(one.x - x, one.y - y) < reach)) ||
   null;
 
-function ballNear(world: World, x: number, y: number, reach: number): boolean {
+export function ballNear(world: World, x: number, y: number, reach: number): boolean {
   if (!world.hasComponent(Ball)) return false;
   let found = false;
   const transforms = world.store(Transform);
@@ -453,6 +461,22 @@ function wishOf(world: World, id: number, pleas: Pleas): Wish | null {
   if (!needs || !emotions || !memory || !here) return null;
   const bond = memory.valenceOf(subjects.player());
   const awe = aweOf(world, id);
+  // Quem tem PAVOR não pede: traz. É o que se faz com um deus bravo.
+  const dread = dreadOf(world, id);
+  if (dread > COWED && emotions.fear < 0.5 && emotions.pain < 0.35) {
+    const thing = offering(world, here);
+    const present = world.getResource(PlayerResource).present;
+    if (thing && present) {
+      return {
+        kind: PLEA.gift,
+        score: 0.9 + dread,
+        about: thing.id,
+        x: thing.x,
+        y: thing.y,
+        was: 2,
+      };
+    }
+  }
   // Quem tem medo de você não vem pedir nada a você.
   if ((bond < -0.15 && awe < DEVOUT) || emotions.fear > 0.45 || emotions.pain > 0.35) return null;
   const open = 0.4 + bond * 0.5 + awe * 0.45;
@@ -779,7 +803,9 @@ function conduct(world: World, id: number, plea: Plea, pleas: Pleas, dt: number)
   const reachable = you.present && distance < WALKS;
 
   if (plea.stage === STAGE.coming) {
-    if (reachable && distance > AT_HAND && plea.clock < 14) {
+    // A que tem pavor larga a oferenda de longe, sem chegar ao alcance da mão.
+    const close = plea.kind === PLEA.gift && dreadOf(world, id) > COWED ? OUT_OF_REACH : AT_HAND;
+    if (reachable && distance > close && plea.clock < 14) {
       goTo(plea.kind === PLEA.gift ? 'share' : 'approachPlayer', pleas.x, pleas.y);
       return;
     }

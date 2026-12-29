@@ -10,6 +10,7 @@ import {
   PlayerResource,
   PleasResource,
   SpeechResource,
+  dreadCard,
   issueOrder,
   pleaOf,
   readPleas,
@@ -185,6 +186,29 @@ describe('elas tentam falar com você', () => {
     world.store(Item).get(feather)!.held = true;
     live(0.2);
     expect(readPleas(world, String)[0]!.thanking).toBe(true);
+  });
+
+  it('com pavor de você, ela traz uma oferenda e larga longe da sua mão', () => {
+    const { world, id, hand, live, plea } = setting();
+    calm(world, id);
+    // Nada contente, e sem gostar de você: o presente aqui é medo.
+    world.store(Emotions).get(id)!.happiness = 0.2;
+    world.store(Memory).get(id)!.record(subjects.player(), -1, 1);
+    dreadCard(world, id).level = 0.65;
+    const spot = world.store(Transform).get(id)!;
+    const feather = spawnTrinket(world, 'feather', spot.x - 40, spot.y);
+    hand(150, 10);
+    expect(live(8, () => plea() === PLEA.gift)).toBe(true);
+    expect(live(30, () => world.store(Plea).get(id)!.stage === 1)).toBe(true);
+    const put = world.store(Transform).get(feather)!;
+    const you = world.getResource(PlayerResource);
+    const far = Math.hypot(put.x - you.x, put.y - you.y);
+    expect(far).toBeGreaterThan(45);
+    expect(far).toBeLessThan(120);
+    const before = dreadCard(world, id).level;
+    world.store(Item).get(feather)!.held = true;
+    live(0.2);
+    expect(dreadCard(world, id).level).toBeLessThan(before - 0.1);
   });
 
   it('uma ordem sua no meio do pedido vale, e o pedido espera', () => {

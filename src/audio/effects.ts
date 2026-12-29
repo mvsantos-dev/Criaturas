@@ -33,6 +33,8 @@ export type Effect =
   | 'bite'
   | 'yelp'
   | 'burn'
+  // Entre elas
+  | 'hug'
   // O corpo delas
   | 'step'
   | 'munch'
@@ -338,6 +340,27 @@ export function playEffect(kind: Effect, { now: t, pipe, rush }: Toolkit): void 
         ],
         0.18,
         'sawtooth',
+      );
+      break;
+    case 'hug':
+      // Duas notas que se encostam, baixinho.
+      pipe(
+        t,
+        [
+          [0, 330 * v],
+          [0.5, 349 * v],
+        ],
+        0.16,
+        'triangle',
+      );
+      pipe(
+        t + 0.14,
+        [
+          [0, 415 * v],
+          [0.55, 440 * v],
+        ],
+        0.13,
+        'triangle',
       );
       break;
     case 'step':

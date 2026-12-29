@@ -417,6 +417,7 @@ export function createApp(
     let flattened = false;
     for (const { kind, x, y, strength } of noises) {
       if (kind === 'thud') flattened = true;
+      if (kind === 'hug') activeRenderer?.emit('heart', x, y - 18);
       // A troca de bola é contada em voz alta, a partir do terceiro toque.
       if (kind === 'kick' || kind === 'header') {
         const rally = rallyNear(world, x, y);

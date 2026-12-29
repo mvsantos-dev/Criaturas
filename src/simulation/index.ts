@@ -59,6 +59,7 @@ export { MAX_STONES, WALL_STEP, cage, crumble, dropStone, stoneAt, stoneSystem }
 export type { StoneReply } from './stones';
 export { Captive, captiveFor, captivitySystem, inTheCage, isCaptive, openedBy } from './captivity';
 export { Touch, passedToYou, rallyNear } from './ballPlay';
+export { Company, companyOf, companySystem } from './company';
 export { COWED, Dread, dreadCard, dreadOf, dreadSystem, onlookers, terrify } from './dread';
 export { roar, slap, tickle } from './terror';
 export type { SlapReply } from './terror';

@@ -124,6 +124,8 @@ export const POSE = {
   // --- E com as pedras ---------------------------------------------------
   /** Empurra uma pedra maior que ela. */
   push: 48,
+  /** Os braços em volta de alguém que precisa. */
+  hug: 49,
 } as const;
 
 export type PoseId = (typeof POSE)[keyof typeof POSE];
@@ -275,4 +277,5 @@ export const FORCED_POSES: readonly number[] = [
   POSE.beg,
   POSE.brave,
   POSE.push,
+  POSE.hug,
 ];

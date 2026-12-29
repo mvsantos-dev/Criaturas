@@ -22,6 +22,7 @@ const ALL: Record<Effect, true> = {
   bite: true,
   yelp: true,
   burn: true,
+  hug: true,
   step: true,
   munch: true,
   sip: true,

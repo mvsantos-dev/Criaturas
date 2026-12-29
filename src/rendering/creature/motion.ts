@@ -92,6 +92,11 @@ export function bodyMotion(pose: number, t: number, clock: number, calm = false)
       out.wide = out.tall = 1.06;
       out.forward = 3 * bump(t % 1.1, 0, 0.5);
       break;
+    case POSE.hug:
+      // Chega para a frente e fica, balançando devagarinho.
+      out.forward = 5 * Math.min(1, t / 0.5);
+      out.lean = 0.05 + Math.sin(clock * 2.2) * 0.035;
+      break;
     case POSE.push: {
       const heave = bump(t % 1.1, 0.2, 0.9);
       out.forward = 3.5 * heave;

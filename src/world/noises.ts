@@ -32,7 +32,9 @@ export type NoiseKind =
   | 'growl'
   | 'bite'
   | 'yelp'
-  | 'burn';
+  | 'burn'
+  // Entre elas
+  | 'hug';
 
 export interface Noise {
   kind: NoiseKind;

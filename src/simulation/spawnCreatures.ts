@@ -16,6 +16,7 @@ import { Transform } from '@engine';
 import { solids } from './solids';
 import { Captive, Rescue } from './captivity';
 import { Touch } from './ballPlay';
+import { Company } from './company';
 import { Dread } from './dread';
 import { Plan } from './systems/planSystem';
 import { Order } from './orders';
@@ -118,6 +119,7 @@ export function spawnCreatures(world: World, count: number, group: SpawnGroup = 
   world.register(Rescue);
   world.register(Dread);
   world.register(Touch);
+  world.register(Company);
   // Progresso de duplicação: existe só enquanto a espécie é assexuada.
   world.register(Budding);
   // Ritmo da fala: quem sabe uma palavra a repete de tempos em tempos.

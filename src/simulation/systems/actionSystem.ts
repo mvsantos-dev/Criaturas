@@ -18,6 +18,7 @@ import {
   Plant,
   RESOURCE_NAMES,
   isToxicVariant,
+  makeNoise,
   itemRadius,
   radiusForBiomass,
 } from '@world';
@@ -235,6 +236,14 @@ export const actionSystem: System = {
             actor: nameFor(identities, entity),
           });
           memory.record(subjects.creature(targetId), -0.3, 0.2);
+          // E a pancada tem corpo: quem leva balança, e se ouve de longe.
+          const struck = behaviors.get(targetId);
+          if (struck) {
+            struck.pose = POSE.slapped;
+            struck.elapsed = 0;
+            struck.duration = 1;
+          }
+          makeNoise(world, 'slap', targetTransform.x, targetTransform.y, 0.7);
           mind.actionCooldown = INTERACT_COOLDOWN;
           mind.commitment = 0;
           break;

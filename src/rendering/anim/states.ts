@@ -779,6 +779,7 @@ export const SCENE_CLIP: Readonly<Record<number, string>> = {
   [POSE.beg]: 'desculpas',
   [POSE.brave]: 'defenderAmigo',
   [POSE.push]: 'empurrarPedra',
+  [POSE.hug]: 'abracarAmigo',
 };
 
 /**
