@@ -27,6 +27,7 @@ import {
   type Sex,
 } from '@creatures';
 import { isBaby, isElder, lifeStage } from './age';
+import { readTies, type TiesView } from './ties';
 import { readBlood, type BloodView } from './blood';
 import { chillOf } from './climate';
 import { feltBy, type Felt } from './felt';
@@ -166,6 +167,8 @@ export interface CreatureSnapshot {
   named: boolean;
   children: string[];
   friends: Array<{ name: string; affinity: number }>;
+  /** Amigas, rivais, quem ela imita e quem a imita. */
+  ties: TiesView;
 }
 
 export function readCreatureSnapshot(world: World, id: number): CreatureSnapshot | null {
@@ -261,6 +264,7 @@ export function readCreatureSnapshot(world: World, id: number): CreatureSnapshot
     named: personOf(world, id)?.named ?? false,
     children: findChildren(world, identity.name),
     friends: findFriends(world, id, memory),
+    ties: readTies(world, id),
   };
 }
 

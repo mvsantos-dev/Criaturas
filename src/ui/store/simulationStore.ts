@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { MEANING, TOOL, isPower, type Look } from '@core';
 import type { ScoredOption } from '@ai';
 import type {
+  Web,
   TrasgoCard,
   BeginningView,
   Brood,
@@ -342,6 +343,8 @@ interface UiState {
   graves: Grave[];
   /** Todas as que o jardim lembra, e a vida aberta agora. */
   people: PersonLine[];
+  /** Quem é de quem. */
+  web: Web;
   reading: number | null;
   life: Life | null;
   finds: FindCard[];
@@ -362,7 +365,7 @@ interface UiState {
   setBookOpen: (open: boolean) => void;
   setAncestry: (lineages: LineageRecord[], graves: Grave[]) => void;
   setAlbum: (
-    album: Partial<Pick<UiState, 'people' | 'reading' | 'life' | 'finds' | 'genes'>>,
+    album: Partial<Pick<UiState, 'people' | 'web' | 'reading' | 'life' | 'finds' | 'genes'>>,
   ) => void;
   setFresh: (fresh: number) => void;
   setLanguage: (language: Language) => void;
@@ -445,6 +448,7 @@ export const useUiStore = create<UiState>((set) => ({
   lineages: [],
   graves: [],
   people: [],
+  web: { nodes: [], links: [] },
   reading: null,
   life: null,
   finds: [],

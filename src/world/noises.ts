@@ -52,6 +52,8 @@ export type NoiseKind =
   | 'fever'
   | 'gulp'
   | 'pluck'
+  // Cara feia: o bufo de duas rivais
+  | 'huff'
   // Os trasgos
   | 'snicker'
   | 'grunt';

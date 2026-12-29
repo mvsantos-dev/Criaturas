@@ -161,6 +161,11 @@ export class CreatureMemory {
     }
   }
 
+  /** Some de vez. Só para quem deixou de existir: o número dela vai ser de outra. */
+  forget(subject: MemorySubject): void {
+    this.traces.delete(subject);
+  }
+
   knows(subject: MemorySubject): boolean {
     return this.traces.has(subject);
   }

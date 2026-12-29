@@ -46,6 +46,7 @@ const ALL: Record<Effect, true> = {
   fever: true,
   gulp: true,
   pluck: true,
+  huff: true,
   snicker: true,
   grunt: true,
 };

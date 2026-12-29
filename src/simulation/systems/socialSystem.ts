@@ -236,5 +236,11 @@ function mourn(world: World, _dt: number): void {
     });
   }
 
+  // O QUE ELA SENTIA FICA NO DIÁRIO, E NÃO NO NÚMERO. Os números se reciclam: sem isto o
+  // próximo ovo nascia já amado, ou detestado, por quem nunca o viu.
+  for (const { id: dead } of deaths) {
+    if (world.store(Creature).has(dead)) continue;
+    memories.forEach((memory) => memory.forget(subjects.creature(dead)));
+  }
   deaths.length = 0;
 }

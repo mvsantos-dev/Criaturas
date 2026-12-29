@@ -5,6 +5,7 @@ import {
   BUSH,
   HERB_H,
   TRASGO_H,
+  type TieSign,
   MACHINE_H,
   MACHINE_W,
   EGG_CRACK_AT,
@@ -55,6 +56,7 @@ import {
   type TrasgoSprite,
   type MachineView,
 } from './effects/standing';
+import { TieMarks } from './effects/tieMarks';
 import { HERB_PIXEL, herbTextures } from './textures/herbs';
 import { TRASGO_PIXEL } from './textures/trasgo';
 import { MACHINE_PIXEL, machineTextures } from './textures/machines';
@@ -106,6 +108,8 @@ export interface FrameInput {
   machines?: readonly MachineView[];
   /** Os pés de erva. */
   herbs?: readonly HerbSprite[];
+  /** Quem importa para a escolhida, e como. */
+  marks?: ReadonlyArray<{ id: number; mark: TieSign }>;
   /** O outro povo, e a toca dele. */
   trasgos?: readonly TrasgoSprite[];
   burrow?: { x: number; y: number; egg: boolean } | null;
@@ -748,6 +752,7 @@ export function createRenderer(options: RendererOptions): Renderer {
   };
   /** O que está sendo dito em voz alta. */
   let bubbles: SpeechBubbles | null = null;
+  let tieMarks: TieMarks | null = null;
   const ripples: Array<{ x: number; y: number; life: number }> = [];
   let groundPropLayer: Container | null = null;
   let tileCursorG: Graphics | null = null;
@@ -1936,6 +1941,8 @@ export function createRenderer(options: RendererOptions): Renderer {
       creatureLayer = creatures;
       particleLayer = particles;
       bubbles = new SpeechBubbles(voices);
+      tieMarks = new TieMarks();
+      particles.addChild(tieMarks.layer);
       fx = new PowerFx(powersG, airborne, glow);
       const streaks = new Graphics();
       airborne.addChild(streaks);
@@ -3203,6 +3210,7 @@ export function createRenderer(options: RendererOptions): Renderer {
         };
       };
       const named = input.selectedId === null ? null : head(input.selectedId);
+      tieMarks?.update(input.marks ?? [], head, camera.zoom, elapsed);
       bubbles?.update(
         dt,
         camera.zoom,
@@ -3636,6 +3644,7 @@ export function createRenderer(options: RendererOptions): Renderer {
         creatureLayer = null;
         particleLayer = null;
         bubbles = null;
+        tieMarks = null;
         ambientLayer = null;
         glowLayer = null;
         rainLayer = null;

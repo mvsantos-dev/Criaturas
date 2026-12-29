@@ -36,6 +36,7 @@ import { plod, type Gait } from './plod';
 import { RegionsResource } from './regions';
 import { dropCarried } from './routines';
 import { solids } from './solids';
+import { likes } from './ties';
 
 /**
  * OS TRASGOS — o outro povo.
@@ -861,6 +862,7 @@ function strike(
   });
   if (rng.chance(0.24)) infect(world, prey, GERM.fever);
   witness(world, spot, prey);
+  if (!back && defended(world, one, spot, prey)) return;
   if (back) {
     emotions.anger = clamp01(emotions.anger + 0.4);
     one.health = clamp01(one.health - 0.12);
@@ -874,6 +876,76 @@ function strike(
   emotions.fear = Math.max(emotions.fear, 0.8);
   runFrom(world, prey, mind, at, spot, 140);
   chronicle(world, `trasgo-bateu-${id}`, `${one.name} bateu em ${nameOf(world, prey)}`);
+}
+
+/**
+ * A AMIGA QUE NÃO CORRE.
+ *
+ * Quem gosta da vítima e está perto se põe na frente. Não é a mais forte: é a que gosta.
+ */
+function defended(
+  world: World,
+  one: Trasgo,
+  spot: { x: number; y: number },
+  prey: number,
+): boolean {
+  let hero = -1;
+  let best = 0.55;
+  world.store(Creature).forEach((_tag, id) => {
+    const at = world.store(Transform).get(id);
+    const bio = world.store(Bio).get(id);
+    const mind = world.store(Mind).get(id);
+    if (id === prey || !at || !bio || !mind || isBaby(bio) || mind.intent === 'sleep') return;
+    const away = far(at, spot);
+    if (away > 130 || (world.store(Needs).get(id)?.health ?? 0) < 0.35) return;
+    if (inTheCage(world, id) || (world.hasComponent(Carried) && world.store(Carried).has(id)))
+      return;
+    const loves = likes(world, id, prey);
+    if (loves < 0.3) return;
+    const nerve = world.store(Personality).get(id)?.bravery ?? 0.5;
+    const score = loves * 0.6 + nerve * 0.6 - away / 400;
+    if (score <= best) return;
+    best = score;
+    hero = id;
+  });
+  if (hero < 0) return false;
+  const behavior = world.store(Behavior).get(hero);
+  const mind = world.store(Mind).get(hero)!;
+  const at = world.store(Transform).get(prey)!;
+  if (behavior) Object.assign(behavior, { pose: POSE.brave, elapsed: 0, duration: 2.4 });
+  Object.assign(mind, { intent: 'socialize', targetEntity: -1, commitment: 1.6, pause: 0 });
+  mind.targetX = at.x;
+  mind.targetY = at.y;
+  const [brave, saved] = [nameOf(world, hero), nameOf(world, prey)];
+  world.store(Memory).get(prey)?.record(subjects.creature(hero), 1, 0.5);
+  world
+    .store(Memory)
+    .get(prey)
+    ?.addEpisode({
+      text: `${one.name} me bateu, e ${brave} se pôs na frente`,
+      valence: 0.5,
+      intensity: 0.9,
+      emotion: 'alívio',
+      tick: world.tick,
+      ...{ x: at.x, y: at.y, actor: brave },
+    });
+  world
+    .store(Memory)
+    .get(hero)
+    ?.addEpisode({
+      text: `Botei ${one.name} para correr de perto de ${saved}`,
+      valence: 0.6,
+      intensity: 0.7,
+      emotion: 'orgulho',
+      tick: world.tick,
+      ...{ x: at.x, y: at.y, actor: saved },
+    });
+  one.habits[VICE.hit] = clamp01(one.habits[VICE.hit]! * 0.92);
+  makeNoise(world, 'huff', spot.x, spot.y);
+  makeNoise(world, 'grunt', spot.x, spot.y);
+  chronicle(world, `defendeu-${hero}`, `${brave} defendeu ${saved} de ${one.name}`);
+  to(one, 'cower');
+  return true;
 }
 
 function shove(world: World, at: { x: number; y: number }, from: { x: number; y: number }): void {

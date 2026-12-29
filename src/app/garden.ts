@@ -85,6 +85,8 @@ import {
   createBurrow,
   letGoOfTrasgos,
   trasgoSystem,
+  Ties,
+  tiesSystem,
   washGarden,
   LairResource,
   createLair,
@@ -159,6 +161,7 @@ export function createGarden(seed: number): Garden {
   world.register(Herb);
   world.register(HerbTrip);
   world.register(Trasgo);
+  world.register(Ties);
   world.setResource(PlayerResource, { x: 0, y: 0, present: false });
   world.setResource(DeathsResource, []);
   world.setResource(SpeechResource, []);
@@ -210,6 +213,8 @@ export function createGarden(seed: number): Garden {
     .add(registrySystem)
     .add(lineageSystem)
     .add(socialSystem)
+    // O que nasce entre duas: amizade, rivalidade, e quem imita quem.
+    .add(tiesSystem)
     .add(teachingSystem)
     .add(computerSystem)
     .add(tongueSystem)

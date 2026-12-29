@@ -59,7 +59,10 @@ export { MAX_STONES, WALL_STEP, cage, crumble, dropStone, stoneAt, stoneSystem }
 export type { StoneReply } from './stones';
 export { Captive, captiveFor, captivitySystem, inTheCage, isCaptive, openedBy } from './captivity';
 export { Touch, passedToYou, rallyNear } from './ballPlay';
-export { Company, companyOf, companySystem } from './company';
+export { Company, companyOf } from './company';
+export { companySystem } from './scenes';
+export { Ties, readMarks, readTies, readWeb, tieWith, tiesOf, tiesSystem } from './ties';
+export type { TieView, TiesView, Web } from './ties';
 export {
   Machine,
   Visit,

@@ -5,26 +5,28 @@ import { useUiStore, type GardenCard } from '../store/simulationStore';
 import { StillPortrait } from '../portrait/LivePortrait';
 import { PixelIcon, type IconName } from './PixelIcon';
 import { Families, Findings } from './Album';
+import { WebOfTies } from './Bonds';
 import { whenOf } from './when';
 
 /**
  * O LIVRO DO JARDIM.
  *
  * - **O sussurro**: as últimas coisas que aconteceram passam no canto e somem.
- * - **O livro** (o ícone no canto, ou a tecla H), com cinco capítulos:
+ * - **O livro** (o ícone no canto, ou a tecla H), com seis capítulos:
  *   a história; as FAMÍLIAS — a vida de cada uma, os povos e as pedras de quem
- *   já se foi —; as DESCOBERTAS, que se escrevem jogando; o seu caderno da LÍNGUA
+ *   já se foi —; os LAÇOS, a teia de quem é de quem; as DESCOBERTAS, que se escrevem jogando; o seu caderno da LÍNGUA
  *   DELAS; e a estante dos seus jardins.
  *
  * Sem isto, uma morte é um desenho a menos e uma espécie nova é uma cor
  * diferente. Com isto, têm nome, data e parentes.
  */
-type Chapter = 'story' | 'tree' | 'finds' | 'words' | 'gardens';
+type Chapter = 'story' | 'tree' | 'ties' | 'finds' | 'words' | 'gardens';
 const CHAPTERS: ReadonlyArray<{ key: Chapter; icon: IconName; label: string }> = [
-  { key: 'story', icon: 'book', label: 'a história' },
+  { key: 'story', icon: 'book', label: 'história' },
   { key: 'tree', icon: 'tree', label: 'famílias' },
+  { key: 'ties', icon: 'heart', label: 'laços' },
   { key: 'finds', icon: 'star', label: 'descobertas' },
-  { key: 'words', icon: 'speech', label: 'a língua delas' },
+  { key: 'words', icon: 'speech', label: 'língua' },
   { key: 'gardens', icon: 'sprout', label: 'jardins' },
 ];
 
@@ -109,6 +111,7 @@ export function HistoryBook() {
             <div className="book__body">
               {chapter === 'story' && <Story />}
               {chapter === 'tree' && <Ancestry />}
+              {chapter === 'ties' && <WebOfTies />}
               {chapter === 'finds' && <Findings />}
               {chapter === 'words' && <Tongues />}
               {chapter === 'gardens' && <Gardens />}

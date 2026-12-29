@@ -26,6 +26,7 @@ import { moment } from './moments';
 import { RegistryResource, personOf } from './registry';
 import { ROUTINE } from './routines';
 import { Plan } from './systems/planSystem';
+import { Ties, kinship } from './ties';
 import { Trasgo, trasgoAt, trasgosOf } from './trasgos';
 
 /**
@@ -254,6 +255,26 @@ export const CATALOG: readonly FindEntry[] = [
   machine(MACHINE.fruiter, 'pedir uma fruta', 'Aperta, e cai.', 'fome, e uma máquina'),
   machine(MACHINE.door, 'atravessar o portal', 'Entrou aqui, saiu lá.', 'dois portais'),
   ...REMEDIES.map(heal),
+  act(
+    'befriend',
+    'ficar amiga',
+    'As duas quiseram. É assim que se começa.',
+    'brincadeira, conversa e tempo',
+  ),
+  act(
+    'bestFriend',
+    'ser inseparável',
+    'Cada uma é a preferida da outra.',
+    'uma amizade que não acaba',
+  ),
+  act(
+    'rival',
+    'ter uma rival',
+    'Foi por fruta, por ciúme, ou por um canto.',
+    'pouca coisa para muita gente',
+  ),
+  act('duel', 'encarar', 'A primeira que piscar perdeu.', 'duas rivais, cara a cara'),
+  act('mimic', 'imitar', 'Tudo o que a outra faz, meio segundo depois.', 'alguém para admirar'),
   act('caged', 'ficar presa', 'E esperar que alguém abra.', 'um cerco de pedras'),
 ];
 
@@ -369,6 +390,14 @@ export const discoverySystem: System = {
       const company = companyOf(world, id);
       if (company) discover(world, `act:${company.scene}`, id);
       if (inTheCage(world, id)) discover(world, 'act:caged', id);
+      for (const { stage, who } of world.hasComponent(Ties)
+        ? (world.store(Ties).get(id)?.list ?? [])
+        : []) {
+        if (stage > 0 && kinship(world, id, who)) continue;
+        if (stage === 2) discover(world, 'act:bestFriend', id);
+        if (stage > 0) discover(world, 'act:befriend', id);
+        if (stage < 0) discover(world, 'act:rival', id);
+      }
       const memory = world.store(Memory).get(id);
       if (memory) {
         for (const herb of REMEDIES) {

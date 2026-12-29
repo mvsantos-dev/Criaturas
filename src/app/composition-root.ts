@@ -138,6 +138,8 @@ import {
   petTrasgo,
   readTrasgo,
   readTrasgos,
+  readMarks,
+  readWeb,
   fondestOf,
   livedAlone,
   Machine,
@@ -845,6 +847,7 @@ export function createApp(
       herbs: readHerbs(world),
       trasgos: readTrasgos(world),
       burrow: burrowOf(world),
+      marks: marksOf(store.getState().selectedId),
       lifted: world.getResource(RegionsResource).lifted,
       screenText: screenText(),
       clear: desk.seated ? (theMachine(world) ?? undefined) : undefined,
@@ -1004,6 +1007,15 @@ export function createApp(
     );
   };
 
+  /** Quem importa para a escolhida. Muda devagar: não se relê a cada quadro. */
+  let marked = { id: -1, tick: -1, marks: readMarks(world, null) };
+  const marksOf = (id: number | null): typeof marked.marks => {
+    if (id !== (marked.id < 0 ? null : marked.id) || world.tick - marked.tick > 10) {
+      marked = { id: id ?? -1, tick: world.tick, marks: readMarks(world, id) };
+    }
+    return marked.marks;
+  };
+
   /** Os pontinhos do mapa e o retângulo do que está na tela. */
   let miniature: Miniature | null = null;
   const pushMap = (): void => {
@@ -1038,6 +1050,7 @@ export function createApp(
     const { reading } = store.getState();
     store.getState().setAlbum({
       people: readPeople(world),
+      web: readWeb(world),
       life: reading === null ? null : readLife(world, reading),
       finds: readDiscoveries(world),
       genes: readGenePool(world),

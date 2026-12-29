@@ -11,6 +11,7 @@ import {
 import { useUiStore } from '../store/simulationStore';
 import { LivePortrait, StillPortrait } from '../portrait/LivePortrait';
 import { Candle } from '../portrait/Candle';
+import { Bonds } from './Bonds';
 import { Inside } from './Inside';
 import { wait } from './Nest';
 import { FeelIcon, PixelIcon, type IconName } from './PixelIcon';
@@ -31,7 +32,7 @@ const TABS = [
   { key: 'now', icon: 'heart', label: 'agora' },
   { key: 'body', icon: 'leaf', label: 'corpo' },
   { key: 'inside', icon: 'flask', label: 'por dentro' },
-  { key: 'family', icon: 'home', label: 'família' },
+  { key: 'family', icon: 'home', label: 'laços' },
   { key: 'diary', icon: 'book', label: 'diário' },
 ] as const satisfies ReadonlyArray<{ key: string; icon: IconName; label: string }>;
 type Tab = (typeof TABS)[number]['key'];
@@ -555,6 +556,8 @@ function Kinfolk({ creature }: { creature: CreatureSnapshot }) {
   const empty = family.parents.length + family.siblings.length + family.children.length === 0;
   return (
     <>
+      <Bonds ties={creature.ties} she={creature.name} />
+      <h4>família</h4>
       <p className="note">{creature.origin}</p>
       {creature.serial > 0 && (
         <button

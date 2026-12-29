@@ -52,6 +52,7 @@ export type Effect =
   | 'fever'
   | 'gulp'
   | 'pluck'
+  | 'huff'
   // Os trasgos
   | 'snicker'
   | 'grunt'
@@ -113,6 +114,7 @@ export const EFFECT_LEVEL: Partial<Record<Effect, number>> = {
   gulp: 1.7,
   pluck: 2.4,
   fever: 1.6,
+  huff: 1.7,
   snicker: 1.8,
   grunt: 1.5,
 };
@@ -484,6 +486,24 @@ export function playEffect(kind: Effect, { now: t, pipe, rush }: Toolkit): void 
         0.045,
         'sawtooth',
       );
+      break;
+    case 'huff':
+      // Duas narinas, e um ronquinho no fundo. É bravo, e é pequeno.
+      for (const [at, hz] of [
+        [0, 150],
+        [0.2, 128],
+      ] as const) {
+        rush(t + at, 0.13, 0.42, 'bandpass', 620 * v, 300, 0.9);
+        pipe(
+          t + at,
+          [
+            [0, hz * v],
+            [0.12, hz * v * 0.8],
+          ],
+          0.12,
+          'triangle',
+        );
+      }
       break;
     case 'snicker':
       // Riso de nariz, para dentro: a mesma risada das criaturas, virada ao avesso.

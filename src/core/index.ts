@@ -24,6 +24,7 @@ export * from './faces';
 export * from './figure';
 export * from './flora';
 export * from './noise';
+export * from './tieArt';
 export { isRude } from './rude';
 export * from './egg';
 export { TOOL, TOOL_COUNT, TOOL_NAMES, TOOL_HINTS, ICON, ICON_COUNT } from './tools';
