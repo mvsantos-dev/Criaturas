@@ -2,12 +2,14 @@ import { create } from 'zustand';
 import { MEANING, TOOL, isPower, type Look } from '@core';
 import type { ScoredOption } from '@ai';
 import type {
+  BeginningView,
   ChronicleEntry,
   ComputerView,
   CreatureSnapshot,
   Grave,
   Key,
   LineageRecord,
+  Moment,
 } from '@simulation';
 
 /**
@@ -146,6 +148,18 @@ export interface SpeechCard {
   nouns: readonly string[];
 }
 
+/** O passo em que se está, de quem acabou de chegar no jogo. */
+export interface BeginningCard extends BeginningView {
+  of: number;
+}
+
+/** Uma coisa que acabou de acontecer e merece um cartaz. */
+export interface MomentCard extends Moment {
+  key: number;
+  look?: Look;
+  stage?: 0 | 1 | 2;
+}
+
 /** As ordens que se dão pelo painel, sem apontar para nada. */
 export interface OrderButton {
   key: string;
@@ -179,6 +193,7 @@ export interface GardenActions {
   /** Os botões da máquina. */
   pressKey(key: Key): void;
   toggleScreen(): void;
+  openComputer(): void;
   leaveComputer(): void;
   /** Dá outra palavra a uma coisa. `false`: já existe. */
   renameWord(word: number, text: string): boolean;
@@ -187,6 +202,9 @@ export interface GardenActions {
   openSpeech(open: boolean): void;
   /** Era mesmo o nome da coisa? */
   confirmNaming(yes: boolean): void;
+  /** O primeiro nome, dado com ela ainda no ovo. */
+  christen(id: number, name: string): boolean;
+  skipBeginning(): void;
 }
 
 const NOBODY: GardenActions = {
@@ -205,11 +223,14 @@ const NOBODY: GardenActions = {
   order: () => {},
   pressKey: () => {},
   toggleScreen: () => {},
+  openComputer: () => {},
   leaveComputer: () => {},
   renameWord: () => false,
   speak: () => {},
   openSpeech: () => {},
   confirmNaming: () => {},
+  christen: () => false,
+  skipBeginning: () => {},
 };
 
 export const SILENT: SpeechCard = { open: false, answers: [], naming: null, verbs: [], nouns: [] };
@@ -256,6 +277,8 @@ interface UiState {
   /** A máquina, com você na frente dela. `null`: ninguém está olhando. */
   computer: ComputerCard | null;
   speech: SpeechCard;
+  beginning: BeginningCard | null;
+  moments: readonly MomentCard[];
   /**
    * O painel de dentro da cabeça dela, ligado ou desligado.
    *
@@ -313,6 +336,9 @@ interface UiState {
   setOrders: (orders: readonly OrderButton[]) => void;
   setComputer: (computer: ComputerCard | null) => void;
   setSpeech: (speech: Partial<SpeechCard>) => void;
+  setBeginning: (beginning: BeginningCard | null) => void;
+  addMoments: (moments: readonly MomentCard[]) => void;
+  nextMoment: () => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -336,6 +362,8 @@ export const useUiStore = create<UiState>((set) => ({
   orders: [],
   computer: null,
   speech: SILENT,
+  beginning: null,
+  moments: [],
   debug: false,
   thinking: null,
   bookOpen: false,
@@ -383,5 +411,10 @@ export const useUiStore = create<UiState>((set) => ({
   setPleas: (pleas) => set({ pleas }),
   setOrders: (orders) => set({ orders }),
   setComputer: (computer) => set({ computer }),
+  setBeginning: (beginning) => set({ beginning }),
+  // Numa marcha rápida não se acumula uma hora de cartazes.
+  addMoments: (moments) =>
+    set((state) => ({ moments: [...state.moments, ...moments].slice(0, 5) })),
+  nextMoment: () => set((state) => ({ moments: state.moments.slice(1) })),
   setSpeech: (speech) => set((state) => ({ speech: { ...state.speech, ...speech } })),
 }));

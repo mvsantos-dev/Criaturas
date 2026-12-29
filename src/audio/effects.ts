@@ -38,6 +38,8 @@ export type Effect =
   // O computador
   | 'key'
   | 'robot'
+  // Uma coisa que nunca tinha acontecido
+  | 'unlock'
   // O corpo delas
   | 'step'
   | 'munch'
@@ -403,6 +405,29 @@ export function playEffect(kind: Effect, { now: t, pipe, rush }: Toolkit): void 
           'square',
         );
       }
+      break;
+    case 'unlock':
+      // Quatro notas subindo e uma que fica: presente aberto.
+      [523, 659, 784, 1047].forEach((hz, i) => {
+        pipe(
+          t + i * 0.075,
+          [
+            [0, hz],
+            [0.16, hz],
+          ],
+          0.2,
+          'triangle',
+        );
+      });
+      pipe(
+        t + 0.3,
+        [
+          [0, 1319],
+          [0.5, 1319],
+        ],
+        0.14,
+        'sine',
+      );
       break;
     case 'step':
       rush(t, 0.05, 0.13 * v, 'bandpass', 620 * r(0.5), 240, 0.9);

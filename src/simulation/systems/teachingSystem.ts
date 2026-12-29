@@ -7,6 +7,7 @@ import { chronicle } from '../chronicle';
 import { PlayerResource } from '../player';
 import { SpeechwaysResource } from '../speechways';
 import { isBaby } from '../age';
+import { moment } from '../moments';
 import { wordText } from '../vocabulary';
 
 /**
@@ -285,6 +286,18 @@ export function teachWord(world: World, id: number, word: number, amount: number
     });
 
   const name = world.store(Identity).get(id)?.name ?? '?';
+  let speakers = 0;
+  world.store(Words).forEach((one) => {
+    if (one.size > 0) speakers += 1;
+  });
+  if (speakers === 1 && lexicon.size === 1) {
+    moment(world, {
+      kind: 'word',
+      title: `“${wordText(world, word)}”`,
+      text: `${name} aprendeu a primeira palavra`,
+      who: id,
+    });
+  }
   chronicle(
     world,
     'primeira-palavra',

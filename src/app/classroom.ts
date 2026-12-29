@@ -32,7 +32,9 @@ const SAID_FOR = 5;
 /** De que distância a sua voz é ouvida, para saber quais palavras oferecer. */
 const AROUND = 260;
 /** O painel cobre a metade de cima: a máquina e as alunas ficam nesta parte de baixo. */
-const LOOK_ABOVE = 0.24;
+const LOOK_ABOVE = 0.17;
+/** No celular há cartões em cima e embaixo: o meio é o meio. */
+const LOOK_ABOVE_SMALL = 0.06;
 
 export interface ClassroomOptions {
   world: World;
@@ -46,6 +48,8 @@ export interface ClassroomOptions {
   signal: (kind: FeedbackKind, id: number) => void;
   note: (id: number, text: string) => void;
   speakUp: (id: number, feeling: VoiceFeeling, gap?: number, beats?: number) => void;
+  /** Alguém fez o que você disse. */
+  onObeyed: () => void;
   /** Uma palavra mudou de nome: guarde o jardim. */
   onRenamed: () => void;
 }
@@ -146,6 +150,7 @@ export function createClassroomDesk(options: ClassroomOptions): ClassroomDesk {
         options.renderer()?.mark(reply.x, reply.y, 0xf5d010);
       }
       options.speakUp(id, 'greet', 0.3);
+      options.onObeyed();
     } else if (how === 'refused' && why) {
       text = `não quis: ${RELUCTANCE_TEXT[why]}`;
       options.note(id, RELUCTANCE_TEXT[why]);
@@ -174,7 +179,8 @@ export function createClassroomDesk(options: ClassroomOptions): ClassroomDesk {
       seated = true;
       const renderer = options.renderer();
       if (renderer) {
-        const up = renderer.viewport().height * LOOK_ABOVE;
+        const up =
+          renderer.viewport().height * (window.innerWidth > 640 ? LOOK_ABOVE : LOOK_ABOVE_SMALL);
         renderer.lookAt(machine.x - up, machine.y - up);
       }
       push();

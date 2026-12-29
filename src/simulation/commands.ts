@@ -12,7 +12,7 @@ import {
   Words,
 } from '@creatures';
 import { Item, SceneryResource, TerrainResource, findNearestWater } from '@world';
-import { DESK, theMachine } from './computer';
+import { theMachine } from './computer';
 import {
   ORDER,
   clearOrder,
@@ -25,7 +25,7 @@ import { dropCarried } from './routines';
 import { SpeechResource, sayingOf, teachWord } from './systems/teachingSystem';
 import { nameThing, wordForSpot } from './toolActions';
 import { judge } from './training';
-import { wordText } from './vocabulary';
+import { AT_DESK, wordText } from './vocabulary';
 
 /**
  * FALAR COM ELAS, ESCREVENDO.
@@ -306,7 +306,8 @@ function answer(
   // mais perto da sua mão.
   const meant = noun >= 0 && lexicon.knows(noun) ? noun : -1;
   if (noun >= 0 && meant < 0) mutter(world, id, noun);
-  const thing = meant >= 0 ? meant : pointed(world, at, verb);
+  let thing = meant >= 0 ? meant : pointed(world, at, verb);
+  if (thing < 0 && verb !== WORD.look) thing = handiest(world, id, at);
   return act(world, id, verb, thing, at);
 }
 
@@ -317,6 +318,23 @@ function pointed(world: World, at: { x: number; y: number }, verb: number): numb
   if (verb === WORD.play) return WORD.toy;
   if (verb === WORD.come) return WORD.player;
   return wordForSpot(world, at.x, at.y, false)?.word ?? -1;
+}
+
+/** "Empurra!", sem dizer o quê nem apontar: ela empurra a primeira coisa que tiver. */
+const HANDY: readonly number[] = [WORD.toy, WORD.food, WORD.tree, WORD.rock];
+function handiest(world: World, id: number, at: { x: number; y: number }): number {
+  const here = world.store(Transform).get(id)!;
+  let best = -1;
+  let nearest = 240;
+  for (const word of HANDY) {
+    const thing = find(world, id, word, at);
+    const away = thing ? Math.hypot(thing.x - here.x, thing.y - here.y) : Infinity;
+    if (away < nearest) {
+      nearest = away;
+      best = word;
+    }
+  }
+  return best;
 }
 
 function act(
@@ -334,7 +352,8 @@ function act(
   if (verb === WORD.look) return obey(world, id, ORDER.look, to.x, to.y);
   if (verb === WORD.come) {
     if (noun === WORD.home) return obey(world, id, ORDER.home, to.x, to.y);
-    if (noun === WORD.machine) return obey(world, id, ORDER.learn, to.x, to.y + DESK);
+    if (noun === WORD.machine)
+      return obey(world, id, ORDER.learn, to.x + AT_DESK.x, to.y + AT_DESK.y);
     if (noun === WORD.player || noun < 0) return obey(world, id, ORDER.come, at.x, at.y);
     return obey(world, id, ORDER.move, to.x, to.y);
   }
@@ -359,7 +378,7 @@ function act(
     case WORD.rock:
       return obey(world, id, ORDER.shove, to.x, to.y);
     case WORD.machine:
-      return obey(world, id, ORDER.learn, to.x, to.y + DESK);
+      return obey(world, id, ORDER.learn, to.x + AT_DESK.x, to.y + AT_DESK.y);
     case WORD.friend:
     case WORD.baby:
       return obey(world, id, ORDER.meet, to.x, to.y, to.item);

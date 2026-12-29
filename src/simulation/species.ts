@@ -14,8 +14,8 @@ import {
   Words,
   spawnCreature,
 } from '@creatures';
-import { countIn } from '@world';
 import { chronicle } from './chronicle';
+import { crowding, reluctance } from './room';
 import { TOO_HARSH, chillOf } from './climate';
 
 /**
@@ -112,9 +112,6 @@ const WATERED = 0.55;
 const HEALTHY = 0.8;
 const CALM = 0.3;
 const CONTENT = 0.45;
-
-/** Teto de população num mundo 1000×1000, o mesmo que vale para os casais. */
-const MAX_POPULATION_BASE = 60;
 
 /**
  * O GARGALO — quantos sobreviventes ainda são uma espécie.
@@ -227,7 +224,7 @@ export const buddingSystem: System = {
     if (species.phase !== PHASE.budding) return;
     // O jardim tem tamanho. Sem teto, a duplicação é exponencial e o mundo
     // vira um formigueiro antes de a espécie chegar a evoluir.
-    if (creatures.size >= countIn(MAX_POPULATION_BASE, world.config, 24)) return;
+    if (crowding(world) >= 1) return;
 
     // ---- O BROTAMENTO ---------------------------------------------------
     const budding = world.store(Budding);
@@ -322,7 +319,7 @@ export const buddingSystem: System = {
       needs.hunger = clamp01(needs.hunger + 0.3);
       needs.energy = clamp01(needs.energy - 0.35);
       state.progress = 0;
-      state.cooldown = BUD_REST;
+      state.cooldown = BUD_REST * reluctance(world);
 
       species.buds += 1;
       chronicle(

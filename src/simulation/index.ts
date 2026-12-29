@@ -132,12 +132,24 @@ export type { Utterance, LessonReply } from './systems/teachingSystem';
 export { computerSystem, computerView, pressKey, theMachine, toggleAuto } from './computer';
 export type { ComputerView, Key, PupilView } from './computer';
 export {
+  AT_DESK,
   ClassroomResource,
   WORD_LENGTH,
   createClassroom,
   renameWord,
   wordText,
 } from './vocabulary';
+export { MomentsResource, moment } from './moments';
+export type { Moment, MomentKind } from './moments';
+export {
+  BeginningResource,
+  STEPS,
+  beginningOf,
+  createBeginning,
+  did,
+  endBeginning,
+} from './beginning';
+export type { BeginningView, Step } from './beginning';
 export { parse, speakTo, vocabularyOf } from './commands';
 export type { Answer, Heard, Reply } from './commands';
 export { tongueSystem, tongueOf, sayingFor, utter } from './systems/tongueSystem';

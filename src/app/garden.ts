@@ -49,7 +49,10 @@ import {
   sagaSystem,
   searchSystem,
   socialSystem,
+  BeginningResource,
   ClassroomResource,
+  MomentsResource,
+  createBeginning,
   computerSystem,
   createClassroom,
   teachingSystem,
@@ -130,6 +133,8 @@ export function createGarden(seed: number): Garden {
   world.setResource(DeathsResource, []);
   world.setResource(SpeechResource, []);
   world.setResource(ClassroomResource, createClassroom());
+  world.setResource(BeginningResource, createBeginning());
+  world.setResource(MomentsResource, []);
   world.setResource(SpeechwaysResource, createSpeechways());
   world.setResource(DictionaryResource, createDictionary());
   world.setResource(ForcesResource, createForces());
@@ -213,9 +218,15 @@ export function createGarden(seed: number): Garden {
 
 /**
  * O que não se guarda: o cérebro é código, os dois índices são refeitos a cada
- * passo, e barulho é do instante.
+ * passo, e barulho e cartaz são do instante.
  */
-const REMADE = [BrainResource, FoodIndexResource, CreatureIndexResource, NoisesResource];
+const REMADE = [
+  BrainResource,
+  FoodIndexResource,
+  CreatureIndexResource,
+  NoisesResource,
+  MomentsResource,
+];
 
 /** O jardim em dados. Aponta para o mundo VIVO: entregue ao banco na hora. */
 export const packGarden = (world: World): GardenRecord => pack(world, REMADE);

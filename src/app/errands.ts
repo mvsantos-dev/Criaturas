@@ -1,7 +1,7 @@
 import { VARIANT, Item, SceneryResource, type ItemKind } from '@world';
 import { Identity } from '@creatures';
 import { Transform, type World } from '@engine';
-import { ORDER, findComputer, type OrderKind } from '@simulation';
+import { AT_DESK, ORDER, findComputer, type OrderKind } from '@simulation';
 import type { UnderHand } from '@rendering';
 
 /**
@@ -85,7 +85,13 @@ export function errandAt(world: World, under: UnderHand, who: number): Errand | 
       const machine = world.getResource(SceneryResource)[id];
       if (!machine) return null;
       // Diante da tela, não em cima dela: quem estuda fica na casa da frente.
-      return { kind: ORDER.learn, item: -1, x: machine.x, y: machine.y + 26, text: 'estudar' };
+      return {
+        kind: ORDER.learn,
+        item: -1,
+        x: machine.x + AT_DESK.x,
+        y: machine.y + AT_DESK.y,
+        text: 'estudar',
+      };
     }
     case 'water':
       return none(ORDER.drink, 'beber aqui');
@@ -117,7 +123,13 @@ export function panelErrand(world: World, who: number, key: PanelOrder): Errand 
   if (order.kind === ORDER.learn) {
     const machine = findComputer(world.getResource(SceneryResource));
     if (!machine) return null;
-    return { kind: order.kind, item: -1, x: machine.x, y: machine.y + 26, text: order.text };
+    return {
+      kind: order.kind,
+      item: -1,
+      x: machine.x + AT_DESK.x,
+      y: machine.y + AT_DESK.y,
+      text: order.text,
+    };
   }
   return { kind: order.kind, item: -1, x: here.x, y: here.y, text: order.text };
 }

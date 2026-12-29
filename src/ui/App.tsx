@@ -1,5 +1,6 @@
 import { SimulationCanvas } from './components/SimulationCanvas';
 import { CreatureCard } from './components/CreatureCard';
+import { Beginning } from './components/Beginning';
 import { Companion } from './components/Companion';
 import { Computer } from './components/Computer';
 import { Minimap } from './components/Minimap';
@@ -8,6 +9,7 @@ import { ToolBelt } from './components/ToolBelt';
 import { PowerBar } from './components/PowerBar';
 import { Pleas } from './components/Pleas';
 import { HandHint } from './components/HandHint';
+import { Moments } from './components/Moments';
 import { SpeechBox } from './components/SpeechBox';
 import { SoundButton } from './components/SoundButton';
 import { TimeControl } from './components/TimeControl';
@@ -43,6 +45,8 @@ export function App({ mountCanvas }: AppProps) {
       <Pleas />
       <Computer />
       <SpeechBox />
+      <Beginning />
+      <Moments />
       <HandHint />
     </div>
   );

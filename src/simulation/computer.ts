@@ -15,9 +15,9 @@ import { SceneryResource, makeNoise, type SceneryPiece } from '@world';
 import { Company } from './company';
 import { inTheCage } from './captivity';
 import { orderOf } from './orders';
-import { pleaOf } from './pleas';
+import { PLEA, Plea, pleaOf } from './pleas';
 import { SpeechResource, canLearn, findComputer, teachWord } from './systems/teachingSystem';
-import { ClassroomResource, wordText } from './vocabulary';
+import { AT_DESK, ClassroomResource, wordText } from './vocabulary';
 
 /**
  * O COMPUTADOR.
@@ -46,10 +46,10 @@ import { ClassroomResource, wordText } from './vocabulary';
 const SCREEN_RANGE = 78;
 /** De que perto se alcança um botão. */
 const BUTTON_RANGE = 48;
-/** Onde quem estuda fica. */
-export const DESK = 26;
 /** Até onde o barulho de um botão seu chama alguém. */
 const CALLS = 260;
+/** E até onde se procura uma aluna, quando ninguém perto veio. */
+const SOMEONE = 900;
 /** Quanto a tela fica acesa depois de um botão. */
 const LIT = 7;
 /** A máquina ainda está falando: apertar de novo não adianta. */
@@ -150,35 +150,61 @@ function pronounce(world: World, machine: SceneryPiece, asked: boolean): boolean
 
 /** O barulho do botão chama quem está à toa por ali. */
 function summon(world: World, machine: SceneryPiece): void {
+  let here = 0;
+  let nearest = -1;
+  let away = SOMEONE;
   world.store(Creature).forEach((_tag, id) => {
-    const here = world.store(Transform).get(id);
+    const spot = world.store(Transform).get(id);
     const mind = world.store(Mind).get(id);
     const needs = world.store(Needs).get(id);
     const emotions = world.store(Emotions).get(id);
-    if (!here || !mind || !needs || !emotions || !canLearn(needs, emotions, mind)) return;
-    if (Math.hypot(here.x - machine.x, here.y - machine.y) > CALLS) return;
-    mind.attention = Math.max(mind.attention, 1.2);
+    if (!spot || !mind || !needs || !emotions || !canLearn(needs, emotions, mind)) return;
+    const distance = Math.hypot(spot.x - machine.x, spot.y - machine.y);
+    if (distance > SOMEONE) return;
     if (mind.intent === 'study') {
       // Já está aqui, e você continua ensinando: ela fica.
       mind.commitment = Math.max(mind.commitment, 6);
+      here += 1;
       return;
     }
     if (busy(world, id)) return;
+    if (distance < away) {
+      away = distance;
+      nearest = id;
+    }
+    if (distance > CALLS) return;
+    mind.attention = Math.max(mind.attention, 1.2);
     const curious = (world.store(Personality).get(id)?.curiosity ?? 0.5) + emotions.curiosity;
     if (!world.rng.chance(0.25 + curious * 0.35)) return;
-    mind.intent = 'study';
-    mind.targetEntity = -1;
-    mind.targetX = machine.x + world.rng.range(-16, 16);
-    mind.targetY = machine.y + DESK;
-    mind.commitment = 9;
-    mind.pause = 0.25;
+    come(world, id, machine);
+    here += 1;
   });
+  // Ninguém? Então a que está mais perto vem, de onde estiver. Num jardim de uma
+  // criatura só, apertar um botão e nada acontecer parecia defeito.
+  if (here === 0 && nearest >= 0) come(world, nearest, machine);
 }
+
+function come(world: World, id: number, machine: SceneryPiece): void {
+  const mind = world.store(Mind).get(id)!;
+  const spot = world.store(Transform).get(id)!;
+  const away = Math.hypot(spot.x - machine.x, spot.y - machine.y);
+  // Pedia companhia, e você chamou: era isso.
+  if (world.hasComponent(Plea)) world.store(Plea).remove(id);
+  mind.intent = 'study';
+  mind.targetEntity = -1;
+  mind.targetX = machine.x + AT_DESK.x + world.rng.range(-14, 14);
+  mind.targetY = machine.y + AT_DESK.y;
+  mind.commitment = Math.max(9, away / 24);
+  mind.pause = 0.25;
+}
+
+/** O que ela larga para vir: queria brincar, queria companhia, trazia um presente. */
+const IDLE_PLEAS: ReadonlySet<number> = new Set([PLEA.none, PLEA.play, PLEA.company, PLEA.thanks]);
 
 const busy = (world: World, id: number): boolean =>
   inTheCage(world, id) ||
   orderOf(world, id) !== 0 ||
-  pleaOf(world, id) !== 0 ||
+  !IDLE_PLEAS.has(pleaOf(world, id)) ||
   (world.hasComponent(Company) && world.store(Company).has(id)) ||
   (world.hasComponent(Carried) && world.store(Carried).has(id));
 

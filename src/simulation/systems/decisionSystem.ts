@@ -31,6 +31,7 @@ import {
   findNearestWater,
 } from '@world';
 import { solids } from '../solids';
+import { AT_DESK } from '../vocabulary';
 import { FoodIndexResource } from '../foodIndex';
 import { CreatureIndexResource } from '../creatureIndex';
 import { BrainResource } from '../brainResource';
@@ -794,7 +795,7 @@ function nearestComputer(
     const distance = Math.hypot(piece.x - x, piece.y - y);
     // Fica a uma casa de distância da tela, do lado de baixo: é de lá que ela
     // enxerga o que está escrito, e é lá que o jogador a vê parada olhando.
-    return distance <= vision ? { x: piece.x, y: piece.y + 22, distance } : null;
+    return distance <= vision ? { x: piece.x + AT_DESK.x, y: piece.y + AT_DESK.y, distance } : null;
   }
   return null;
 }

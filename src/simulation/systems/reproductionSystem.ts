@@ -14,16 +14,14 @@ import {
   Words,
   spawnCreature,
 } from '@creatures';
-import { countIn } from '@world';
 import { isBaby } from '../age';
 import { chronicle } from '../chronicle';
+import { crowding, reluctance } from '../room';
 
 const MATING_COOLDOWN = 90;
 const MATE_REACH = 16;
 /** Fração das lembranças dos pais que o filhote absorve (aprendizado por observação). */
 const CULTURAL_INHERITANCE = 0.45;
-/** Teto de população num mundo 1000×1000 — o jardim tem limite de espaço. */
-const MAX_POPULATION_BASE = 60;
 
 interface Birth {
   x: number;
@@ -50,7 +48,8 @@ export const reproductionSystem: System = {
   name: 'reproduction',
   update(world, _dt) {
     const creatures = world.store(Creature);
-    if (creatures.size >= countIn(MAX_POPULATION_BASE, world.config, 24)) return;
+    if (crowding(world) >= 1) return;
+    const rest = MATING_COOLDOWN * reluctance(world);
 
     const transforms = world.store(Transform);
     const bios = world.store(Bio);
@@ -104,8 +103,8 @@ export const reproductionSystem: System = {
 
       mated.add(entity);
       mated.add(partner);
-      bioA.matingCooldown = MATING_COOLDOWN;
-      bioB.matingCooldown = MATING_COOLDOWN;
+      bioA.matingCooldown = rest;
+      bioB.matingCooldown = rest;
 
       const lineageA = lineages.get(entity);
       const lineageB = lineages.get(partner);

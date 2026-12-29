@@ -1210,6 +1210,176 @@ body {
   left: calc(14px + var(--mark) + 12px);
 }
 
+/* --- OS PRIMEIROS PASSOS ---------------------------------------------------- */
+.first {
+  position: fixed;
+  left: 50%;
+  bottom: calc(clamp(38px, 5vmin, 68px) + 46px);
+  transform: translateX(-50%);
+  z-index: 13;
+  display: grid;
+  gap: 9px;
+  justify-items: center;
+  width: min(430px, calc(100vw - 20px));
+  padding: 12px 16px 13px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.45;
+  text-align: center;
+  box-shadow:
+    var(--frame),
+    0 10px 24px rgba(20, 14, 10, 0.32);
+}
+
+.first p {
+  margin: 0;
+  text-wrap: balance;
+}
+
+.first--name {
+  gap: 7px;
+  padding: 16px 20px 18px;
+}
+
+.first--name b {
+  font-size: 18px;
+}
+
+.first--name label {
+  color: var(--ink-soft);
+}
+
+.first--name input {
+  width: min(270px, 100%);
+  padding: 6px 10px 7px;
+  border: none;
+  outline: none;
+  background: #fffdf5;
+  color: var(--ink);
+  font: inherit;
+  font-size: 22px;
+  font-weight: 800;
+  text-align: center;
+  box-shadow: inset 0 0 0 2px var(--leaf-deep);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.first .pixbtn--word {
+  min-height: 40px;
+  background: var(--leaf);
+}
+
+.first .pixbtn--word:hover {
+  background: #bfe08f;
+}
+
+.first__refused {
+  color: var(--rust);
+  font-size: 13px;
+}
+
+.first__dots {
+  display: flex;
+  gap: 6px;
+}
+
+.first__dots i {
+  width: 18px;
+  height: 6px;
+  background: #ddcda8;
+}
+
+.first__dots .done {
+  background: var(--leaf-deep);
+}
+
+.first__dots .here {
+  background: #f0b93a;
+}
+
+.first__acts {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.first__skip {
+  min-height: 40px;
+  padding: 0 6px;
+  border: none;
+  background: none;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* --- O CARTAZ -------------------------------------------------------------- */
+.moment {
+  position: fixed;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 19;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: max-content;
+  max-width: min(460px, calc(100vw - 24px));
+  padding: 10px 20px 10px 12px;
+  border: none;
+  background: #2b2140;
+  color: #efe6ff;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.35;
+  text-align: left;
+  box-shadow:
+    0 0 0 3px #f0c04a,
+    0 0 0 6px #4a2c22,
+    0 14px 34px rgba(20, 10, 30, 0.45);
+  cursor: pointer;
+  animation: moment-in 0.32s ease-out;
+}
+
+.moment b {
+  display: block;
+  color: #ffd98a;
+  font-size: 19px;
+}
+
+.moment .still {
+  width: 64px;
+  height: 64px;
+}
+
+.moment--danger {
+  background: #3a1a22;
+}
+
+/* Com a máquina aberta, o cartaz desce: em cima está o que se está usando. */
+.app:has(.pc) .moment {
+  top: auto;
+  bottom: calc(clamp(38px, 5vmin, 68px) + 46px);
+}
+
+@keyframes moment-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -24px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moment {
+    animation: none;
+  }
+}
+
 /* --- O COMPUTADOR ---------------------------------------------------------
    Bege, com a tela verde funda e os botões de símbolo vermelho: o computador de
    Creatures. Fica em cima, no meio, porque embaixo está o que interessa — a cara de
@@ -1422,8 +1592,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  width: 208px;
-  max-height: 324px;
+  width: 226px;
+  max-height: 440px;
   overflow: hidden;
 }
 
@@ -1433,6 +1603,20 @@ body {
   background: var(--paper);
   line-height: 1.4;
   box-shadow: var(--frame);
+}
+
+.pc__class .first {
+  position: static;
+  width: auto;
+  padding: 9px 11px 6px;
+  font-size: 13px;
+  transform: none;
+}
+
+.pc__class .first__acts {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px 12px;
 }
 
 .pupil {
@@ -1626,6 +1810,16 @@ body {
     gap: 9px;
     transform: none;
     z-index: 17;
+  }
+
+  .first {
+    bottom: calc(var(--mark) + var(--gear) + 46px + env(safe-area-inset-bottom, 0px));
+    z-index: 16;
+  }
+
+  /* O painel dela e o cartão disputam o mesmo pé de tela: ele espera. */
+  .app:has(.companion) .first {
+    display: none;
   }
 
   /* Na frente da máquina não se segura mais nada: o cinto sai do caminho. */

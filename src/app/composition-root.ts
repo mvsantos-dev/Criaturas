@@ -44,7 +44,13 @@ import {
   tileRowOf,
 } from '@core';
 import {
+  MomentsResource,
+  STEPS,
+  beginningOf,
   callAttention,
+  did,
+  endBeginning,
+  personOf,
   theMachine,
   wordText,
   grabItem,
@@ -594,6 +600,7 @@ export function createApp(
     signal: (kind, id) => signal(kind, id),
     note,
     speakUp,
+    onObeyed: () => did(world, 'talk'),
     onRenamed: () => {
       paletteSignature = '';
       void archive?.keep();
@@ -687,6 +694,8 @@ export function createApp(
       pushSelected();
       pushPleas();
       desk.refresh(STATS_INTERVAL_FRAMES / 60);
+      pushBeginning();
+      pushMoments();
       emitAmbientSignals();
       pushChronicle();
       pushMap();
@@ -694,6 +703,33 @@ export function createApp(
       hearThePlace();
       if (state.tool === POWER.voice) pushVoice();
     }
+  };
+
+  /** O próximo passo de quem acabou de chegar. */
+  let beginningSignature = '';
+  const pushBeginning = (): void => {
+    const view = beginningOf(world);
+    const signature = view ? `${view.step}|${view.who}|${view.name}|${view.egg}` : '';
+    if (signature === beginningSignature) return;
+    beginningSignature = signature;
+    store.getState().setBeginning(view && { ...view, of: STEPS.length });
+  };
+
+  /** Os cartazes do que acabou de acontecer pela primeira vez. */
+  let momentKey = 0;
+  const pushMoments = (): void => {
+    const fresh = world.getResource(MomentsResource);
+    if (fresh.length === 0) return;
+    store.getState().addMoments(
+      fresh.map((one) => {
+        const look = world.store(Appearance).get(one.who)?.look;
+        const bio = world.store(Bio).get(one.who);
+        momentKey += 1;
+        return { ...one, key: momentKey, ...(look && bio ? { look, stage: lifeStage(bio) } : {}) };
+      }),
+    );
+    fresh.length = 0;
+    sounds.effect('unlock');
   };
 
   /** Quantas bolas, pedras e presentes já estão lá fora — só quando muda. */
@@ -931,9 +967,10 @@ export function createApp(
             // A recusa tem sinal próprio: virar a cara não é o mesmo que o
             // jardim estar cheio. Um coração partido seria melhor; por ora, a
             // raiva diz "não" sem dizer "deu erro".
-            ((r) => (r === 'given' ? 'star' : r === 'refused' ? 'anger' : 'question'))(
-              feedCreature(world, id),
-            ),
+            ((r) => {
+              if (r === 'given') did(world, 'feed');
+              return r === 'given' ? 'star' : r === 'refused' ? 'anger' : 'question';
+            })(feedCreature(world, id)),
             fx,
             fy - 14,
           );
@@ -1058,6 +1095,7 @@ export function createApp(
         signal('star', creatureId);
         // Carinho logo depois de uma coisa diz "isso". É assim que se ensina.
         const lesson = judge(world, creatureId, 1);
+        if (lesson) did(world, 'praise');
         if (lesson) note(creatureId, `aprendeu: ${lesson.text} é bom`);
         // Derretida de carinho, ela está olhando para você — e é a única hora
         // em que "você" é uma palavra que ela pode aprender por associação:
@@ -1099,6 +1137,7 @@ export function createApp(
       onObserve: (creatureId) => observeCreature(world, creatureId),
       onOffer: (itemId, creatureId) => {
         if (offerItem(world, itemId, creatureId)) {
+          did(world, 'feed');
           signal('heart', creatureId);
           pushSelected();
         }
@@ -1415,11 +1454,32 @@ export function createApp(
     },
     pressKey: desk.pressKey,
     toggleScreen: desk.toggleScreen,
+    openComputer: desk.sitDown,
     leaveComputer: desk.leaveComputer,
     renameWord: desk.renameWord,
     speak: desk.speak,
     openSpeech: desk.openSpeech,
     confirmNaming: (yes) => desk.confirmNaming(yes),
+    christen: (id, name) => {
+      const identity = world.store(Identity).get(id);
+      if (!identity || name.trim() === '') return false;
+      if (name.trim() !== identity.name && !renameCreature(world, id, name)) return false;
+      // Batizada com o nome que já tinha também é batizada.
+      const person = personOf(world, id);
+      if (person) person.named = true;
+      did(world, 'name');
+      // Chamada pelo nome, ela sai.
+      hatchNow(world, id);
+      sounds.effect('unlock');
+      chronicle(world, 'batismo', `Você deu o nome de ${identity.name} à primeira criatura`, true);
+      keepNow();
+      pushBeginning();
+      return true;
+    },
+    skipBeginning: () => {
+      endBeginning(world);
+      pushBeginning();
+    },
   });
 
   /**

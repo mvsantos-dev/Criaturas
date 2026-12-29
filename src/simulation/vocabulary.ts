@@ -55,3 +55,11 @@ export function renameWord(world: World, word: number, wanted: string): boolean 
   world.store(Words).forEach((lexicon) => lexicon.blur(word, RELEARN));
   return true;
 }
+
+/**
+ * ONDE SE FICA PARA LER A TELA: na frente do teclado.
+ *
+ * O jardim é visto de quina, então "na frente" é para baixo e um pouco para a esquerda
+ * na sua tela. Antes era ao lado, e a aluna assistia à aula por trás do monitor.
+ */
+export const AT_DESK = { x: 12, y: 32 } as const;

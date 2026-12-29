@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { PICTURE_HEIGHT, PICTURE_WIDTH, pictogram } from '@core';
 import { useUiStore, type ComputerCard } from '../store/simulationStore';
 import { StillPortrait } from '../portrait/LivePortrait';
+import { Beginning } from './Beginning';
 import { PixelIcon } from './PixelIcon';
 
 /**
@@ -129,6 +130,7 @@ function Open({ machine }: { machine: ComputerCard }) {
       </div>
 
       <div className="pc__class">
+        <Beginning beside />
         {machine.pupils.length === 0 ? (
           <p className="pc__empty">
             Ninguém na frente da tela. Aperte um botão: o barulho chama quem está por perto.
