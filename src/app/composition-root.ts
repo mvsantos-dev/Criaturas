@@ -94,8 +94,8 @@ export interface AppInstance {
 export interface Archive {
   /** Qual deles está aberto. */
   readonly current: string;
-  /** `false` quando outra aba já está cuidando deste jardim. */
-  readonly ready: Promise<boolean>;
+  /** Outra aba já está cuidando deste jardim: aqui nada é guardado. */
+  readonly visiting: boolean;
   keep(): Promise<void>;
   list(): Promise<GardenCover[]>;
   open(id: string): Promise<void>;
@@ -111,8 +111,14 @@ export interface AppOptions {
   away: number | null;
 }
 
-/** De quanto em quanto tempo o jardim é guardado, em milissegundos. */
-const KEEP_EVERY = 20_000;
+/**
+ * De quanto em quanto tempo o jardim é guardado, em milissegundos.
+ *
+ * Também se guarda na saída, mas não dá para CONTAR com isso: uma gravação deste
+ * tamanho às vezes morre junto com a página. Este intervalo é o máximo que se
+ * perde quando isso acontece.
+ */
+const KEEP_EVERY = 10_000;
 /** Menos que isto não é uma ausência, é uma página recarregada. */
 const MISSED_YOU = 120;
 /** O quanto alguém precisa gostar de você para ser quem te recebe. */
@@ -1026,6 +1032,8 @@ export function createApp(
       .setGardens(covers.map((cover) => ({ ...cover, current: cover.id === archive.current })));
   };
   const keepNow = (): void => void archive?.keep();
+  // E já na chegada, para a primeira visita ter para onde voltar.
+  keepNow();
   const keepTimer = window.setInterval(keepNow, KEEP_EVERY);
   // Fechar a aba no celular não avisa: quem avisa é ela ter saído de vista.
   const onHide = (): void => {
@@ -1033,7 +1041,7 @@ export function createApp(
   };
   document.addEventListener('visibilitychange', onHide);
   window.addEventListener('pagehide', keepNow);
-  void archive?.ready.then((mine) => store.getState().setVisiting(!mine));
+  store.getState().setVisiting(archive?.visiting ?? false);
 
   store.getState().setActions({
     select: visit,

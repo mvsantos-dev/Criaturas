@@ -63,11 +63,15 @@ export async function openShelf(): Promise<Shelf | null> {
         // copia o mundo, e um passo da simulação no meio daria um jardim com
         // metade de um instante e metade do seguinte.
         const tx = db.transaction(['covers', 'gardens'], 'readwrite');
-        await Promise.all([
+        const written = [
           tx.objectStore('gardens').put(record, cover.id),
           tx.objectStore('covers').put(cover),
           tx.done,
-        ]);
+        ];
+        // Fecha já, sem esperar resposta. A hora em que mais se guarda é a de a
+        // página ir embora, e uma transação aberta morre com ela.
+        tx.commit();
+        await Promise.all(written);
       },
       async touch(id, now) {
         const cover = await db.get('covers', id);

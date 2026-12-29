@@ -6,7 +6,7 @@ import { createApp, type AppInstance, type Archive } from './composition-root';
 import { WORLD_SEED, createGarden, packGarden, reopenGarden, type Garden } from './garden';
 
 /** Quanto se espera a outra aba soltar o jardim. Recarregar a página leva um instante. */
-const LOCK_WAIT = 2000;
+const LOCK_WAIT = 1500;
 
 /**
  * ABRIR O JOGO É VOLTAR.
@@ -28,13 +28,38 @@ export async function startApp(rootElement: HTMLElement): Promise<AppInstance> {
     });
   }
 
+  // A tranca ANTES da estante. Numa página recarregada, a anterior ainda pode
+  // estar gravando; quem lesse sem esperar por ela acharia a estante de antes — e
+  // na primeira visita isso queria dizer um jardim novo no lugar do seu.
+  const mine = await claim();
   const shelf = await openShelf();
   const last = shelf ? await latest(shelf) : null;
   const garden = last?.garden ?? createGarden(WORLD_SEED);
   return createApp(rootElement, {
     garden,
-    archive: shelf && createArchive(shelf, garden.world, last?.id ?? newId()),
+    archive: shelf && createArchive(shelf, garden.world, last?.id ?? newId(), !mine),
     away: last ? (Date.now() - last.touched) / 1000 : null,
+  });
+}
+
+/**
+ * DUAS ABAS, UM JARDIM.
+ *
+ * Se as duas guardassem, a que ficou esquecida no fundo escreveria por cima da
+ * que você está jogando. Quem chegou primeiro guarda; a outra, que recebe
+ * `false`, fica de visita e avisa.
+ */
+function claim(): Promise<boolean> {
+  // Sem a tranca (navegador antigo) não há como saber: assume que é a única.
+  if (!navigator.locks) return Promise.resolve(true);
+  return new Promise((settle) => {
+    navigator.locks
+      .request('criaturas', { signal: AbortSignal.timeout(LOCK_WAIT) }, () => {
+        settle(true);
+        // Uma promessa que não termina: a tranca é da aba até ela fechar.
+        return new Promise(() => {});
+      })
+      .catch(() => settle(false));
   });
 }
 
@@ -85,29 +110,10 @@ function coverOf(world: World, id: string): GardenCover {
   };
 }
 
-function createArchive(shelf: Shelf, world: World, id: string): Archive {
-  // DUAS ABAS, UM JARDIM. Se as duas guardassem, a que ficou esquecida no fundo
-  // escreveria por cima da que você está jogando. Quem chegou primeiro guarda; a
-  // outra avisa que está só de visita.
-  let mine = false;
+function createArchive(shelf: Shelf, world: World, id: string, visiting: boolean): Archive {
   let closing = false;
-  const ready = navigator.locks
-    ? new Promise<boolean>((settle) => {
-        navigator.locks
-          .request('criaturas', { signal: AbortSignal.timeout(LOCK_WAIT) }, () => {
-            settle(true);
-            // Uma promessa que não termina: a tranca é da aba até ela fechar.
-            return new Promise(() => {});
-          })
-          .catch(() => settle(false));
-      })
-    : Promise.resolve(true);
-  void ready.then((got) => {
-    mine = got;
-  });
-
   const keep = async (): Promise<void> => {
-    if (!mine || closing) return;
+    if (visiting || closing) return;
     try {
       await shelf.keep(coverOf(world, id), packGarden(world));
     } catch (error) {
@@ -124,7 +130,7 @@ function createArchive(shelf: Shelf, world: World, id: string): Archive {
 
   return {
     current: id,
-    ready,
+    visiting,
     keep,
     list: () => readable(shelf),
     open: (other) => leaveTo(() => shelf.touch(other, Date.now() + 1)),
