@@ -60,3 +60,4 @@ export type { Intent, Mood } from './minds';
 export type { MemoryRecord, MemorySubject, MemoryTrace, Episode, EpisodeInput } from './memory';
 export { FEEL_ART, FEEL_INK, FEEL_NAMES } from './feels';
 export type { Feel } from './feels';
+export * from './chemistry';

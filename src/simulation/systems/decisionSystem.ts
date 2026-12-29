@@ -44,7 +44,8 @@ import { LineagesResource, likeness } from '../lineages';
 
 /** A experiência de quem ainda não tem componente de experiência: nenhuma. */
 const VAZIO: readonly number[] = [];
-import { growthScale, isBaby } from '../age';
+import { agePace, growthScale, isBaby } from '../age';
+import { bloodPace } from '../bloodCard';
 
 const candidates: number[] = [];
 const perceivedCreatures: PerceivedCreature[] = [];
@@ -743,7 +744,14 @@ export const decisionSystem: System = {
       // `growthScale` já existia e já dizia isto: um recém-nascido é 55% do
       // tamanho adulto e vai crescendo. O corpo pequeno já usava a conta; as
       // pernas não. Agora usam.
-      const speed = attributes.speed * growthScale(bio) * haste * tired * limp;
+      const speed =
+        attributes.speed *
+        growthScale(bio) *
+        agePace(bio) *
+        bloodPace(world, entity) *
+        haste *
+        tired *
+        limp;
       velocity.x = (dx / distance) * speed;
       velocity.y = (dy / distance) * speed;
     });

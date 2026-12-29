@@ -41,6 +41,14 @@ import {
   craftSystem,
   companySystem,
   machineSystem,
+  partingSystem,
+  Blood,
+  Herb,
+  HerbTrip,
+  bloodSystem,
+  herbSystem,
+  PouchResource,
+  createPouch,
   letGoOfMachines,
   regionSystem,
   RegionsResource,
@@ -139,6 +147,11 @@ export function createGarden(seed: number): Garden {
     near: { x: WORLD_CONFIG.width / 2 + 45, y: WORLD_CONFIG.height / 2 + 45, radius: 70 },
   });
   world.setResource(BrainResource, createUtilityBrain());
+  // O sangue só existe onde ele corre: num jardim sem o sistema dele, um veneno
+  // engolido ficaria para sempre.
+  world.register(Blood);
+  world.register(Herb);
+  world.register(HerbTrip);
   world.setResource(PlayerResource, { x: 0, y: 0, present: false });
   world.setResource(DeathsResource, []);
   world.setResource(SpeechResource, []);
@@ -158,6 +171,7 @@ export function createGarden(seed: number): Garden {
   world.setResource(RegistryResource, createRegistry());
   world.setResource(DiscoveriesResource, createDiscoveries());
   world.setResource(RegionsResource, createRegions());
+  world.setResource(PouchResource, createPouch());
   world.setResource(LineagesResource, createLineages());
   world.setResource(WatchedResource, createWatched());
   world.setResource(SpeciesResource, {
@@ -200,6 +214,10 @@ export function createGarden(seed: number): Garden {
     .add(companySystem)
     // As máquinas: quem está com sede, com frio ou sem nada para fazer.
     .add(machineSystem)
+    // Doente, procura a folha que conhece — ou prova uma que não conhece.
+    .add(herbSystem)
+    // Quem está no fim da vida se deita, e quem gosta dela vem.
+    .add(partingSystem)
     // Presa, ou puxando a pedra: isto manda mais que qualquer historinha.
     .add(captivitySystem)
     // E a fera manda mais que tudo.
@@ -210,6 +228,8 @@ export function createGarden(seed: number): Garden {
     .add(actionSystem)
     .add(reproductionSystem)
     .add(buddingSystem)
+    // O sangue primeiro: é ele quem cobra, e o corpo é quem paga.
+    .add(bloodSystem)
     .add(metabolismSystem)
     .add(climateSystem)
     .add(confinementSystem)

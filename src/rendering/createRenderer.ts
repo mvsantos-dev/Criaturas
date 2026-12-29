@@ -3,6 +3,7 @@ import {
   ANCESTRAL_LOOK,
   BIOME,
   BUSH,
+  HERB_H,
   MACHINE_H,
   MACHINE_W,
   EGG_CRACK_AT,
@@ -46,7 +47,8 @@ import {
 } from './ground/paintGround';
 import { PowerFx, type Burst, type ForcesView } from './effects/powerFx';
 import { Mist } from './effects/mist';
-import { Standing, type BeastView, type MachineView } from './effects/standing';
+import { Standing, type BeastView, type HerbSprite, type MachineView } from './effects/standing';
+import { HERB_PIXEL, herbTextures } from './textures/herbs';
 import { MACHINE_PIXEL, machineTextures } from './textures/machines';
 import { bodyMotion } from './creature/motion';
 import { paintCloud, paintSkyBands } from './ground/paintSky';
@@ -94,6 +96,8 @@ export interface FrameInput {
   beast?: BeastView | null;
   /** As máquinas de pé no jardim. */
   machines?: readonly MachineView[];
+  /** Os pés de erva. */
+  herbs?: readonly HerbSprite[];
   /** Por bioma, o quanto a névoa já saiu; sem isto não há névoa. */
   lifted?: readonly number[] | undefined;
   /** A palavra que o computador mostra, do jeito que se diz neste jardim. */
@@ -766,6 +770,7 @@ export function createRenderer(options: RendererOptions): Renderer {
   let standing: Standing | null = null;
   let mist: Mist | null = null;
   let lastMachines: readonly MachineView[] = [];
+  let lastHerbs: readonly HerbSprite[] = [];
   const calm =
     typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let powerG: Graphics | null = null;
@@ -1107,6 +1112,15 @@ export function createRenderer(options: RendererOptions): Renderer {
         best = ids[i]!;
       }
     }
+    // A erva é fina, e o dedo não: um pouco de folga para os lados.
+    for (const one of lastHerbs) {
+      if (!insideSprite(worldX, worldY, one.x, one.y, 11, HERB_H * HERB_PIXEL, 5, 1)) continue;
+      const depth = isoDepth(one.x, one.y);
+      if (depth > bestDepth) {
+        bestDepth = depth;
+        best = one.id;
+      }
+    }
     // As máquinas se pegam do mesmo jeito; o desenho inteiro é alvo, e não só o pé.
     for (const one of lastMachines) {
       const wide = MACHINE_W * MACHINE_PIXEL * 0.42;
@@ -1323,7 +1337,9 @@ export function createRenderer(options: RendererOptions): Renderer {
       x = all.x[i]! + foot;
       y = all.y[i]! + foot;
     } else if (target.kind === 'item') {
-      const machine = lastMachines.find((one) => one.id === target.id);
+      const machine =
+        lastMachines.find((one) => one.id === target.id) ??
+        lastHerbs.find((one) => one.id === target.id);
       const at = lastItemIds?.indexOf(target.id) ?? -1;
       if (machine) {
         x = machine.x;
@@ -1742,6 +1758,7 @@ export function createRenderer(options: RendererOptions): Renderer {
         ...icons,
         ...makePowerTextures(),
         ...[...machineTextures().values()].map((frames) => frames[0]!),
+        ...[...herbTextures().values()].map((one) => one.ripe),
       ];
       for (const [variant, icon] of Object.entries(ICON_FOR_VARIANT)) {
         const texture = icons[icon];
@@ -2438,6 +2455,7 @@ export function createRenderer(options: RendererOptions): Renderer {
       lastItems = input.items;
       lastItemIds = input.itemIds;
       lastMachines = input.machines ?? [];
+      lastHerbs = input.herbs ?? [];
 
       const now = performance.now();
       const dt = lastTime === 0 ? 0 : Math.min((now - lastTime) / 1000, 0.1);
@@ -3047,6 +3065,7 @@ export function createRenderer(options: RendererOptions): Renderer {
         }
       }
       standing?.forgetRiders();
+      for (const one of lastHerbs) standing?.herb(one);
       for (const one of lastMachines) standing?.machine(one, elapsed);
       mist?.update(input.lifted, input.creatures, input.darkness, dt, elapsed);
       standing?.beast(input.beast, input.alpha, dt, elapsed);

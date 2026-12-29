@@ -11,6 +11,7 @@ import { PowerBar } from './components/PowerBar';
 import { Pleas } from './components/Pleas';
 import { HandHint } from './components/HandHint';
 import { Nest } from './components/Nest';
+import { Pouch } from './components/Pouch';
 import { Return } from './components/Return';
 import { Moments } from './components/Moments';
 import { SpeechBox } from './components/SpeechBox';
@@ -53,6 +54,7 @@ export function App({ mountCanvas }: AppProps) {
       <Moments />
       <Nest />
       <HandHint />
+      <Pouch />
       <Return />
     </div>
   );

@@ -302,6 +302,9 @@ interface UiState {
   /** A caixa de máquinas: o que já chegou, e que lugares ainda têm névoa. */
   crate: CrateCard;
   crateOpen: boolean;
+  /** As folhas no bolso, na ordem das ervas. */
+  leaves: readonly number[];
+  pouchOpen: boolean;
   /** A névoa por cima do mapa pequeno; `null` quando não sobrou nenhuma. */
   veil: HTMLCanvasElement | null;
   /** A última ferramenta e o último poder pedem páginas diferentes no celular. */
@@ -383,6 +386,8 @@ interface UiState {
   setPage: (page: 'tools' | 'powers') => void;
   setStock: (stock: Readonly<Record<number, Stock>>) => void;
   setCrate: (crate: CrateCard) => void;
+  setLeaves: (leaves: readonly number[]) => void;
+  setPouchOpen: (open: boolean) => void;
   setCrateOpen: (open: boolean) => void;
   setVeil: (veil: HTMLCanvasElement | null) => void;
   setVoiceWord: (meaning: number) => void;
@@ -415,6 +420,8 @@ export const useUiStore = create<UiState>((set) => ({
   stock: {},
   crate: { regions: [], open: [] },
   crateOpen: false,
+  leaves: [],
+  pouchOpen: false,
   veil: null,
   voiceWord: MEANING.look,
   voiceWords: [],
@@ -477,7 +484,10 @@ export const useUiStore = create<UiState>((set) => ({
   setPage: (page) => set({ page }),
   setStock: (stock) => set({ stock }),
   setCrate: (crate) => set({ crate }),
-  setCrateOpen: (crateOpen) => set({ crateOpen }),
+  // Uma janela de cada vez: as duas moram no mesmo canto.
+  setCrateOpen: (crateOpen) => set(crateOpen ? { crateOpen, pouchOpen: false } : { crateOpen }),
+  setLeaves: (leaves) => set({ leaves }),
+  setPouchOpen: (pouchOpen) => set(pouchOpen ? { pouchOpen, crateOpen: false } : { pouchOpen }),
   setVeil: (veil) => set({ veil }),
   setVoiceWord: (voiceWord) => set({ voiceWord }),
   setVoiceWords: (voiceWords) => set({ voiceWords }),

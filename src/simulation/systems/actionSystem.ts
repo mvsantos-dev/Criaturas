@@ -23,6 +23,7 @@ import {
   radiusForBiomass,
 } from '@world';
 import { isBaby } from '../age';
+import { swallow } from '../blood';
 import { carryOn, reachBall } from '../ballPlay';
 import { CreatureIndexResource } from '../creatureIndex';
 
@@ -39,7 +40,10 @@ const WHOLE_FRUIT = 1.65;
 /** O quanto uma refeição ensina (ou envenena), por maior que tenha sido. */
 const FULL_LESSON = 0.7;
 const PLANT_MIN_BIOMASS = 0.4;
-const TOXIN_DAMAGE = 0.22;
+const TOXIN_DAMAGE = 0.1;
+const TOXIN = 0.5;
+/** Murcha assim, a fruta já é outra coisa. */
+const ROTTEN = 0.18;
 const INTERACT_COOLDOWN = 2.5;
 /** Com esta saúde a outra já está no chão, e ninguém bate em quem está no chão. */
 const MERCY = 0.3;
@@ -140,7 +144,9 @@ export const actionSystem: System = {
           const plant = plants.get(foodId);
           const item = items.get(foodId);
           if (!plant && !item) break;
-          if (item?.held) {
+          // Os números das coisas são reaproveitados: a fruta que ela comeu há um tique
+          // pode ser, agora, a bola que você acabou de largar. Ela já comeu uma bola assim.
+          if (item && (item.held || item.kind !== 'fruit')) {
             mind.commitment = 0;
             break;
           }
@@ -170,7 +176,9 @@ export const actionSystem: System = {
 
           if (toxic) {
             // Consequência ruim → memória negativa forte daquele alimento.
+            // O susto é na hora; o resto é o veneno que cobra, enquanto estiver no sangue.
             needs.health = clamp01(needs.health - TOXIN_DAMAGE * lesson);
+            swallow(world, entity, 'toadstool', TOXIN * lesson);
             emotions.stress = clamp01(emotions.stress + 0.35 * lesson);
             emotions.happiness = clamp01(emotions.happiness - 0.2 * lesson);
             memory.record(subjects.food(variant), -1, 0.5 * lesson);
@@ -192,6 +200,7 @@ export const actionSystem: System = {
               });
             }
           } else {
+            if (item && item.freshness < ROTTEN) swallow(world, entity, 'rot', 0.55);
             memory.record(subjects.food(variant), 0.6, 0.25 * lesson);
             emotions.happiness = clamp01(emotions.happiness + 0.05 * lesson);
           }

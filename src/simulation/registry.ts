@@ -53,6 +53,7 @@ export interface Person {
   hatched: boolean;
   died: number | null;
   cause: Death['cause'] | null;
+  beside?: string;
   /** Idade em segundos ao morrer. */
   lived: number;
   /** A que linhagem pertence; 0 é a do ancestral. */
@@ -220,6 +221,7 @@ function bury(world: World, registry: Registry, death: Death): void {
   person.entity = -1;
   person.died = world.tick;
   person.cause = death.cause;
+  if (death.beside) person.beside = death.beside;
   person.lived = (world.tick - person.born) / 20;
 
   const why = remembered(registry, person);

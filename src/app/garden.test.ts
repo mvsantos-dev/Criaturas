@@ -31,7 +31,8 @@ describe('o jardim guardado', () => {
   garden.world.store(Creature).forEach((_tag, id) => {
     if (someone < 0) someone = id;
   });
-  renameCreature(garden.world, someone, 'Pipoca');
+  // Um nome que não está na lista delas: o jogo recusa nome repetido, e com razão.
+  renameCreature(garden.world, someone, 'Zuleica');
   // O banco do navegador faz exatamente esta cópia.
   const again = reopenGarden(structuredClone(packGarden(garden.world)));
 
@@ -42,7 +43,7 @@ describe('o jardim guardado', () => {
 
   it('a que você batizou continua sendo ela, com tudo o que sabe', () => {
     const { world } = again;
-    expect(world.store(Identity).get(someone)?.name).toBe('Pipoca');
+    expect(world.store(Identity).get(someone)?.name).toBe('Zuleica');
     expect(world.store(Memory).get(someone)?.episodes).toEqual(
       garden.world.store(Memory).get(someone)?.episodes,
     );

@@ -2,6 +2,9 @@ import {
   DEED,
   MACHINE,
   isMachine,
+  isRemedy,
+  remedyInfo,
+  type RemedyId,
   machineInfo,
   type MachineId,
   MEANING_TEXT,
@@ -23,6 +26,9 @@ import {
   formsFor,
   DEED_TEXT,
   beastOf,
+  Herb,
+  helps,
+  illnessOf,
   dreadOf,
   innerVoice,
   isCaptive,
@@ -213,9 +219,35 @@ const IN_THE_MIST: Hint = {
 /** O que se larga no chão. Na névoa, nada se larga. */
 const PLACES: ReadonlySet<number> = new Set([TOOL.ball, TOOL.gift, TOOL.egg]);
 
+function herbHint(world: World, id: number): Hint | null {
+  const herb = world.hasComponent(Herb) ? world.store(Herb).get(id) : undefined;
+  if (!herb) return null;
+  const { name, heals } = remedyInfo(herb.kind as RemedyId);
+  return herb.rest > 0
+    ? { text: `${name}, sem folha`, tone: 'idle', note: 'volta em pouco tempo' }
+    : { text: `colher ${name}`, note: `cura ${heals}` };
+}
+
 function toolHint(world: World, under: UnderHand, tool: number, who: number | null): Hint | null {
   const { kind, id } = under;
   if (isMachine(tool)) return machineHint(world, under, tool);
+  if (isRemedy(tool)) {
+    const { name: leaf, heals } = remedyInfo(tool);
+    if (kind !== 'creature') {
+      const herb = kind === 'item' ? herbHint(world, id) : null;
+      return herb ?? { text: 'toque uma criatura', tone: 'idle', note: `${leaf}: para ${heals}` };
+    }
+    if (isEgg(world, id)) return { text: 'o ovo não come', tone: 'idle' };
+    const ill = illnessOf(world, id);
+    return {
+      text: `dar ${leaf} para ${creatureName(world, id)}`,
+      note: helps(world, id, tool)
+        ? 'é disso que ela precisa'
+        : ill
+          ? `ela está ${ill.state}: isto é para ${heals}`
+          : 'ela não parece precisar',
+    };
+  }
   if (kind !== 'creature' && misty(world, under.x, under.y)) {
     if (PLACES.has(tool)) return IN_THE_MIST;
     if (tool === TOOL.hand && kind === 'ground') return { ...IN_THE_MIST, text: '' };
@@ -266,6 +298,8 @@ function toolHint(world: World, under: UnderHand, tool: number, who: number | nu
       if (egg) return { text: 'segure para aquecer o ovo' };
       return { text: `${name} · segure para afagar`, note: innerVoice(world, id).text };
     case 'item': {
+      const herb = herbHint(world, id);
+      if (herb) return herb;
       const machine = machineOf(world, id);
       if (machine) {
         const { the } = machineInfo(machine.kind as MachineId);

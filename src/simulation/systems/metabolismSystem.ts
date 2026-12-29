@@ -4,6 +4,8 @@ import { Behavior, Bio, Creature, Emotions, Identity, Mind, Needs, Personality }
 import { TerrainResource, WeatherResource, findNearestWater } from '@world';
 import { DeathsResource } from './socialSystem';
 import { growthScale, isBaby } from '../age';
+import { illnessOf, killedBy } from '../bloodCard';
+import { besideAtTheEnd } from '../parting';
 import { CAPTIVE_BODY, CAPTIVE_DRAIN, isCaptive } from '../captivity';
 
 /**
@@ -155,7 +157,13 @@ export const metabolismSystem: System = {
         const held = captive ? CAPTIVE_DRAIN : 1;
         needs.health = clamp01(needs.health - HEALTH_DRAIN * held * dt);
         emotions.stress = clamp01(emotions.stress + 0.05 * dt);
-      } else if (needs.hunger < 0.7 && needs.thirst < 0.7 && needs.energy > 0.2) {
+      } else if (
+        needs.hunger < 0.7 &&
+        needs.thirst < 0.7 &&
+        needs.energy > 0.2 &&
+        // Com veneno no sangue o corpo não se refaz: primeiro ele limpa.
+        !illnessOf(world, entity)
+      ) {
         needs.health = clamp01(needs.health + HEALTH_REGEN * dt);
       }
 
@@ -171,7 +179,9 @@ export const metabolismSystem: System = {
         const spot = transforms.get(id);
         const needs = needsStore.get(id);
         const bio = bioStore.get(id);
+        const beside = besideAtTheEnd(world, id);
         farewell.push({
+          ...(beside ? { beside } : {}),
           id,
           name: identities.get(id)?.name ?? 'alguém',
           x: spot?.x ?? 0,
@@ -183,7 +193,7 @@ export const metabolismSystem: System = {
                 ? 'thirst'
                 : needs && needs.hunger >= 1
                   ? 'hunger'
-                  : 'hurt',
+                  : (killedBy(world, id) ?? 'hurt'),
         });
       }
     }

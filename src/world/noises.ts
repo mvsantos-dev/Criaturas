@@ -45,7 +45,13 @@ export type NoiseKind =
   | 'creak'
   | 'fizz'
   | 'vend'
-  | 'warp';
+  | 'warp'
+  // Doença e remédio
+  | 'sneeze'
+  | 'queasy'
+  | 'fever'
+  | 'gulp'
+  | 'pluck';
 
 export interface Noise {
   kind: NoiseKind;

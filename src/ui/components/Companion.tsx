@@ -11,6 +11,7 @@ import {
 import { useUiStore } from '../store/simulationStore';
 import { LivePortrait, StillPortrait } from '../portrait/LivePortrait';
 import { Candle } from '../portrait/Candle';
+import { Inside } from './Inside';
 import { wait } from './Nest';
 import { FeelIcon, PixelIcon, type IconName } from './PixelIcon';
 
@@ -29,6 +30,7 @@ import { FeelIcon, PixelIcon, type IconName } from './PixelIcon';
 const TABS = [
   { key: 'now', icon: 'heart', label: 'agora' },
   { key: 'body', icon: 'leaf', label: 'corpo' },
+  { key: 'inside', icon: 'flask', label: 'por dentro' },
   { key: 'family', icon: 'home', label: 'família' },
   { key: 'diary', icon: 'book', label: 'diário' },
 ] as const satisfies ReadonlyArray<{ key: string; icon: IconName; label: string }>;
@@ -45,9 +47,19 @@ export function Companion() {
   if (!creature) return null;
   const egg = creature.egg >= 0;
   const following = followId === creature.id;
+  // Mandar é do "agora". Nas outras páginas se lê, e o rosto cede a altura.
+  const reading = tab !== 'now' && !egg;
 
   return (
-    <aside className={small ? 'companion companion--small' : 'companion'}>
+    <aside
+      className={
+        small
+          ? 'companion companion--small'
+          : reading
+            ? 'companion companion--reading'
+            : 'companion'
+      }
+    >
       <div className="companion__head">
         <div className="companion__frame">
           <LivePortrait
@@ -135,7 +147,7 @@ export function Companion() {
         </p>
       )}
 
-      {!egg && <Commands creature={creature} />}
+      {!egg && (small || !reading) && <Commands creature={creature} />}
 
       {!small && !egg && (
         <>
@@ -155,6 +167,7 @@ export function Companion() {
           <div className="companion__page">
             {tab === 'now' && <Now creature={creature} />}
             {tab === 'body' && <Body creature={creature} />}
+            {tab === 'inside' && <Inside blood={creature.blood} she={creature.name} />}
             {tab === 'family' && <Kinfolk creature={creature} />}
             {tab === 'diary' && <Diary creature={creature} />}
           </div>

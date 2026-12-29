@@ -145,6 +145,9 @@ const ENDINGS: Record<string, string> = {
   poison: 'Morreu envenenada.',
 };
 
+const endingOf = (person: Person): string =>
+  [ENDINGS[person.cause ?? ''] ?? 'Não está mais aqui.', person.beside].filter(Boolean).join(' ');
+
 export function readLife(world: World, serial: number): Life | null {
   if (!world.hasResource(RegistryResource)) return null;
   const { people } = world.getResource(RegistryResource);
@@ -179,7 +182,7 @@ export function readLife(world: World, serial: number): Life | null {
     body: describeLook(person.look),
     born: person.born,
     died: person.died,
-    ending: person.died === null ? null : (ENDINGS[person.cause ?? ''] ?? 'Não está mais aqui.'),
+    ending: person.died === null ? null : endingOf(person),
     lived: person.died === null ? (world.tick - person.born) / 20 : person.lived,
     traits: person.traits ?? [],
     words: person.words ?? 0,

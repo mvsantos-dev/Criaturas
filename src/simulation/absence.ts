@@ -1,7 +1,7 @@
 import { BIOME_NAME, WORD_TEXT, machineInfo, subjects, type Look, type MachineId } from '@core';
 import type { World } from '@engine';
 import { Appearance, Bio, Creature, Identity, Memory, Needs, Words } from '@creatures';
-import { ELDER_FRACTION, isBaby, isElder, lifeStage } from './age';
+import { ELDER_FRACTION, LAST_WHILE, isBaby, isElder, lifeStage } from './age';
 import { CATALOG, DiscoveriesResource } from './discoveries';
 import { RegionsResource } from './regions';
 import { RegistryResource, personOf, type Person } from './registry';
@@ -29,8 +29,6 @@ export const livedAlone = (away: number): number =>
   away < LEAST_AWAY ? 0 : Math.min(MOST_LIVED, Math.round(away / PACE));
 
 const LEAST_HEALTH = 0.4;
-/** Velhinha, sim. Até o fim, não. */
-const OLDEST = 0.985;
 
 /** Uma vez por passo: a última hora espera você voltar. */
 export function spareEveryone(world: World): void {
@@ -38,7 +36,8 @@ export function spareEveryone(world: World): void {
     const needs = world.store(Needs).get(id);
     if (needs && needs.health < LEAST_HEALTH) needs.health = LEAST_HEALTH;
     const bio = world.store(Bio).get(id);
-    if (bio && bio.age > bio.lifespan * OLDEST) bio.age = bio.lifespan * OLDEST;
+    // Velhinha, sim. Até o fim, não: a despedida também espera.
+    if (bio) bio.age = Math.min(bio.age, bio.lifespan - LAST_WHILE - 3);
   });
 }
 

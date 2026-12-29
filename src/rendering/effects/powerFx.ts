@@ -37,7 +37,12 @@ export type Burst =
   | 'splash'
   | 'cheer'
   | 'shadow'
-  | 'ember';
+  | 'ember'
+  /** O espirro, o enjoo, a febre, e a folha que se arranca. */
+  | 'sneeze'
+  | 'queasy'
+  | 'fever'
+  | 'leaf';
 
 /** A que altura a nuvem passa: acima da copa mais alta. */
 const CLOUD_HEIGHT = 128;
@@ -61,6 +66,10 @@ const BURSTS: Record<Burst, { colors: number[]; count: number; rise: number; wei
   splash: { colors: [0xe8f6ff, 0x8fd0f2, 0x4fa8e6], count: 13, rise: 56, weight: 170 },
   cheer: { colors: [0xffe27a, 0xff9ab0, 0x9be05a, 0x8fd0f2], count: 9, rise: 48, weight: 70 },
   shadow: { colors: [0x3a1f5c, 0x1d1230, 0x6b4a94], count: 16, rise: 44, weight: 40 },
+  sneeze: { colors: [0xe8f6ff, 0xc9e6f5, 0xffffff], count: 9, rise: 26, weight: 70 },
+  queasy: { colors: [0x9ccf4a, 0x6faa4c, 0xd6e86a], count: 5, rise: 20, weight: -12 },
+  fever: { colors: [0xff8a5a, 0xffc24a, 0xe0566a], count: 4, rise: 18, weight: -20 },
+  leaf: { colors: [0x9be05a, 0x5f9a3c, 0xc4ead8], count: 8, rise: 34, weight: 70 },
   ember: { colors: [0xffd23f, 0xff8a3a, 0x6b4a94], count: 12, rise: 50, weight: -14 },
 };
 /** O quanto do tremor passa a cada segundo. */

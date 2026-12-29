@@ -10,11 +10,14 @@ import {
   isDeed,
   isMachine,
   isPower,
+  isRemedy,
   machineInfo,
+  remedyInfo,
 } from '@core';
 import { useUiStore } from '../store/simulationStore';
 import iconsUrl from '../../assets/ui/icons.png';
 import { letterIcon } from './letterIcon';
+import { PouchSlot } from './Pouch';
 import { PixelIcon } from './PixelIcon';
 
 /**
@@ -44,9 +47,21 @@ const SHELVES: ReadonlyArray<{ name: string; tools: readonly number[]; dark?: bo
 ];
 
 const nameOf = (tool: number): string =>
-  isMachine(tool) ? machineInfo(tool).name : isDeed(tool) ? deedInfo(tool).name : TOOL_NAMES[tool]!;
+  isRemedy(tool)
+    ? remedyInfo(tool).name
+    : isMachine(tool)
+      ? machineInfo(tool).name
+      : isDeed(tool)
+        ? deedInfo(tool).name
+        : TOOL_NAMES[tool]!;
 const hintOf = (tool: number): string =>
-  isMachine(tool) ? machineInfo(tool).hint : isDeed(tool) ? deedInfo(tool).hint : TOOL_HINTS[tool]!;
+  isRemedy(tool)
+    ? `toque uma criatura para dar: é para ${remedyInfo(tool).heals}`
+    : isMachine(tool)
+      ? machineInfo(tool).hint
+      : isDeed(tool)
+        ? deedInfo(tool).hint
+        : TOOL_HINTS[tool]!;
 const keyOf = (tool: number): string =>
   isDeed(tool) ? deedInfo(tool).key.toUpperCase() : String(tool + 1);
 
@@ -178,6 +193,7 @@ export function ToolBelt() {
             <h2>{shelf.name}</h2>
             <div className="belt__slots">
               {shelf.tools.map(slot)}
+              {shelf.name === 'cuidar' && <PouchSlot />}
               {shelf.name === 'dar' && <CrateSlot />}
             </div>
           </section>

@@ -318,8 +318,8 @@ body {
 
 .tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
+  grid-template-columns: repeat(5, auto);
+  gap: 5px;
 }
 
 .tabs__tab {
@@ -333,7 +333,8 @@ body {
   background: var(--paper-deep);
   color: var(--ink-soft);
   font: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -346,6 +347,28 @@ body {
   color: var(--ink);
   font-weight: 700;
   box-shadow: 0 0 0 2px var(--edge);
+}
+
+/* Lendo, o rosto encolhe e vai para o lado: a altura é da página. */
+.companion--reading .companion__head {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding-right: 44px;
+}
+
+.companion--reading .companion__who {
+  align-items: flex-start;
+  text-align: left;
+}
+
+.companion--reading .portrait {
+  width: 108px;
+  height: 108px;
+}
+
+.companion--reading .bubble::before {
+  left: 54px;
 }
 
 .companion__page {
@@ -812,6 +835,103 @@ body {
   place-items: center;
 }
 
+.crate__note {
+  margin: 9px 0 0;
+  padding-top: 8px;
+  border-top: 2px solid #ddcda8;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.crate--pouch .crate__one i {
+  width: 48px;
+  height: 48px;
+}
+
+.crate--pouch .crate__one:disabled {
+  cursor: default;
+}
+
+.crate--pouch .crate__one:disabled i {
+  filter: grayscale(1) opacity(0.5);
+}
+
+.crate--pouch .crate__one:disabled em {
+  color: #a8442e;
+}
+
+/* --- POR DENTRO -----------------------------------------------------------
+   Tubos finos: o nome de um lado, o nível do outro, e o que aquilo faz embaixo. */
+.flask {
+  display: grid;
+  grid-template-columns: 1fr 92px;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0;
+  font-size: 13.5px;
+  line-height: 1.2;
+}
+
+.flask small {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+
+.flask__tube,
+.duel i {
+  display: block;
+  height: 9px;
+  background: #ddcda8;
+}
+
+.flask__tube b,
+.duel i b {
+  display: block;
+  height: 100%;
+  background: #7a6ad0;
+  transition: width 0.4s linear;
+}
+
+.flask__tube--toxin b {
+  background: #8aa82c;
+}
+
+.flask__tube--remedy b {
+  background: var(--leaf-deep);
+}
+
+.duel {
+  display: grid;
+  grid-template-columns: 1fr 74px 74px;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 0;
+  font-size: 13.5px;
+}
+
+.duel__germ b {
+  margin-left: auto;
+  background: #c4452f !important;
+}
+
+.duel__shield b {
+  background: #3a80b8 !important;
+}
+
+.duel__key {
+  margin: 1px 0 6px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  text-align: right;
+}
+
+.caged--ill {
+  background: #e4e6b8;
+  color: var(--ink);
+}
+
 /* --- A VOLTA --------------------------------------------------------------
    Um cartão no meio, e o jardim inteiro atrás, correndo para te alcançar. */
 .comeback {
@@ -1060,6 +1180,16 @@ body {
     bottom: 104px;
     width: auto;
     max-height: calc(100vh - 216px);
+  }
+
+  /* No telefone, uma janela por vez: a ficha volta quando a caixa fecha. */
+  .app:has(.crate) .companion {
+    display: none;
+  }
+
+  .app:has(.crate) .moment {
+    top: 10px;
+    bottom: auto;
   }
 }
 
@@ -1788,7 +1918,12 @@ body {
   background: #3a1a22;
 }
 
+.moment--parting {
+  background: #3b3450;
+}
+
 /* Com a máquina aberta, o cartaz desce: em cima está o que se está usando. */
+.app:has(.crate) .moment,
 .app:has(.pc) .moment {
   top: auto;
   bottom: calc(clamp(38px, 5vmin, 68px) + 46px);

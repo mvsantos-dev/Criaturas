@@ -27,6 +27,7 @@ import {
   type Sex,
 } from '@creatures';
 import { isBaby, isElder, lifeStage } from './age';
+import { readBlood, type BloodView } from './blood';
 import { chillOf } from './climate';
 import { feltBy, type Felt } from './felt';
 import { innerVoice, type InnerVoice } from './innerVoice';
@@ -40,6 +41,8 @@ import { orderOf } from './orders';
 
 /** Retrato de leitura de uma criatura para a UI (dados planos, sem o ECS). */
 export interface CreatureSnapshot {
+  /** O que corre por dentro dela agora. */
+  blood: BloodView;
   id: number;
   name: string;
   sex: Sex;
@@ -205,6 +208,7 @@ export function readCreatureSnapshot(world: World, id: number): CreatureSnapshot
     species: bio.species,
     age: bio.age,
     lifespan: bio.lifespan,
+    blood: readBlood(world, id),
     isBaby: isBaby(bio),
     egg: egg ? Math.min(1, egg.time / egg.duration) : -1,
     intent: mind.intent,

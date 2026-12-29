@@ -237,7 +237,17 @@ export {
 export type { PokeResult } from './worldActions';
 export { canPlantAt, dropScenery, plantSeed, removeScenery } from './sceneryActions';
 export type { SceneryDrop, SceneryDropKind } from './sceneryActions';
-export { isBaby, isElder, lifeStage, growthScale } from './age';
+export {
+  LAST_WHILE,
+  Parting,
+  agePace,
+  isBaby,
+  isElder,
+  isParting,
+  lifeStage,
+  growthScale,
+} from './age';
+export { partingSystem } from './parting';
 export { climateSystem, chillOf, chillAt, refugeFrom, TOO_HARSH } from './climate';
 export {
   registrySystem,
@@ -276,3 +286,20 @@ export { innerVoice } from './innerVoice';
 export type { InnerVoice } from './innerVoice';
 export { fondestOf, livedAlone, noteBefore, readNews, spareEveryone } from './absence';
 export type { Before, News, NewsIcon } from './absence';
+export { Blood, ILL, bloodOf, bloodPace, dose, eagerness, illnessOf } from './bloodCard';
+export type { Illness } from './bloodCard';
+export { bloodSystem, helps, infect, readBlood, swallow } from './blood';
+export type { BloodView } from './blood';
+export {
+  Herb,
+  HerbTrip,
+  POUCH_HOLDS,
+  PouchResource,
+  REGROWS,
+  createPouch,
+  pickHerb,
+  readHerbs,
+} from './herbs';
+export type { HerbView, PickReply } from './herbs';
+export { giveRemedy, herbSystem } from './systems/herbSystem';
+export type { GiveReply } from './systems/herbSystem';

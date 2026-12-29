@@ -10,6 +10,7 @@ import { isBaby } from '../age';
 import { moment } from '../moments';
 import { rarityOf } from '../rarity';
 import { wordText } from '../vocabulary';
+import { eagerness } from '../bloodCard';
 
 /**
  * O ENSINO.
@@ -263,7 +264,10 @@ export function teachWord(world: World, id: number, word: number, amount: number
   const focus = focusOf(emotions, bio ? isBaby(bio) : false);
   // A quimera aprende por duas.
   const heads = rarityOf(world, id) === RARE.chimera ? 1.7 : 1;
-  const learned = lexicon.hear(word, amount * focus * heads * familiarityOf(world, id, word));
+  const learned = lexicon.hear(
+    word,
+    amount * focus * heads * familiarityOf(world, id, word) * eagerness(world, id),
+  );
   if (!learned) return false;
 
   // A palavra que acabou de entrar sai na hora pela boca. É o instante mais

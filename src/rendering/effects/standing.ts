@@ -10,6 +10,7 @@ import {
   paintBeast,
   rising,
 } from '../textures/beast';
+import { HERB_PIXEL, herbTextures } from '../textures/herbs';
 import { MACHINE_PIXEL, machineTextures } from '../textures/machines';
 import { STONE_FOOT, STONE_PIXEL, paintStones } from '../textures/stones';
 
@@ -33,6 +34,14 @@ export interface BeastView {
   mood: 'rising' | 'prowling' | 'chasing' | 'biting' | 'cowed' | 'sinking';
   clock: number;
   hurt: number;
+}
+
+export interface HerbSprite {
+  id: number;
+  kind: number;
+  x: number;
+  y: number;
+  ripe: boolean;
 }
 
 export interface MachineView {
@@ -94,6 +103,7 @@ export class Standing {
   private readonly bodies = new Map<number, Body>();
   private readonly riders = new Map<number, Ride>();
   private readonly machines = machineTextures();
+  private readonly herbs = herbTextures();
   private readonly stones: Texture[];
   private readonly beastArt: Texture[];
   private readonly beastRise: Texture[];
@@ -179,6 +189,19 @@ export class Standing {
     body.x = x;
     body.y = y;
     body.lift = lift;
+  }
+
+  /** Um pé de erva: cheio, ou esperando a folha voltar. */
+  herb({ id, kind, x, y, ripe }: HerbSprite): void {
+    const { sprite } = this.bodyOf(id, x, y, 0);
+    const art = this.herbs.get(kind);
+    if (!art) return;
+    sprite.texture = ripe ? art.ripe : art.bare;
+    sprite.anchor.set(0.5, 1);
+    sprite.scale.set(HERB_PIXEL);
+    sprite.position.set(isoX(x, y), isoY(x, y) + 3);
+    sprite.zIndex = isoDepth(x, y);
+    this.shadow.circle(x + 1, y + 1, ripe ? 7 : 4).fill({ color: INK, alpha: 0.16 });
   }
 
   /** A máquina, e o que ela faz. Quem está no balanço vai junto: ver `riderOf`. */

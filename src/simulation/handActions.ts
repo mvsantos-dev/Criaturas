@@ -13,6 +13,7 @@ import {
 } from '@creatures';
 import { Item, MAX_STACK, SceneryResource, VARIANT, itemRadius, kickBall } from '@world';
 import { tossed } from './ballPlay';
+import { swallow } from './blood';
 import { PlayerResource } from './player';
 
 /**
@@ -615,7 +616,8 @@ export function offerItem(world: World, itemId: number, creatureId: number): boo
   memory.record(subjects.player(), 0.85, 0.35);
 
   if (item.toxic) {
-    needs.health = clamp01(needs.health - 0.15);
+    needs.health = clamp01(needs.health - 0.08);
+    swallow(world, creatureId, 'toadstool', 0.5);
     emotions.stress = clamp01(emotions.stress + 0.3);
     memory.record(subjects.food(item.variant), -1, 0.7);
     memory.addEpisode({

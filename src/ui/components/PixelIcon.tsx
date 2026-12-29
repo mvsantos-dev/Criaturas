@@ -234,6 +234,17 @@ const ART = {
     '.kwsssdk.',
     'GkkkkkkkG',
   ],
+  flask: [
+    '..kkkkk..',
+    '...kwk...',
+    '...kwk...',
+    '..kwwwk..',
+    '..kwggk..',
+    '.kgggGgk.',
+    '.kgGgggk.',
+    '.kggggGk.',
+    '..kkkkk..',
+  ],
   crate: [
     '.........',
     'kkkkkkkkk',

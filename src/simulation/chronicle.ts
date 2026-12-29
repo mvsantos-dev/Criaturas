@@ -52,11 +52,11 @@ export function createChronicle(): Chronicle {
  * ocorrência entra no livro — é assim que "a primeira morte" continua sendo a
  * primeira morte depois de mil delas.
  */
-export function chronicle(world: World, key: string, text: string, once = false): void {
-  if (!world.hasResource(ChronicleResource)) return;
+export function chronicle(world: World, key: string, text: string, once = false): boolean {
+  if (!world.hasResource(ChronicleResource)) return false;
   const book = world.getResource(ChronicleResource);
   if (once) {
-    if (book.seen.has(key)) return;
+    if (book.seen.has(key)) return false;
     book.seen.add(key);
   }
 
@@ -68,6 +68,7 @@ export function chronicle(world: World, key: string, text: string, once = false)
     const index = book.entries.findIndex((entry) => !entry.landmark);
     book.entries.splice(index >= 0 ? index : 0, 1);
   }
+  return true;
 }
 
 /** As últimas entradas, da mais recente para a mais antiga. */

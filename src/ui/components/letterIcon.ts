@@ -1,8 +1,13 @@
 import {
+  HERB_H,
+  HERB_W,
+  drawHerb,
+  type RemedyId,
   MACHINE_H,
   MACHINE_W,
   drawMachine,
   type MachineId,
+  type Put,
   DEED_PALETTE,
   POWER_ART,
   POWER_PALETTE,
@@ -44,25 +49,29 @@ export function letterIcon(tool: number): string {
   return url;
 }
 
-/** A máquina parada, igual à que fica de pé na grama. */
-export function machineIcon(id: MachineId): string {
+/** Um desenho feito a `put`, virado imagem uma vez só. */
+function sketch(id: number, wide: number, tall: number, draw: (put: Put) => void): string {
   const known = drawn.get(id);
   if (known !== undefined) return known;
   const canvas = document.createElement('canvas');
-  canvas.width = MACHINE_W;
-  canvas.height = MACHINE_H;
+  canvas.width = wide;
+  canvas.height = tall;
   const pen = canvas.getContext('2d');
   if (pen) {
-    drawMachine(
-      (x, y, rgb) => {
-        pen.fillStyle = `#${rgb.toString(16).padStart(6, '0')}`;
-        pen.fillRect(x, y, 1, 1);
-      },
-      id,
-      0,
-    );
+    draw((x, y, rgb) => {
+      pen.fillStyle = `#${rgb.toString(16).padStart(6, '0')}`;
+      pen.fillRect(x, y, 1, 1);
+    });
   }
   const url = canvas.toDataURL();
   drawn.set(id, url);
   return url;
 }
+
+/** A máquina parada, igual à que fica de pé na grama. */
+export const machineIcon = (id: MachineId): string =>
+  sketch(id, MACHINE_W, MACHINE_H, (put) => drawMachine(put, id, 0));
+
+/** O pé da erva, carregado. */
+export const herbIcon = (id: RemedyId): string =>
+  sketch(id, HERB_W, HERB_H, (put) => drawHerb(put, id, true));

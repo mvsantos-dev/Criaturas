@@ -35,7 +35,9 @@ export interface Death {
   x: number;
   y: number;
   /** Morreu de velha, ou alguma coisa a levou antes? */
-  cause: 'age' | 'hunger' | 'thirst' | 'hurt';
+  cause: 'age' | 'hunger' | 'thirst' | 'hurt' | 'sick' | 'poison';
+  /** Quem estava com ela no fim. Ausente se ninguém. */
+  beside?: string;
 }
 export const DeathsResource = defineResource<Death[]>('Deaths');
 

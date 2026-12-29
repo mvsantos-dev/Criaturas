@@ -2,6 +2,7 @@ import { clamp01, type Feel } from '@core';
 import type { World } from '@engine';
 import { Emotions, Mind, Needs } from '@creatures';
 import { TOO_HARSH, chillOf } from './climate';
+import { illnessOf } from './bloodCard';
 import { dreadOf } from './dread';
 
 /**
@@ -58,7 +59,9 @@ export function feltBy(world: World, id: number): Felt {
   // O CORPO primeiro, e com peso: ninguém está "curiosa" morrendo de sede.
   consider('hurt', from(emotions.pain, 0.3, 1.25));
   consider('afraid', from(emotions.fear, 0.45, 1.2));
+  const ill = illnessOf(world, id);
   consider('sick', from(1 - needs.health, 0.6, 1.1));
+  if (ill) consider('sick', from(ill.strength, 0.12, 1.1));
   consider('thirsty', from(needs.thirst, 0.6, 1.1));
   consider('hungry', from(needs.hunger, 0.6, 1.05));
   const chill = chillOf(world, id);
@@ -90,6 +93,8 @@ export function feltBy(world: World, id: number): Felt {
   const text =
     feel === 'afraid' && dreadOf(world, id) > 0.35
       ? 'com medo de você'
-      : TEXT[feel][strength > STRONG ? 1 : 0];
+      : feel === 'sick' && ill
+        ? `${strength > STRONG ? 'muito ' : ''}${ill.state}`
+        : TEXT[feel][strength > STRONG ? 1 : 0];
   return { feel, strength, text };
 }

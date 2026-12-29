@@ -10,7 +10,8 @@ import { defineResource, type World } from '@engine';
  * Quem escreve aqui é a simulação; quem mostra e apaga é a interface. Não se guarda —
  * o que importa também foi para o livro.
  */
-export type MomentKind = 'word' | 'mutation' | 'discovery' | 'unlock' | 'birth' | 'danger';
+export type MomentKind =
+  'word' | 'mutation' | 'discovery' | 'unlock' | 'birth' | 'danger' | 'parting';
 
 export interface Moment {
   kind: MomentKind;

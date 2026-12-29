@@ -17,8 +17,12 @@ import {
 } from '@creatures';
 import { Touch } from './ballPlay';
 import { growthScale, isBaby, lifeStage } from './age';
+import { illnessOf } from './bloodCard';
 import { CreatureIndexResource } from './creatureIndex';
 import { Plan } from './systems/planSystem';
+
+/** Doente assim já não dá para disfarçar. */
+const LOOKS_ILL = 0.34;
 
 /** Vizinhos ao alcance do braço — reaproveitado a cada criatura. */
 const neighbours: number[] = [];
@@ -208,7 +212,11 @@ export function writeCreatureBuffer(world: World, buffer: CreatureRenderBuffer):
       fear: emotion?.fear ?? 0,
       happiness: emotion?.happiness ?? 0.5,
       energy: need?.energy ?? 1,
-      health: need?.health ?? 1,
+      // Doente de verdade, ela cambaleia e tosse, mesmo com saúde sobrando.
+      health: Math.min(
+        need?.health ?? 1,
+        (illnessOf(world, entity)?.strength ?? 0) > LOOKS_ILL ? 0.34 : 1,
+      ),
       company: companyOf(world, entity, isBaby(bio)),
       routine: plans?.get(entity)?.routine ?? 0,
       look: appearance.look,

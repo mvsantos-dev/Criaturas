@@ -38,6 +38,10 @@ import {
   deedInfo,
   isDeed,
   isMachine,
+  isRemedy,
+  REMEDIES,
+  remedyInfo,
+  type RemedyId,
   type MachineId,
   isPower,
   powerInfo,
@@ -120,6 +124,11 @@ import {
   wordForSpot,
   guessWord,
   beastOf,
+  Herb,
+  PouchResource,
+  giveRemedy,
+  pickHerb,
+  readHerbs,
   fondestOf,
   livedAlone,
   Machine,
@@ -343,6 +352,57 @@ export function createApp(
     activeRenderer?.say({ text: WHY_NOT[reply], tone: 'god', life: 1.4 }, x, y - 12);
     sounds.effect('nope');
   }
+
+  /** Colher. A mão, a folha, e o bolso; com o livro, ainda não há palavra para isso. */
+  const tapHerb = (id: number): boolean => {
+    const spot = world.store(Transform).get(id);
+    if (!spot || !world.store(Herb).has(id)) return false;
+    if (tool() !== TOOL.hand && !isRemedy(tool())) return false;
+    const kind = world.store(Herb).get(id)!.kind as RemedyId;
+    const reply = pickHerb(world, id);
+    const { name } = remedyInfo(kind);
+    if (reply === 'picked') {
+      makeNoise(world, 'pluck', spot.x, spot.y);
+      activeRenderer?.say({ text: `+1 ${name}`, tone: 'god', life: 1.3 }, spot.x, spot.y - 24);
+      pushLeaves();
+      return true;
+    }
+    const text =
+      reply === 'full'
+        ? 'o bolso está cheio'
+        : reply === 'mist'
+          ? 'só névoa'
+          : 'a folha ainda não voltou';
+    activeRenderer?.say({ text, tone: 'god', life: 1.3 }, spot.x, spot.y - 24);
+    sounds.effect('nope');
+    return true;
+  };
+  /** A folha na boca dela. */
+  const medicate = (id: number, kind: RemedyId): void => {
+    const slot = REMEDIES.indexOf(kind);
+    const reply = giveRemedy(world, id, kind, slot);
+    pushLeaves();
+    if (reply === 'took') {
+      signal('heart', id);
+      note(id, 'tomou o remédio');
+    } else if (reply === 'needless') {
+      signal('question', id);
+      note(id, 'tomou, mas não era disso que precisava');
+    } else if (reply === 'refused') {
+      signal('anger', id);
+      note(id, 'não quis abrir a boca');
+      speakUp(id, 'afraid');
+    }
+    if ((store.getState().leaves[slot] ?? 0) === 0) store.getState().setTool(TOOL.hand);
+  };
+  let leafSignature = '';
+  const pushLeaves = (): void => {
+    const { leaves } = world.getResource(PouchResource);
+    const signature = leaves.join();
+    if (signature === leafSignature) return;
+    leafSignature = signature;
+    store.getState().setLeaves([...leaves]);
+  };
 
   /** Um toque numa máquina: aperta, guarda na caixa, ou diz o nome dela. */
   const tapMachine = (id: number): boolean => {
@@ -741,6 +801,7 @@ export function createApp(
       forces,
       beast: beastOf(world),
       machines: readMachines(world),
+      herbs: readHerbs(world),
       lifted: world.getResource(RegionsResource).lifted,
       screenText: screenText(),
       clear: desk.seated ? (theMachine(world) ?? undefined) : undefined,
@@ -779,6 +840,7 @@ export function createApp(
       });
       pushStock();
       pushRegions();
+      pushLeaves();
       pushSelected();
       pushPleas();
       desk.refresh(STATS_INTERVAL_FRAMES / 60);
@@ -1146,6 +1208,12 @@ export function createApp(
           return;
         }
 
+        const leaf = tool();
+        if (isRemedy(leaf) && !isEgg(world, id)) {
+          medicate(id, leaf);
+          return;
+        }
+
         // CARINHO, num toque só: cócegas. Segurar é afago; encostar e tirar é isto.
         if (tool() === TOOL.heart && !isEgg(world, id)) {
           const how = tickle(world, id);
@@ -1190,8 +1258,10 @@ export function createApp(
         speakUp(id, feelingOf(world, id, true));
         pushSelected();
       },
-      onTapItem: tapMachine,
+      onTapItem: (id) => tapHerb(id) || tapMachine(id),
       onGrab: (itemId) => {
+        // Arrancar com força é colher do mesmo jeito: o pé fica.
+        if (tapHerb(itemId)) return;
         const spotted = world.store(Transform).get(itemId);
         if (spotted && grabMachine(world, itemId)) {
           machineHome = { x: spotted.x, y: spotted.y };
@@ -1208,10 +1278,12 @@ export function createApp(
         }
       },
       onDragHeld: (itemId, x, y) => {
+        if (world.store(Herb).has(itemId)) return;
         if (world.store(Machine).has(itemId)) moveMachine(world, itemId, x, y);
         else moveHeldItem(world, itemId, x, y);
       },
       onRelease: (itemId, x, y, vx, vy) => {
+        if (world.store(Herb).has(itemId)) return;
         if (world.store(Machine).has(itemId)) {
           const reply = dropMachine(world, itemId, machineHome);
           if (reply === 'placed') return;
@@ -1467,8 +1539,9 @@ export function createApp(
     // Os poderes vêm depois dos ícones do cinto, na mesma folha.
     renderer.setToolIcon(() => {
       const held = tool();
-      if (isPower(held) || isDeed(held)) return ICON_COUNT + (held - TOOL_COUNT);
-      return held === TOOL.hand ? -1 : held;
+      if (held === TOOL.hand) return -1;
+      // Poderes, gestos, máquinas e folhas vêm depois dos ícones do cinto, na mesma ordem.
+      return held < TOOL_COUNT ? held : ICON_COUNT + (held - TOOL_COUNT);
     });
     renderer.setPowerTest(() => {
       const held = tool();

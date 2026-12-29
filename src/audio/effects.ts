@@ -46,6 +46,12 @@ export type Effect =
   | 'fizz'
   | 'vend'
   | 'warp'
+  // Doença e remédio
+  | 'sneeze'
+  | 'queasy'
+  | 'fever'
+  | 'gulp'
+  | 'pluck'
   // Uma coisa que nunca tinha acontecido
   | 'unlock'
   // O corpo delas
@@ -101,6 +107,9 @@ export const EFFECT_LEVEL: Partial<Record<Effect, number>> = {
   nope: 1.3,
   creak: 1.8,
   fizz: 1.8,
+  gulp: 1.7,
+  pluck: 2.4,
+  fever: 1.6,
 };
 
 /** Quanto tempo, no mínimo, entre dois iguais. */
@@ -469,6 +478,85 @@ export function playEffect(kind: Effect, { now: t, pipe, rush }: Toolkit): void 
         ],
         0.045,
         'sawtooth',
+      );
+      break;
+    case 'sneeze':
+      // "A… a… TCHIM": dois fôlegos, e o estouro.
+      pipe(
+        t,
+        [
+          [0, 520 * v],
+          [0.12, 640 * v],
+        ],
+        0.09,
+      );
+      pipe(
+        t + 0.18,
+        [
+          [0, 600 * v],
+          [0.12, 790 * v],
+        ],
+        0.11,
+      );
+      rush(t + 0.36, 0.16, 0.5, 'highpass', 1700, 3800, 0.7);
+      pipe(
+        t + 0.36,
+        [
+          [0, 1250 * v],
+          [0.15, 420 * v],
+        ],
+        0.22,
+        'triangle',
+      );
+      break;
+    case 'queasy':
+      // A barriga reclamando: bolhas graves, tortas.
+      for (let i = 0; i < 4; i++) {
+        const hz = (110 + i * 14) * r(0.35);
+        pipe(
+          t + i * 0.13,
+          [
+            [0, hz],
+            [0.07, hz * 1.5],
+            [0.12, hz * 0.85],
+          ],
+          0.24,
+        );
+      }
+      break;
+    case 'fever':
+      pipe(
+        t,
+        [
+          [0, 430 * v],
+          [0.25, 400 * v],
+          [0.6, 290 * v],
+        ],
+        0.12,
+        'triangle',
+      );
+      break;
+    case 'gulp':
+      pipe(
+        t,
+        [
+          [0, 210 * v],
+          [0.06, 380 * v],
+          [0.13, 150 * v],
+        ],
+        0.3,
+      );
+      break;
+    case 'pluck':
+      rush(t, 0.05, 0.4, 'bandpass', 2400 * v, 1500, 1.4);
+      pipe(
+        t + 0.02,
+        [
+          [0, 420 * v],
+          [0.07, 860 * v],
+        ],
+        0.12,
+        'triangle',
       );
       break;
     case 'fizz':

@@ -15,9 +15,11 @@ import {
 } from '@creatures';
 import { TerrainResource, makeNoise } from '@world';
 import { Touch } from './ballPlay';
+import { isParting } from './age';
 import { inTheCage } from './captivity';
 import { chronicle } from './chronicle';
 import { dreadCard } from './dread';
+import { HerbTrip } from './herbs';
 import { Visit } from './machines';
 import { orderOf } from './orders';
 import { ballNear, pleaOf } from './pleas';
@@ -85,7 +87,7 @@ export const companyOf = (world: World, id: number): Company | undefined =>
   world.hasComponent(Company) ? world.store(Company).get(id) : undefined;
 
 /** Ela está livre, e bem, para uma cena? */
-function free(world: World, id: number): boolean {
+export function free(world: World, id: number): boolean {
   const mind = world.store(Mind).get(id);
   const needs = world.store(Needs).get(id);
   const emotions = world.store(Emotions).get(id);
@@ -105,12 +107,15 @@ function free(world: World, id: number): boolean {
 
 /** Tem outra coisa mandando nela. */
 export const engaged = (world: World, id: number): boolean =>
-  busy(world, id) || (world.hasComponent(Visit) && world.store(Visit).has(id));
+  busy(world, id) ||
+  (world.hasComponent(Visit) && world.store(Visit).has(id)) ||
+  (world.hasComponent(HerbTrip) && world.store(HerbTrip).has(id));
 
 /** O mesmo, sem contar a máquina que ela está usando. */
 export function busy(world: World, id: number): boolean {
   return (
     world.store(Company).has(id) ||
+    isParting(world, id) ||
     inTheCage(world, id) ||
     orderOf(world, id) !== 0 ||
     pleaOf(world, id) !== 0 ||
