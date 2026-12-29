@@ -1,79 +1,330 @@
-import { useEffect, useState } from 'react';
-import { useUiStore } from '../store/simulationStore';
+import { useEffect, useState, type ReactNode } from 'react';
+import { BIOME_IN } from '@core';
+import type { ChronicleEntry, Grave, LineageRecord } from '@simulation';
+import { useUiStore, type GardenCard } from '../store/simulationStore';
+import { StillPortrait } from '../portrait/LivePortrait';
+import { PixelIcon, type IconName } from './PixelIcon';
 
 /**
- * O LIVRO DA HISTÓRIA.
+ * O LIVRO DO JARDIM.
  *
- * Duas camadas, nenhuma delas um menu:
+ * - **O sussurro**: as últimas coisas que aconteceram passam no canto e somem.
+ * - **O livro** (o ícone no canto, ou a tecla H), com quatro capítulos:
+ *   a história, a ÁRVORE DA VIDA — quem descende de quem, com o rosto de cada
+ *   povo —, as pedras de quem já se foi e a estante dos seus jardins.
  *
- * - **O sussurro**: as últimas coisas que aconteceram passam no canto e
- *   desaparecem sozinhas. É o mundo avisando, não um painel informando.
- * - **O livro**: o ícone no canto (ou a tecla H) abre tudo o que já aconteceu
- *   naquele jardim, dos marcos da espécie às mortes de ontem. Fica fechado por
- *   padrão porque a tela é do mundo, não da interface — mas precisa de uma
- *   maçaneta VISÍVEL: um atalho de teclado que ninguém descobre é o mesmo que
- *   um livro que não existe.
- *
- * Sem isto, uma morte é um sprite a menos. Com isto, é a morte de Kiro — e é
- * disso que nasce o apego que nenhuma barra de status produz.
+ * Sem isto, uma morte é um desenho a menos e uma espécie nova é uma cor
+ * diferente. Com isto, têm nome, data e parentes.
  */
+type Chapter = 'story' | 'tree' | 'stones' | 'gardens';
+const CHAPTERS: ReadonlyArray<{ key: Chapter; icon: IconName; label: string }> = [
+  { key: 'story', icon: 'book', label: 'a história' },
+  { key: 'tree', icon: 'tree', label: 'árvore da vida' },
+  { key: 'stones', icon: 'stone', label: 'quem já se foi' },
+  { key: 'gardens', icon: 'sprout', label: 'jardins' },
+];
+
+/** Passos da simulação por minuto de jardim. */
+const TICKS_PER_MINUTE = 20 * 60;
+const whenOf = (tick: number): string => {
+  const minutes = Math.floor(tick / TICKS_PER_MINUTE);
+  return minutes < 60
+    ? `${minutes} min`
+    : `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, '0')}`;
+};
+
 export function HistoryBook() {
   const recent = useUiStore((state) => state.recent);
-  const book = useUiStore((state) => state.book);
-  const [open, setOpen] = useState(false);
+  const open = useUiStore((state) => state.bookOpen);
+  const setOpen = useUiStore((state) => state.setBookOpen);
+  const [chapter, setChapter] = useState<Chapter>('story');
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'h' || event.key === 'H') setOpen((was) => !was);
+      if (event.target instanceof HTMLInputElement) return;
+      if (event.key === 'h' || event.key === 'H') setOpen(!useUiStore.getState().bookOpen);
       if (event.key === 'Escape') setOpen(false);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
-  if (open) {
-    return (
-      <div className="book" onClick={() => setOpen(false)}>
-        <div className="book__close">fechar ✕</div>
-        <div className="book__title">a história deste jardim</div>
-        {book.length === 0 && <div className="book__line">nada aconteceu ainda</div>}
-        {book.map((entry, i) => (
-          <div
-            key={`${entry.tick}-${i}`}
-            className={entry.landmark ? 'book__line book__line--mark' : 'book__line'}
-          >
-            {entry.text}
-          </div>
-        ))}
-      </div>
-    );
-  }
+  }, [setOpen]);
 
   return (
     <>
-      {/* A maçaneta do livro. Discreta, no canto, sempre no mesmo lugar — e
-          suficiente para o jogador descobrir que existe uma história ali. */}
       <button
-        className="bookmark"
+        type="button"
+        className="bookmark pixbtn"
         onClick={() => setOpen(true)}
-        title="a história deste jardim (H)"
-        aria-label="abrir a história deste jardim"
+        title="O livro do jardim (H)"
+        aria-label="Abrir o livro do jardim"
       >
-        📖
+        <PixelIcon name="book" size={27} />
       </button>
-      {recent.length > 0 && (
+      {!open && recent.length > 0 && (
         <div className="whisper">
           {recent.map((entry, i) => (
             <div
               key={`${entry.tick}-${i}`}
               className={entry.landmark ? 'whisper__line whisper__line--mark' : 'whisper__line'}
-              style={{ opacity: 1 - i * 0.32 }}
+              style={{ opacity: 1 - i * 0.28 }}
             >
               {entry.text}
             </div>
           ))}
         </div>
       )}
+      {open && (
+        <div className="book" onClick={() => setOpen(false)}>
+          <div className="book__pages" onClick={(event) => event.stopPropagation()}>
+            <header className="book__top">
+              {CHAPTERS.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  className={chapter === item.key ? 'book__tab book__tab--on' : 'book__tab'}
+                  onClick={() => setChapter(item.key)}
+                >
+                  <PixelIcon name={item.icon} />
+                  <span>{item.label}</span>
+                </button>
+              ))}
+              <button
+                type="button"
+                className="pixbtn book__close"
+                onClick={() => setOpen(false)}
+                aria-label="Fechar o livro"
+              >
+                <PixelIcon name="close" />
+              </button>
+            </header>
+            <div className="book__body">
+              {chapter === 'story' && <Story />}
+              {chapter === 'tree' && <TreeOfLife />}
+              {chapter === 'stones' && <Stones />}
+              {chapter === 'gardens' && <Gardens />}
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }
+
+function Story() {
+  const book = useUiStore((state) => state.book);
+  const [onlyMarks, setOnlyMarks] = useState(true);
+  const lines = onlyMarks ? book.filter((entry) => entry.landmark) : book;
+  return (
+    <>
+      <label className="book__filter">
+        <input
+          type="checkbox"
+          checked={onlyMarks}
+          onChange={(event) => setOnlyMarks(event.target.checked)}
+        />
+        só os marcos
+      </label>
+      {lines.length === 0 && <p className="note">Nada aconteceu ainda.</p>}
+      <ol className="story">
+        {lines.map((entry: ChronicleEntry, i) => (
+          <li key={`${entry.tick}-${i}`} className={entry.landmark ? 'mark' : ''}>
+            <time>{whenOf(entry.tick)}</time>
+            <span>{entry.text}</span>
+          </li>
+        ))}
+      </ol>
+    </>
+  );
+}
+
+/**
+ * A árvore, desenhada como as árvores se contam: de quem para quem.
+ *
+ * Cada povo é um galho pendurado no povo de que saiu, com o rosto da fundadora.
+ * Galho seco é linhagem extinta — e ela continua na árvore, porque os netos dela
+ * talvez ainda estejam aí.
+ */
+function TreeOfLife() {
+  const lineages = useUiStore((state) => state.lineages);
+  const alive = lineages.filter((one) => one.alive > 0).length;
+
+  const branch = (parent: number): ReactNode => {
+    const children = lineages.filter((one) => one.parent === parent);
+    if (children.length === 0) return null;
+    return (
+      <ul className="lifetree">
+        {children.map((one) => (
+          <li key={one.id}>
+            <Lineage one={one} />
+            {branch(one.id)}
+          </li>
+        ))}
+      </ul>
+    );
+  };
+
+  return (
+    <>
+      <p className="note">
+        {lineages.length <= 1
+          ? 'Uma forma só, por enquanto. Quando quatro criaturas vivas tiverem o mesmo corpo novo, elas ganham um nome e um galho aqui.'
+          : `${alive} ${alive === 1 ? 'povo vivo' : 'povos vivos'} de ${lineages.length} que já existiram.`}
+      </p>
+      {branch(-1)}
+    </>
+  );
+}
+
+function Lineage({ one }: { one: LineageRecord }) {
+  const gone = one.extinct !== null;
+  return (
+    <div className={gone ? 'lineage lineage--gone' : 'lineage'}>
+      <StillPortrait look={one.look} gone={gone} />
+      <div>
+        <b>{one.name}</b>
+        <span>
+          {gone
+            ? `extintas aos ${whenOf(one.extinct ?? 0)}`
+            : one.alive === 0
+              ? 'ainda por nascer'
+              : `${one.alive} ${one.alive === 1 ? 'viva' : 'vivas'}`}
+          {one.peak > 0 && ` · já foram ${one.peak}`}
+        </span>
+        <span>
+          {one.parent < 0
+            ? 'o começo de tudo'
+            : `surgiram ${BIOME_IN[one.home] ?? 'no jardim'} aos ${whenOf(one.born)}, com ${one.founder}`}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function Stones() {
+  const graves = useUiStore((state) => state.graves);
+  const actions = useUiStore((state) => state.actions);
+  const setOpen = useUiStore((state) => state.setBookOpen);
+  if (graves.length === 0) {
+    return (
+      <p className="note">
+        Nenhuma pedra ainda. Quem deixa marca — a primeira, as que você batizou, as de família
+        grande — ganha uma no lugar onde ficou.
+      </p>
+    );
+  }
+  return (
+    <div className="stones">
+      {[...graves].reverse().map((grave: Grave) => (
+        <button
+          key={grave.serial}
+          type="button"
+          className="stones__one"
+          onClick={() => {
+            actions.goTo(grave.x, grave.y);
+            setOpen(false);
+          }}
+          title="Visitar"
+        >
+          <StillPortrait look={grave.look} gone />
+          <div>
+            <b>{grave.name}</b>
+            <span>
+              {grave.generation}ª geração · partiu aos {whenOf(grave.tick)}
+            </span>
+            <span>{grave.epitaph}</span>
+          </div>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * A ESTANTE.
+ *
+ * Começar de novo não apaga nada: o jardim de agora fica aqui, parado no
+ * instante em que você saiu. Só some o que você mandar sumir — e isso se
+ * pergunta duas vezes.
+ */
+function Gardens() {
+  const gardens = useUiStore((state) => state.gardens);
+  const visiting = useUiStore((state) => state.visiting);
+  const actions = useUiStore((state) => state.actions);
+  const [doomed, setDoomed] = useState<string | null>(null);
+
+  useEffect(() => actions.listGardens(), [actions]);
+
+  if (gardens === null) {
+    return (
+      <p className="note">
+        Este navegador não deixa guardar nada aqui (acontece em janela anônima). O jardim vive
+        enquanto a página estiver aberta.
+      </p>
+    );
+  }
+  return (
+    <>
+      <p className="note">
+        {visiting
+          ? 'Este jardim já está aberto em outra aba, e é ela quem guarda. O que acontecer nesta aqui se perde.'
+          : 'Seu jardim se guarda sozinho, e espera parado quando você sai.'}
+      </p>
+      <div className="stones">
+        {gardens.map((garden) => (
+          <div key={garden.id} className="shelf__one">
+            {garden.look && (
+              <StillPortrait look={garden.look} gone={garden.population + garden.eggs === 0} />
+            )}
+            <div>
+              <b>{residents(garden)}</b>
+              <span>
+                {whenOf(garden.tick)} de vida
+                {garden.lineages > 1 && ` · ${garden.lineages} povos`}
+              </span>
+              <span>{garden.current ? 'você está aqui' : lastSeen(garden.touched)}</span>
+            </div>
+            {!garden.current && (
+              <div className="shelf__acts">
+                <button
+                  type="button"
+                  className="pixbtn pixbtn--word"
+                  onClick={() => actions.openGarden(garden.id)}
+                >
+                  voltar para cá
+                </button>
+                <button
+                  type="button"
+                  className="shelf__forget"
+                  onClick={() => {
+                    if (doomed === garden.id) actions.forgetGarden(garden.id);
+                    setDoomed(doomed === garden.id ? null : garden.id);
+                  }}
+                  onBlur={() => setDoomed(null)}
+                >
+                  {doomed === garden.id ? 'apagar para sempre?' : 'apagar'}
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      {!visiting && (
+        <button
+          type="button"
+          className="pixbtn pixbtn--word shelf__plant"
+          onClick={() => actions.plantGarden()}
+        >
+          <PixelIcon name="sprout" /> começar outro jardim
+        </button>
+      )}
+    </>
+  );
+}
+
+const lastSeen = (touched: number): string =>
+  `última visita em ${new Date(touched).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}`;
+
+const residents = ({ population, eggs }: GardenCard): string => {
+  if (population === 0) return eggs > 0 ? 'um ovo esperando' : 'silêncio';
+  return population === 1 ? 'uma criatura' : `${population} criaturas`;
+};

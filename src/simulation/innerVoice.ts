@@ -1,0 +1,262 @@
+import { BIOME_IN, WORD, WORD_TEXT, subjects } from '@core';
+import { Transform, type World } from '@engine';
+import {
+  Bio,
+  Bond,
+  Egg,
+  Emotions,
+  Identity,
+  Memory,
+  Mind,
+  Needs,
+  Personality,
+  Words,
+} from '@creatures';
+import { DayNightResource, WeatherResource, biomeIn } from '@world';
+import { isBaby, isElder } from './age';
+import { chillOf } from './climate';
+
+/**
+ * O QUE ELA QUER TE DIZER.
+ *
+ * Ela sempre quer dizer alguma coisa; o que muda é se ela CONSEGUE. Uma criatura
+ * que não conhece palavra nenhuma se explica com o corpo — e o que aparece é o
+ * gesto, para você adivinhar. A que aprendeu "água" pede água. A que aprendeu
+ * bastante coisa conta como está sendo o dia.
+ *
+ * É a recompensa de ensinar. Antes, uma palavra aprendida era uma etiqueta na
+ * ficha; agora é a diferença entre um bicho que te olha aflito e um que te diz
+ * o que tem.
+ */
+export interface InnerVoice {
+  text: string;
+  /** `body`: só gesto. `words`: palavras soltas. `speech`: já sabe conversar. */
+  how: 'body' | 'words' | 'speech';
+}
+
+/** Com quantas palavras na cabeça elas deixam de ser soltas e viram conversa. */
+const FLUENT = 4;
+/** Segundos que uma frase fica antes de ela pensar noutra coisa. */
+const HOLD = 7;
+
+interface Thought {
+  /** A palavra sem a qual isto não se diz. -1: qualquer uma serve. */
+  word: number;
+  body: readonly string[];
+  speech: readonly string[];
+}
+
+export function innerVoice(world: World, id: number): InnerVoice {
+  if (world.hasComponent(Egg) && world.store(Egg).has(id)) return eggVoice(world, id);
+  const thought = thinking(world, id);
+  const words = world.store(Words).get(id);
+  const turn = Math.floor(world.tick / (20 * HOLD)) + id * 3;
+  const pick = (list: readonly string[]): string => list[turn % list.length] ?? '';
+
+  const known = words?.size ?? 0;
+  if (!words || known === 0) return { text: pick(thought.body), how: 'body' };
+  if (known >= FLUENT) return { text: pick(thought.speech), how: 'speech' };
+  if (thought.word >= 0 && words.knows(thought.word)) {
+    const word = WORD_TEXT[thought.word]!;
+    return { text: pick([`${word}?`, `${word}... ${word}!`, `${word}.`]), how: 'words' };
+  }
+  return { text: pick(thought.body), how: 'body' };
+}
+
+function eggVoice(world: World, id: number): InnerVoice {
+  const egg = world.store(Egg).get(id)!;
+  const done = egg.time / egg.duration;
+  if (done > 0.85) return { text: 'tec... tec-tec... crac', how: 'body' };
+  if (egg.warmth > 0.3) return { text: 'alguma coisa se aninha do lado da sua mão', how: 'body' };
+  if (done > 0.4) return { text: 'de vez em quando, a casca se mexe', how: 'body' };
+  return { text: 'quieto e um pouco frio', how: 'body' };
+}
+
+/** O que mais pesa nela agora. A ordem é a do corpo: dor antes de fome. */
+function thinking(world: World, id: number): Thought {
+  const needs = world.store(Needs).get(id)!;
+  const feel = world.store(Emotions).get(id)!;
+  const mind = world.store(Mind).get(id)!;
+  const bio = world.store(Bio).get(id)!;
+  const traits = world.store(Personality).get(id);
+  const bond = world.store(Memory).get(id)?.valenceOf(subjects.player()) ?? 0;
+  const chill = chillOf(world, id);
+  const baby = isBaby(bio);
+  const night = world.hasResource(DayNightResource)
+    ? world.getResource(DayNightResource).darkness > 0.5
+    : false;
+  const rain = world.hasResource(WeatherResource)
+    ? world.getResource(WeatherResource).intensity
+    : 0;
+  const friendId = world.store(Bond).get(id)?.friend ?? -1;
+  const friend = friendId >= 0 ? (world.store(Identity).get(friendId)?.name ?? null) : null;
+
+  if (feel.pain > 0.35 || needs.health < 0.35) {
+    return {
+      word: WORD.danger,
+      body: ['se encolhe em cima do lugar que dói', 'respira curtinho', 'não quer se mexer'],
+      speech: ['Está doendo.', 'Fica aqui um pouco?', 'Não estou bem hoje.'],
+    };
+  }
+  if (feel.scar > 0.3 && feel.fear > 0.3) {
+    return {
+      word: WORD.player,
+      body: ['olha a sua mão e recua', 'mede cada movimento seu'],
+      speech: ['Eu lembro do que aconteceu.', 'Vai devagar comigo.'],
+    };
+  }
+  if (feel.fear > 0.55 || mind.mood === 'afraid') {
+    return {
+      word: WORD.danger,
+      body: ['as orelhas baixam e ela treme', 'procura um lugar para sumir', 'olha para trás'],
+      speech: ['Tem alguma coisa ali.', 'Não gostei disso.', 'Posso ficar perto de você?'],
+    };
+  }
+  if (mind.affection > 0.25) {
+    return {
+      word: WORD.player,
+      body: ['fecha os olhos e encosta na sua mão', 'faz um barulhinho no fundo da garganta'],
+      speech: ['Isso. Bem aí.', 'Não para, não.', 'Eu gosto quando é você.'],
+    };
+  }
+  if (needs.thirst > 0.62) {
+    return {
+      word: WORD.water,
+      body: ['passa a língua nos lábios', 'olha na direção do lago', 'a boca está seca'],
+      speech: ['Estou com sede.', 'O lago fica longe daqui.', 'Só um golinho e eu volto.'],
+    };
+  }
+  if (needs.hunger > 0.62) {
+    return {
+      word: WORD.food,
+      body: [
+        'a barriga ronca alto',
+        'cheira o chão, esperançosa',
+        'olha para a árvore e para você',
+      ],
+      speech: ['Estou com fome.', 'Será que caiu alguma fruta?', 'Eu comeria duas agora.'],
+    };
+  }
+  if (mind.intent === 'sleep' || feel.sleepiness > 0.7 || needs.energy < 0.2) {
+    return {
+      word: WORD.sleep,
+      body: ['pisca cada vez mais devagar', 'boceja com o corpo todo', 'ressona baixinho'],
+      speech: ['Só vou fechar os olhos um pouquinho.', 'Hoje foi comprido.', 'Boa noite.'],
+    };
+  }
+  if (chill < -0.18) {
+    return {
+      word: WORD.home,
+      body: ['treme e esfrega os braços', 'sopra uma fumacinha', 'encolhe os ombros de frio'],
+      speech: ['Meu pelo não dá conta deste frio.', 'Como elas aguentam morar aqui?'],
+    };
+  }
+  if (chill > 0.18) {
+    return {
+      word: WORD.water,
+      body: ['ofega com a língua de fora', 'procura uma sombra', 'puxa a gola do macacão'],
+      speech: ['Que calor debaixo deste pelo.', 'Queria uma sombra e mais nada.'],
+    };
+  }
+  if (feel.anger > 0.5) {
+    return {
+      word: WORD.danger,
+      body: ['bufa e vira a cara', 'bate o pé uma vez'],
+      speech: ['Agora não.', 'Ela começou.', 'Já passa.'],
+    };
+  }
+  if (feel.loneliness > 0.62) {
+    return {
+      word: WORD.friend,
+      body: ['olha em volta procurando alguém', 'senta e desenha no chão com o dedo'],
+      speech: friend
+        ? [`Você viu ${friend} por aí?`, 'Está quieto demais.']
+        : ['Está quieto demais.', 'Queria alguém para andar junto.'],
+    };
+  }
+  if (needs.dirt > 0.65) {
+    return {
+      word: WORD.water,
+      body: ['coça atrás da orelha', 'olha as próprias mãos sujas'],
+      speech: ['Eu sei, estou imunda.', 'Coça aqui, ó.'],
+    };
+  }
+  if (rain > 0.35) {
+    const loves = (traits?.playfulness ?? 0.5) > 0.55;
+    return {
+      word: WORD.water,
+      body: loves
+        ? ['abre a boca para pegar a chuva', 'pula na poça e olha se você viu']
+        : ['sacode as gotas da cabeça', 'espera a chuva passar'],
+      speech: loves
+        ? ['Olha essa poça!', 'Chuva é a melhor coisa.']
+        : ['Será que demora para passar?', 'Vou ficar toda molhada.'],
+    };
+  }
+  if (mind.intent === 'play') {
+    return {
+      word: WORD.friend,
+      body: ['dá um pulo de lado, só porque sim', 'ri sozinha'],
+      speech: ['Aposto que você não me pega.', 'De novo! De novo!', 'Olha o que eu sei fazer.'],
+    };
+  }
+  if (mind.intent === 'mate') {
+    return {
+      word: WORD.friend,
+      body: ['ajeita o macacão e ensaia uma cara séria', 'fica vermelha por baixo do pelo'],
+      speech: ['Estou bonita?', 'Fica quieto que eu fico nervosa.'],
+    };
+  }
+  if (bond > 0.55) {
+    return {
+      word: WORD.player,
+      body: ['procura a sua mão com os olhos', 'chega um passo mais perto', 'sorri quando te vê'],
+      speech: baby
+        ? ['Você voltou!', 'Fica olhando, tá?']
+        : ['Eu sabia que você vinha.', 'Gosto de quando você está aqui.', 'Senta. Está bom hoje.'],
+    };
+  }
+  if (isElder(bio)) {
+    return {
+      word: WORD.home,
+      body: ['senta devagar e olha o jardim inteiro', 'sorri de alguma coisa antiga'],
+      speech: [
+        'Quando eu era pequena, isto aqui era vazio.',
+        'Os joelhos avisam antes da chuva.',
+        'Tanta gente nova.',
+      ],
+    };
+  }
+  if (baby) {
+    return {
+      word: WORD.baby,
+      body: ['cutuca uma folha e se assusta com ela', 'tenta andar para trás', 'cai sentada e ri'],
+      speech: ['O que é aquilo?', 'E aquilo ali?', 'Eu já sou grande.'],
+    };
+  }
+  if (night) {
+    return {
+      word: WORD.sleep,
+      body: ['olha para cima, para as luzes', 'escuta os grilos'],
+      speech: ['Dá para ouvir os grilos daqui.', 'De noite tudo fica mais perto.'],
+    };
+  }
+  const spot = world.store(Transform).get(id);
+  const here = spot ? (BIOME_IN[biomeIn(world, spot.x, spot.y)] ?? 'no jardim') : 'no jardim';
+  if (friend && feel.happiness > 0.5) {
+    return {
+      word: WORD.friend,
+      body: ['acena para alguém que você não vê', 'anda com o passo leve'],
+      speech: [
+        `${friend} me mostrou um lugar bom.`,
+        `Está bom ${here}.`,
+        'Hoje eu não tenho pressa nenhuma.',
+      ],
+    };
+  }
+  return {
+    word: WORD.player,
+    body: ['olha para você, curiosa', 'inclina a cabeça', 'cheira o ar'],
+    speech: [`Está bom ${here}.`, 'Você mora aí em cima?', 'Estou só olhando.'],
+  };
+}

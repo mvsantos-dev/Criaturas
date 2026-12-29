@@ -34,11 +34,20 @@ export {
   placeOnTile,
   makePiece,
   placeComputer,
+  treeVariantFor,
 } from './scenery';
 export type { SceneryPiece, SceneryKind } from './scenery';
 export { itemSystem } from './systems/itemSystem';
 export { sceneryGrowthSystem } from './systems/sceneryGrowthSystem';
-export { PROP, PropsResource, generateProps, propSystem, isTallProp, swayPropsNear } from './props';
+export {
+  FLOWER,
+  PROP,
+  PropsResource,
+  generateProps,
+  propSystem,
+  isTallProp,
+  swayPropsNear,
+} from './props';
 export type { Prop, PropKind } from './props';
 export { WeatherResource, createWeather, weatherSystem } from './weather';
 export { DayNightResource, createDayNight, dayNightSystem, isNight } from './dayNight';
@@ -68,3 +77,6 @@ export type { Blocker } from './connectivity';
 export { plantGrowthSystem } from './systems/plantGrowthSystem';
 export { plantSpreadSystem } from './systems/plantSpreadSystem';
 export { createWorld } from './createWorld';
+export type { WorldOptions } from './createWorld';
+export { BiomeResource, generateBiomes, biomeAt, warmthAt, biomeIn, warmthIn } from './biomes';
+export type { BiomeMap } from './biomes';

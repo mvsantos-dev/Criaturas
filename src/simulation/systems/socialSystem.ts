@@ -1,6 +1,6 @@
 import { clamp01, subjects } from '@core';
 import { Transform, defineResource, type System, type World } from '@engine';
-import { Bond, Creature, Emotions, Identity, Memory, Mind, Nest, Needs } from '@creatures';
+import { Bond, Creature, Emotions, Memory, Mind, Nest, Needs } from '@creatures';
 import { isWaterAt, TerrainResource } from '@world';
 import { chronicle } from '../chronicle';
 
@@ -21,7 +21,23 @@ import { chronicle } from '../chronicle';
  */
 
 /** Quem morreu neste tick. O metabolismo escreve, o luto lê. */
-export const DeathsResource = defineResource<number[]>('Deaths');
+/**
+ * Quem morreu, com o que é preciso saber depois.
+ *
+ * Era só o número da entidade — e quando o luto ia perguntar "quem era?", a
+ * entidade já tinha sido destruída. O livro escrevia "Morreu alguém", e pior: os
+ * números se reciclam, então às vezes escrevia o nome de um recém-nascido. A
+ * despedida precisa saber de quem se despede.
+ */
+export interface Death {
+  id: number;
+  name: string;
+  x: number;
+  y: number;
+  /** Morreu de velha, ou alguma coisa a levou antes? */
+  cause: 'age' | 'hunger' | 'thirst' | 'hurt';
+}
+export const DeathsResource = defineResource<Death[]>('Deaths');
 
 /** Intervalo entre releituras da memória, em segundos. */
 const RECHECK = 3;
@@ -101,7 +117,7 @@ export const socialSystem: System = {
           const dy = theirs.y - nest.y;
           const distance = Math.hypot(dx, dy);
           if (distance > NEST_TOGETHER) {
-            const pull = Math.min(1, FRIEND_PULL * bond.friendship * dt) ;
+            const pull = Math.min(1, FRIEND_PULL * bond.friendship * dt);
             const nx = nest.x + dx * pull;
             const ny = nest.y + dy * pull;
             // Nunca dentro da água: ninguém dorme no lago.
@@ -163,12 +179,10 @@ function mourn(world: World, _dt: number): void {
   const emotions = world.store(Emotions);
   const minds = world.store(Mind);
   const transforms = world.store(Transform);
-  const identities = world.store(Identity);
   const bonds = world.store(Bond);
 
-  for (const dead of deaths) {
-    const grave = transforms.get(dead);
-    const name = identities.get(dead)?.name ?? 'alguém';
+  for (const { id: dead, name, x, y } of deaths) {
+    const grave = { x, y };
     chronicle(world, 'primeira-morte', `A primeira morte do jardim: ${name}`, true);
     chronicle(world, 'morte', `Morreu ${name}`);
 

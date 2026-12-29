@@ -1,12 +1,29 @@
 import type { Rng } from '@core';
 import { ComponentStore } from './componentStore';
 import type { ComponentType } from './component';
-import { EntityManager, type Entity } from './entity';
+import { EntityManager, type Entity, type EntityRecord } from './entity';
 import type { ResourceKey } from './resource';
 
 export interface WorldConfig {
   readonly width: number;
   readonly height: number;
+}
+
+/**
+ * O MUNDO INTEIRO, em dados.
+ *
+ * Os valores são os do mundo vivo, não cópias: quem recebe um registro tem de
+ * copiá-lo (o banco do navegador já copia) antes do próximo passo.
+ */
+export interface WorldRecord {
+  config: WorldConfig;
+  seed: number;
+  /** Onde o gerador de acaso parou. É o que faz a história continuar a MESMA. */
+  chance: number;
+  tick: number;
+  entities: EntityRecord;
+  stores: Array<{ name: string; entities: Entity[]; values: unknown[] }>;
+  resources: Array<{ name: string; value: unknown }>;
 }
 
 /**
@@ -70,6 +87,43 @@ export class World {
       throw new Error(`Componente não registrado: ${type.name}`);
     }
     return store as ComponentStore<T>;
+  }
+
+  /** Tudo o que existe, menos os recursos citados em `except`. */
+  capture(except: ReadonlyArray<{ readonly name: string }> = []): WorldRecord {
+    const skipped = new Set(except.map((key) => key.name));
+    return {
+      config: this.config,
+      seed: this.rng.seed,
+      chance: this.rng.getState(),
+      tick: this.tick,
+      entities: this.entities.capture(),
+      stores: [...this.stores].map(([name, store]) => ({ name, ...store.capture() })),
+      resources: [...this.resources]
+        .filter(([name]) => !skipped.has(name))
+        .map(([name, value]) => ({ name, value })),
+    };
+  }
+
+  /**
+   * Põe um registro no lugar do que há aqui.
+   *
+   * Os recursos que o registro não conhece ficam como estavam: é o que permite
+   * abrir, numa versão nova do jogo, um jardim guardado antes de ela existir.
+   */
+  restore(record: WorldRecord): void {
+    if (record.config.width !== this.config.width || record.config.height !== this.config.height) {
+      throw new Error('O jardim guardado tem outro tamanho.');
+    }
+    this.tick = record.tick;
+    this.rng.setState(record.chance);
+    this.entities.restore(record.entities);
+    for (const store of this.stores.values()) store.clear();
+    for (const { name, entities, values } of record.stores) {
+      const store = this.register({ name });
+      entities.forEach((entity, i) => store.set(entity, values[i]));
+    }
+    for (const { name, value } of record.resources) this.resources.set(name, value);
   }
 
   createEntity(): Entity {

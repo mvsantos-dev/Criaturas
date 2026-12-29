@@ -1,4 +1,4 @@
-import type { CreatureMemory, Intent, Lexicon, Mood } from '@core';
+import type { CreatureMemory, Intent, Lexicon, Look, Mood } from '@core';
 import { defineComponent } from '@engine';
 import type { Genome, PersonalityTraits } from '@genetics';
 
@@ -158,6 +158,8 @@ export interface Attributes {
   strength: number;
   fertility: number;
   size: number;
+  /** Isolamento térmico, -1 (pele nua) … +1 (lã grossa). 0 é o ancestral. */
+  insulation: number;
 }
 export const Attributes = defineComponent<Attributes>('Attributes');
 
@@ -169,6 +171,8 @@ export interface Appearance {
   features: number;
   /** Índice da espécie: liga o comportamento (genetics) à silhueta (rendering). */
   speciesIndex: number;
+  /** O corpo que o genoma manda desenhar. */
+  look: Look;
 }
 export const Appearance = defineComponent<Appearance>('Appearance');
 

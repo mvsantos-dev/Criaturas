@@ -27,6 +27,7 @@ export { idleSystem } from './systems/idleSystem';
 export { confinementSystem } from './systems/confinementSystem';
 export { planSystem, Plan } from './systems/planSystem';
 export { socialSystem, DeathsResource } from './systems/socialSystem';
+export type { Death } from './systems/socialSystem';
 export { Order, ORDER, orderSystem, issueOrder, clearOrder } from './orders';
 export {
   eggSystem,
@@ -79,7 +80,6 @@ export {
   callAttention,
   observeCreature,
   offerItem,
-  setCreatureName,
   setHandPresence,
 } from './handActions';
 export type { DropResult } from './handActions';
@@ -96,3 +96,26 @@ export type { PokeResult } from './worldActions';
 export { dropScenery, plantSeed, removeScenery } from './sceneryActions';
 export type { SceneryDrop, SceneryDropKind } from './sceneryActions';
 export { isBaby, isElder, lifeStage, growthScale } from './age';
+export { climateSystem, chillOf, chillAt, refugeFrom, TOO_HARSH } from './climate';
+export {
+  registrySystem,
+  RegistryResource,
+  createRegistry,
+  personOf,
+  renameCreature,
+  readFamily,
+  originOf,
+  describeLook,
+} from './registry';
+export type { Registry, Person, Grave, Kin, Family } from './registry';
+export {
+  lineageSystem,
+  LineagesResource,
+  createLineages,
+  lineageOf,
+  likeness,
+  nameLineage,
+} from './lineages';
+export type { Lineages, LineageRecord } from './lineages';
+export { innerVoice } from './innerVoice';
+export type { InnerVoice } from './innerVoice';

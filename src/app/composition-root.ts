@@ -4,107 +4,66 @@ import {
   CreatureRenderBuffer,
   RenderBuffer,
   SimulationLoop,
-  SystemScheduler,
   Transform,
   writeRenderBuffer,
 } from '@engine';
-import { createUtilityBrain } from '@ai';
 import {
   AmbientResource,
-  ambientSystem,
-  createWorld,
+  BiomeResource,
+  biomeAt,
   Item,
-  itemSystem,
-  plantGrowthSystem,
-  plantSpreadSystem,
   Plant,
   SceneryResource,
   TerrainResource,
   isWaterAt,
   WATER,
   PropsResource,
-  propSystem,
-  sceneryGrowthSystem,
   swayPropsNear,
   WeatherResource,
-  weatherSystem,
   DayNightResource,
-  dayNightSystem,
   Item as ItemComponent,
-  ballSystem,
 } from '@world';
-import { Creature, Emotions, Mind } from '@creatures';
-import { TOOL, WORD, WORD_TEXT } from '@core';
+import { Creature, Egg, Emotions, Identity, Memory, Mind } from '@creatures';
+import { TOOL, WORD, WORD_TEXT, subjects } from '@core';
 import {
-  actionSystem,
-  BrainResource,
   callAttention,
-  creatureIndexSystem,
-  decisionSystem,
-  emotionSystem,
-  foodIndexSystem,
   grabItem,
-  handReactionSystem,
-  fearLearningSystem,
-  observationSystem,
-  goalSystem,
-  sagaSystem,
-  SagaResource,
-  createSaga,
-  metabolismSystem,
   moveHeldItem,
   moveCarried,
   liftCreature,
   dropCreature,
-  carrySystem,
-  movementSystem,
   observeCreature,
   offerItem,
   petCreature,
-  PlayerResource,
   readCreatureSnapshot,
   releaseItem,
   rememberPetting,
-  reproductionSystem,
   roughGesture,
   attractBirds,
   dropScenery,
   plantSeed,
-  searchSystem,
-  idleSystem,
-  rewardSystem,
-  confinementSystem,
-  planSystem,
-  socialSystem,
-  DeathsResource,
-  orderSystem,
   issueOrder,
   ORDER,
-  buddingSystem,
-  SpeciesResource,
-  PHASE,
   ChronicleResource,
-  createChronicle,
-  WatchedResource,
-  createWatched,
   chronicle,
+  WatchedResource,
   recentEntries,
   DiscoveryResource,
   pokeProps,
   rememberPleasantPlace,
   setHandPresence,
   shakeTree,
-  spawnCreatures,
   touchWater,
   turnRock,
   writeCreatureBuffer,
   writeItemBuffer,
-  teachingSystem,
   showAndTell,
   SpeechResource,
-  eggSystem,
   warmEgg,
   hatchNow,
+  LineagesResource,
+  RegistryResource,
+  renameCreature,
   isEgg,
   forEachEgg,
   shakeFruitFrom,
@@ -116,99 +75,75 @@ import {
   nameThing,
   wordForSpot,
 } from '@simulation';
-import { createRenderer, type FeedbackKind, type Renderer } from '@rendering';
+import { createRenderer, type FeedbackKind, type Miniature, type Renderer } from '@rendering';
 import { AmbientVoice, ambientKindFor } from './ambientSignals';
-import { createMusic } from '@audio';
+import { createMusic, createSoundscape, type VoiceFeeling } from '@audio';
+import { feelingOf, throatOf } from './voices';
+import { FIXED_DT, WORLD_CONFIG, type Garden } from './garden';
+import { timeAway } from './timeAway';
+import type { GardenCover } from '@save';
 import { App } from '@ui';
 import { cardAnchor } from '@ui/cardAnchor';
-import { useUiStore } from '@ui/store/simulationStore';
+import { SPEEDS, useUiStore, type MapDot } from '@ui/store/simulationStore';
 
 export interface AppInstance {
   dispose(): void;
 }
 
-const WORLD_CONFIG = { width: 900, height: 900 } as const;
-const WORLD_SEED = 1337;
+/** A estante dos jardins, do jeito que o jogo a usa. */
+export interface Archive {
+  /** Qual deles está aberto. */
+  readonly current: string;
+  /** Outra aba já está cuidando deste jardim: aqui nada é guardado. */
+  readonly visiting: boolean;
+  keep(): Promise<void>;
+  list(): Promise<GardenCover[]>;
+  open(id: string): Promise<void>;
+  plant(): Promise<void>;
+  forget(id: string): Promise<void>;
+}
+
+export interface AppOptions {
+  garden: Garden;
+  /** `null` quando não há onde guardar. */
+  archive: Archive | null;
+  /** Segundos desde a última visita; `null` se é a primeira. */
+  away: number | null;
+}
+
 /**
- * UMA. O mundo começa com a primeira criatura da espécie — sem sexo, sem par e
- * sem história. Se ela morrer antes de brotar, a espécie acaba ali.
+ * De quanto em quanto tempo o jardim é guardado, em milissegundos.
+ *
+ * Também se guarda na saída, mas não dá para CONTAR com isso: uma gravação deste
+ * tamanho às vezes morre junto com a página. Este intervalo é o máximo que se
+ * perde quando isso acontece.
  */
-const INITIAL_CREATURES = 1;
-/** População a partir da qual a espécie ganha machos e fêmeas. */
-const SEXUAL_THRESHOLD = 30;
-const FIXED_DT = 1 / 20;
-const PLANT_CAPACITY = 512;
-const ITEM_CAPACITY = 256;
-const CREATURE_CAPACITY = 128;
+const KEEP_EVERY = 10_000;
+/** Menos que isto não é uma ausência, é uma página recarregada. */
+const MISSED_YOU = 120;
+/** O quanto alguém precisa gostar de você para ser quem te recebe. */
+const FOND = 0.12;
+
+const PLANT_CAPACITY = 768;
+const ITEM_CAPACITY = 384;
+const CREATURE_CAPACITY = 192;
 const STATS_INTERVAL_FRAMES = 10;
 /** Segundos que a tela fica acesa quando o jogador cutuca a máquina. */
 const COMPUTER_FLASH = 4;
+/** Largura do minimapa em pixels de desenho; na tela, metade disso. */
+const MAP_WIDTH = 360;
 
-export function createApp(rootElement: HTMLElement): AppInstance {
-  const world = createWorld(WORLD_CONFIG, WORLD_SEED);
-  // Sem sexo: a espécie começa assexuada e só ganha machos e fêmeas quando
-  // a população cruzar o limiar.
-  // E começa DENTRO DE UM OVO. A primeira coisa que o jogador vê não é uma
-  // criatura andando: é uma casca parada no chão, com alguém lá dentro.
-  spawnCreatures(world, INITIAL_CREATURES, { sex: 'none', ageFraction: 0.05, asEgg: true });
-  world.setResource(BrainResource, createUtilityBrain());
-  world.setResource(PlayerResource, { x: 0, y: 0, present: false });
-  world.setResource(DeathsResource, []);
-  world.setResource(SpeechResource, []);
-  world.setResource(ChronicleResource, createChronicle());
-  // O historiador: olha o jardim de tempos em tempos e repara no que ninguém
-  // anunciou — um grupo que se formou, um recorde, um costume.
-  world.setResource(SagaResource, createSaga());
-  world.setResource(WatchedResource, createWatched());
-  world.setResource(SpeciesResource, {
-    phase: PHASE.budding,
-    threshold: SEXUAL_THRESHOLD,
-    buds: 0,
-  });
-  chronicle(world, 'genesis', 'O jardim ganhou seu primeiro ovo', true);
+export function createApp(
+  rootElement: HTMLElement,
+  { garden: { world, scheduler }, archive, away }: AppOptions,
+): AppInstance {
   const terrain = world.getResource(TerrainResource);
+  const biomes = world.getResource(BiomeResource);
   const scenery = world.getResource(SceneryResource);
   const ambient = world.getResource(AmbientResource);
   const weather = world.getResource(WeatherResource);
   const props = world.getResource(PropsResource);
   const cycle = world.getResource(DayNightResource);
-
-  const scheduler = new SystemScheduler()
-    .add(foodIndexSystem)
-    .add(creatureIndexSystem)
-    .add(eggSystem)
-    .add(emotionSystem)
-    .add(handReactionSystem)
-    .add(carrySystem)
-    .add(fearLearningSystem)
-    .add(observationSystem)
-    .add(goalSystem)
-    .add(sagaSystem)
-    .add(socialSystem)
-    .add(teachingSystem)
-    .add(orderSystem)
-    .add(planSystem)
-    .add(decisionSystem)
-    .add(idleSystem)
-    .add(movementSystem)
-    .add(actionSystem)
-    .add(reproductionSystem)
-    .add(buddingSystem)
-    .add(metabolismSystem)
-    .add(confinementSystem)
-    // Julga DEPOIS de agir e metabolizar: a consequência precisa já ter
-    // acontecido para ser creditada na intenção que a causou.
-    .add(rewardSystem)
-    .add(itemSystem)
-    .add(ballSystem)
-    .add(searchSystem)
-    .add(weatherSystem)
-    .add(dayNightSystem)
-    .add(ambientSystem)
-    .add(propSystem)
-    .add(plantGrowthSystem)
-    .add(plantSpreadSystem)
-    .add(sceneryGrowthSystem);
 
   const plantBuffer = new RenderBuffer(PLANT_CAPACITY);
   const itemBuffer = new RenderBuffer(ITEM_CAPACITY);
@@ -216,10 +151,12 @@ export function createApp(rootElement: HTMLElement): AppInstance {
   const creatureBuffer = new CreatureRenderBuffer(CREATURE_CAPACITY);
 
   let activeRenderer: Renderer | null = null;
+  const sounds = createSoundscape();
   let frameCounter = 0;
-  let cardTimer = 0;
+  let groupTimer = 0;
   const store = useUiStore;
-  const CARD_SECONDS = 7;
+  /** Segundos que um grupo escolhido espera por uma ordem antes de se desfazer. */
+  const GROUP_SECONDS = 7;
 
   /**
    * O QUE ESTÁ NA MÃO.
@@ -354,6 +291,30 @@ export function createApp(rootElement: HTMLElement): AppInstance {
   const clearSelection = (): void => {
     store.getState().setSelectedId(null);
     store.getState().setSelected(null);
+    store.getState().setFollowId(null);
+  };
+
+  /**
+   * A VOZ DE UMA CRIATURA, de onde ela está.
+   *
+   * Quem está fora da tela não se ouve; quem está na beirada, baixinho e só de
+   * um lado. Em marcha alta elas se calam — trinta e duas horas de conversa por
+   * hora não é um jardim, é um viveiro.
+   */
+  const lastVoice = new Map<number, number>();
+  const speakUp = (id: number, feeling: VoiceFeeling, gap = 0.5, beats?: number): void => {
+    const throat = throatOf(world, id);
+    const spot = world.store(Transform).get(id);
+    if (!throat || !spot || !activeRenderer || store.getState().speed > 4) return;
+    const now = performance.now() / 1000;
+    if (now - (lastVoice.get(id) ?? -Infinity) < gap) return;
+    const at = activeRenderer.onScreen(spot.x, spot.y);
+    const away = Math.max(Math.abs(at.x), Math.abs(at.y));
+    if (away > 1.15) return;
+    lastVoice.set(id, now);
+    if (lastVoice.size > CREATURE_CAPACITY) lastVoice.clear();
+    const volume = (0.35 + activeRenderer.closeness() * 0.65) * (1 - away * 0.45);
+    sounds.speak(throat, feeling, volume, Math.max(-1, Math.min(1, at.x)) * 0.8, beats);
   };
 
   const pushSelected = (): void => {
@@ -388,7 +349,12 @@ export function createApp(rootElement: HTMLElement): AppInstance {
       const transforms = world.store(Transform);
       for (const utterance of said) {
         const where = transforms.get(utterance.speaker);
-        if (where) activeRenderer?.say(utterance.word, where.x, where.y);
+        if (where) {
+          activeRenderer?.say(utterance.word, where.x, where.y);
+          // Uma sílaba por sílaba: “fruta” tem duas, e dá para ouvir.
+          const beats = (WORD_TEXT[utterance.word]?.match(/[aeiouáéíóúâêô]+/g) ?? [1]).length;
+          speakUp(utterance.speaker, 'word', 0.6, beats);
+        }
       }
       said.length = 0;
     }
@@ -429,10 +395,12 @@ export function createApp(rootElement: HTMLElement): AppInstance {
       found.length = 0;
     }
 
-    // O cartão some sozinho depois de alguns segundos.
-    if (state.selectedId !== null) {
-      cardTimer -= 1 / 60;
-      if (cardTimer <= 0) clearSelection();
+    // O grupo escolhido se desfaz sozinho; a companheira do painel fica até
+    // você se despedir dela. Sem isto, todo toque no chão continuaria sendo uma
+    // ordem para quem está no painel.
+    if (state.selectedIds.length > 0) {
+      groupTimer -= 1 / 60;
+      if (groupTimer <= 0) state.dismissGroup();
     }
 
     frameCounter += 1;
@@ -441,13 +409,89 @@ export function createApp(rootElement: HTMLElement): AppInstance {
       store.getState().setStats({
         tick: world.tick,
         population: world.store(Creature).size,
+        eggs: world.store(Egg).size,
         plants: world.store(Plant).size,
         items: world.store(Item).size,
+        darkness: cycle.darkness,
+        rain: weather.intensity,
       });
       pushSelected();
       emitAmbientSignals();
       pushChronicle();
+      pushMap();
+      pushAncestry();
+      hearThePlace();
     }
+  };
+
+  /** Os pontinhos do mapa e o retângulo do que está na tela. */
+  let miniature: Miniature | null = null;
+  const pushMap = (): void => {
+    if (!miniature || !activeRenderer) return;
+    const dots: MapDot[] = [];
+    for (let i = 0; i < creatureBuffer.count; i++) {
+      dots.push({
+        id: creatureBuffer.id[i]!,
+        x: creatureBuffer.x[i]!,
+        y: creatureBuffer.y[i]!,
+        color: creatureBuffer.look[i]?.body ?? 0xf5d010,
+        egg: creatureBuffer.egg[i]! >= 0,
+      });
+    }
+    const view = activeRenderer.viewport();
+    const [centerX, centerY] = miniature.toMap(...activeRenderer.center());
+    const width = view.width * miniature.scale;
+    const height = view.height * miniature.scale;
+    store.getState().setMapState(dots, {
+      x: centerX - width / 2,
+      y: centerY - height / 2,
+      width,
+      height,
+    });
+  };
+
+  /**
+   * As linhagens e as pedras.
+   *
+   * As pedras também existem NO JARDIM, então são vigiadas sempre; a árvore da
+   * vida só é copiada com o livro aberto, que é quando alguém a lê.
+   */
+  let lastGraves = '';
+  const pushAncestry = (): void => {
+    const graves = world.getResource(RegistryResource).graves;
+    const state = store.getState();
+    const signature = graves.map((grave) => `${grave.serial}:${grave.flowers}`).join();
+    const changed = signature !== lastGraves;
+    if (changed && activeRenderer) {
+      lastGraves = signature;
+      activeRenderer.setGraves(graves.map((grave) => ({ ...grave, color: grave.look.body })));
+    }
+    if (!state.bookOpen) return;
+    const lineages = world.getResource(LineagesResource).list;
+    state.setAncestry(
+      lineages.map((one) => ({ ...one })),
+      changed ? [...graves] : state.graves.length === graves.length ? state.graves : [...graves],
+    );
+  };
+
+  /** O que se ouve é o lugar para onde a câmera olha. */
+  const hearThePlace = (): void => {
+    if (!activeRenderer) return;
+    const [x, y] = activeRenderer.center();
+    let water = 0;
+    const view = activeRenderer.viewport();
+    for (let i = 0; i < 9; i++) {
+      const dx = ((i % 3) - 1) * view.width * 0.3;
+      const dy = (Math.floor(i / 3) - 1) * view.height * 0.3;
+      if (isWaterAt(terrain, x + dx / 2 + dy, y + dy - dx / 2)) water += 1 / 9;
+    }
+    sounds.hear({
+      place: biomeAt(biomes, x, y),
+      darkness: cycle.darkness,
+      rain: weather.intensity,
+      water,
+      near: activeRenderer.closeness(),
+    });
   };
 
   /**
@@ -457,11 +501,14 @@ export function createApp(rootElement: HTMLElement): AppInstance {
    * livro inteiro fica guardado e só aparece quando o jogador pede (tecla H).
    * A tela é do mundo — a interface só entra quando alguém a chama.
    */
-  let lastEntryCount = -1;
+  let lastEntry: unknown = null;
   const pushChronicle = (): void => {
     const book = world.getResource(ChronicleResource);
-    if (book.entries.length === lastEntryCount) return;
-    lastEntryCount = book.entries.length;
+    // Pela última linha, e não pela contagem: com o livro cheio, cada linha nova
+    // apaga uma velha, a contagem não muda mais e a tela parava de contar.
+    const newest = book.entries[book.entries.length - 1];
+    if (newest === lastEntry) return;
+    lastEntry = newest;
     store.getState().setChronicle(recentEntries(world, 3), [...book.entries].reverse());
   };
 
@@ -519,6 +566,7 @@ export function createApp(rootElement: HTMLElement): AppInstance {
     if (!voice.speak(picked, world.tick * FIXED_DT)) return;
 
     signal(kind, picked);
+    speakUp(picked, feelingOf(world, picked), 2);
     if (voice.size > CREATURE_CAPACITY) voice.forget((entity) => creatures.has(entity));
   };
 
@@ -549,8 +597,10 @@ export function createApp(rootElement: HTMLElement): AppInstance {
 
     renderer.setHandlers({
       onSelect: (id) => {
+        // Tocar no jardim desfaz o grupo, e só. Quem está no painel fica: ela é
+        // companhia, não um menu que se fecha clicando fora.
         if (id === null) {
-          clearSelection();
+          store.getState().dismissGroup();
           return;
         }
         // LARGAR EM CIMA DE ALGUÉM.
@@ -603,9 +653,12 @@ export function createApp(rootElement: HTMLElement): AppInstance {
         if (isEgg(world, id) && world.store(Creature).size === 0) {
           hatchNow(world, id);
           signal('star', id);
+          speakUp(id, 'born', 0);
         }
+        if (store.getState().followId !== null) store.getState().setFollowId(id);
         store.getState().setSelectedId(id);
-        cardTimer = CARD_SECONDS;
+        groupTimer = GROUP_SECONDS;
+        speakUp(id, feelingOf(world, id, true));
         pushSelected();
       },
       onGrab: (itemId) => grabItem(world, itemId),
@@ -658,7 +711,10 @@ export function createApp(rootElement: HTMLElement): AppInstance {
 
         // ENSINO: o livro em cima da criatura diz o nome dela — "amigo".
         if (tool() === TOOL.book) return;
-        if (petCreature(world, creatureId, dt) === 'accepted') signal('heart', creatureId);
+        if (petCreature(world, creatureId, dt) === 'accepted') {
+          signal('heart', creatureId);
+          speakUp(creatureId, 'purr', 1.1);
+        }
       },
       onPetRemembered: (creatureId) => {
         rememberPetting(world, creatureId);
@@ -667,6 +723,7 @@ export function createApp(rootElement: HTMLElement): AppInstance {
         // em que "você" é uma palavra que ela pode aprender por associação:
         // a coisa nomeada está bem ali, encostada nela.
         showAndTell(world, creatureId, WORD.player);
+        speakUp(creatureId, 'happy');
         pushSelected();
       },
       // O COLO. A criatura sai do chão e atravessa o jardim na mão do jogador
@@ -675,7 +732,10 @@ export function createApp(rootElement: HTMLElement): AppInstance {
       // se debate, e largar depressa é atirar.
       onLiftCreature: (creatureId) => {
         if (isEgg(world, creatureId)) return;
-        if (liftCreature(world, creatureId)) signal('question', creatureId);
+        if (liftCreature(world, creatureId)) {
+          signal('question', creatureId);
+          speakUp(creatureId, feelingOf(world, creatureId, true) === 'afraid' ? 'afraid' : 'ask');
+        }
       },
       onCarryCreature: (creatureId, x, y) => moveCarried(world, creatureId, x, y),
       onDropCreature: (creatureId, _x, _y, vx, vy) => {
@@ -686,11 +746,13 @@ export function createApp(rootElement: HTMLElement): AppInstance {
       onRough: (creatureId, speed, dirX, dirY) => {
         roughGesture(world, creatureId, speed, dirX, dirY);
         signal('anger', creatureId);
+        speakUp(creatureId, 'afraid', 0.3);
         pushSelected();
       },
       onCall: (creatureId) => {
         callAttention(world, creatureId);
         signal('question', creatureId);
+        speakUp(creatureId, 'ask');
       },
       onObserve: (creatureId) => observeCreature(world, creatureId),
       onOffer: (itemId, creatureId) => {
@@ -795,17 +857,16 @@ export function createApp(rootElement: HTMLElement): AppInstance {
       onMarquee: () => {},
       onMarqueeEnd: (x1, y1, x2, y2) => {
         const dentro = renderer.creaturesInBox(x1, y1, x2, y2);
-        store.getState().setSelectedIds(dentro);
         if (dentro.length > 0) {
-          cardTimer = CARD_SECONDS;
+          store.getState().setSelectedIds(dentro);
+          groupTimer = GROUP_SECONDS;
           pushSelected();
-        } else {
-          clearSelection();
         }
       },
       onOrder: (x, y, alvo) => {
         const grupo = store.getState().selectedIds;
         if (grupo.length === 0) return;
+        groupTimer = GROUP_SECONDS;
 
         // O que há no ponto decide a ordem: fruta é "coma aquilo", água é
         // "beba ali", o computador é "vá aprender", chão é "vá até lá". Um
@@ -872,14 +933,22 @@ export function createApp(rootElement: HTMLElement): AppInstance {
 
     void renderer.mount(container).then(() => {
       if (cancelled) return;
-      renderer.setTerrain(terrain, WATER, WORLD_SEED);
+      renderer.setTerrain(terrain, WATER, world.rng.seed, (x, y) => biomeAt(biomes, x, y));
       renderer.setScenery(scenery);
       renderer.setProps(props);
       // O jogo abre OLHANDO para o primeiro ovo. Sem isto ele nasce em algum
       // canto de um jardim de novecentos por novecentos, e o jogador começa a
       // partida procurando o próprio jogo.
       forEachEgg(world, (_id, _progress, x, y) => renderer.lookAt(x, y));
+      // Quem passeia pelo jardim parou de seguir alguém.
+      renderer.onCameraMoved(() => {
+        if (store.getState().followId !== null) store.getState().setFollowId(null);
+      });
       activeRenderer = renderer;
+      lastGraves = '';
+      miniature = renderer.miniature(MAP_WIDTH);
+      store.getState().setMap(miniature);
+      welcome();
     });
 
     if (!loop.isRunning) loop.start();
@@ -892,17 +961,155 @@ export function createApp(rootElement: HTMLElement): AppInstance {
   };
 
   // Controles invisíveis: existem para quem procurar, sem ocupar a tela.
-  // Espaço pausa, 1/2/4 mudam a velocidade.
+  // Espaço pausa, + e − mudam a velocidade.
   // A música começa junto com o jogo. Se o navegador barrar o áudio — e ele
   // barra, enquanto ninguém tocou na página —, ela entra sozinha no primeiro
   // clique. O jogador nunca precisa apertar "tocar".
   const music = createMusic();
   music.start();
+  const toggleSound = (): void => {
+    const muted = music.toggleMute();
+    sounds.setMuted(muted);
+    store.getState().setMuted(muted);
+  };
+
+  /** Ir até alguém: a câmera chega, o painel abre, e ninguém recebe ordem. */
+  const visit = (id: number): void => {
+    const spot = world.store(Transform).get(id);
+    if (!spot) return;
+    const state = store.getState();
+    state.setSelectedId(id);
+    state.dismissGroup();
+    state.setFollowId(id);
+    activeRenderer?.lookAt(spot.x, spot.y);
+    speakUp(id, feelingOf(world, id, true));
+    pushSelected();
+  };
+
+  /**
+   * A VOLTA.
+   *
+   * Quem abre um jardim que já conhece não deve cair num gramado qualquer: cai
+   * em frente a quem mais gosta dele. Se fazia tempo, ela nota — e isso fica no
+   * livro, porque para ela foi um acontecimento.
+   */
+  let welcomed = away === null;
+  const welcome = (): void => {
+    if (welcomed || away === null) return;
+    welcomed = true;
+    let fondest = -1;
+    let fondness = -Infinity;
+    world.store(Creature).forEach((_tag, id) => {
+      const feeling = world.store(Memory).get(id)?.valenceOf(subjects.player()) ?? 0;
+      if (feeling > fondness) {
+        fondness = feeling;
+        fondest = id;
+      }
+    });
+    if (fondest < 0) return;
+    if (fondness < FOND || away < MISSED_YOU) {
+      const spot = world.store(Transform).get(fondest);
+      if (spot) activeRenderer?.lookAt(spot.x, spot.y);
+      return;
+    }
+    const name = world.store(Identity).get(fondest)?.name ?? 'Alguém';
+    chronicle(world, 'volta', `Você voltou depois de ${timeAway(away)}. ${name} notou primeiro`);
+    visit(fondest);
+    callAttention(world, fondest);
+    signal('heart', fondest);
+  };
+
+  /** A lista da estante vai para o livro quando alguém abre aquele capítulo. */
+  const pushGardens = async (): Promise<void> => {
+    if (!archive) {
+      store.getState().setGardens(null);
+      return;
+    }
+    await archive.keep();
+    const covers = await archive.list();
+    store
+      .getState()
+      .setGardens(covers.map((cover) => ({ ...cover, current: cover.id === archive.current })));
+  };
+  const keepNow = (): void => void archive?.keep();
+  // E já na chegada, para a primeira visita ter para onde voltar.
+  keepNow();
+  const keepTimer = window.setInterval(keepNow, KEEP_EVERY);
+  // Fechar a aba no celular não avisa: quem avisa é ela ter saído de vista.
+  const onHide = (): void => {
+    if (document.visibilityState === 'hidden') keepNow();
+  };
+  document.addEventListener('visibilitychange', onHide);
+  window.addEventListener('pagehide', keepNow);
+  store.getState().setVisiting(archive?.visiting ?? false);
+
+  store.getState().setActions({
+    select: visit,
+    release: clearSelection,
+    rename: (id, name) => {
+      const done = renameCreature(world, id, name);
+      if (done) speakUp(id, 'happy');
+      // Um nome não espera o próximo minuto: é a única coisa do jardim que é sua.
+      if (done) keepNow();
+      pushSelected();
+      return done;
+    },
+    follow: (id) => store.getState().setFollowId(id),
+    call: (id) => {
+      if (isEgg(world, id)) return;
+      callAttention(world, id);
+      signal('question', id);
+      speakUp(id, feelingOf(world, id, true));
+      pushSelected();
+    },
+    goTo: (x, y) => {
+      store.getState().setFollowId(null);
+      activeRenderer?.lookAt(x, y);
+    },
+    toggleSound,
+    listGardens: () => void pushGardens(),
+    openGarden: (id) => void archive?.open(id),
+    plantGarden: () => void archive?.plant(),
+    forgetGarden: (id) => void archive?.forget(id).then(pushGardens),
+  });
+
+  /**
+   * AS SETAS PASSEIAM PELO JARDIM. São cinco lugares agora, e ir de um ao outro
+   * arrastando com o botão do meio é coisa que ninguém descobre sozinho.
+   */
+  const held = new Set<string>();
+  const steer = (): void => {
+    const axis = (minus: string, plus: string): number =>
+      (held.has(plus) ? 1 : 0) - (held.has(minus) ? 1 : 0);
+    activeRenderer?.steer(axis('ArrowLeft', 'ArrowRight'), axis('ArrowUp', 'ArrowDown'));
+  };
+  const onKeyUp = (event: KeyboardEvent): void => {
+    if (held.delete(event.key)) steer();
+  };
+  // Trocar de aba com a seta apertada não pode deixar a câmera andando sozinha.
+  const onBlur = (): void => {
+    held.clear();
+    steer();
+  };
+  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('blur', onBlur);
 
   const onKeyDown = (event: KeyboardEvent): void => {
     const state = store.getState();
+    // Quem está escrevendo um nome não está dando ordem ao jogo.
+    if (event.target instanceof HTMLInputElement) return;
+    if (event.key.startsWith('Arrow')) {
+      event.preventDefault();
+      held.add(event.key);
+      steer();
+      return;
+    }
     if (event.key === 'm' || event.key === 'M') {
-      music.toggleMute();
+      toggleSound();
+      return;
+    }
+    if (event.key === 'f' || event.key === 'F') {
+      state.setFollowId(state.followId === null ? state.selectedId : null);
       return;
     }
     if (event.key === 'd' || event.key === 'D') {
@@ -912,15 +1119,26 @@ export function createApp(rootElement: HTMLElement): AppInstance {
     if (event.code === 'Space') {
       event.preventDefault();
       state.toggleRunning();
-    } else if (event.key === '1') state.setSpeed(1);
-    else if (event.key === '2') state.setSpeed(2);
-    else if (event.key === '4') state.setSpeed(4);
-    // As marchas altas: é nelas que uma tarde de jardim cabe num café.
-    else if (event.key === '8') state.setSpeed(8);
-    else if (event.key === '9') state.setSpeed(16);
-    else if (event.key === '0') state.setSpeed(32);
+    }
+    // As marchas são + e −. Os números são do cinto: um dia foram das duas
+    // coisas, e pegar a esponja punha o jardim em 2×.
+    const gear = SPEEDS.indexOf(state.speed);
+    if (event.key === '+' || event.key === '=') state.setSpeed(SPEEDS[gear + 1] ?? state.speed);
+    else if (event.key === '-' || event.key === '_')
+      state.setSpeed(SPEEDS[gear - 1] ?? state.speed);
   };
   window.addEventListener('keydown', onKeyDown);
+
+  // Em desenvolvimento, o jardim fica ao alcance do console — e dos roteiros
+  // que tiram retrato da tela. Na versão publicada isto não existe.
+  if (import.meta.env.DEV) {
+    (window as unknown as Record<string, unknown>).__jardim = {
+      world,
+      store,
+      step,
+      renderer: () => activeRenderer,
+    };
+  }
 
   const root = createRoot(rootElement);
   root.render(createElement(StrictMode, null, createElement(App, { mountCanvas })));
@@ -928,7 +1146,13 @@ export function createApp(rootElement: HTMLElement): AppInstance {
   return {
     dispose(): void {
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('pagehide', keepNow);
+      document.removeEventListener('visibilitychange', onHide);
+      window.clearInterval(keepTimer);
       music.dispose();
+      sounds.dispose();
       loop.stop();
       root.unmount();
     },

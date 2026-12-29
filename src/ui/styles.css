@@ -5,6 +5,20 @@
   --text-muted: #a8aec2;
   --accent: #9be0b4;
 
+  --paper: #f6e9cb;
+  --paper-deep: #ead9b2;
+  --edge: #4a2f22;
+  --edge-soft: #b89f78;
+  --ink: #3b2519;
+  --ink-soft: #755a42;
+  --leaf: #a9d27a;
+  --leaf-deep: #5f9a3e;
+  --leaf-ink: #3f6f2a;
+  --rust: #a63a22;
+  /* Moldura sem quina: quatro retângulos deslocados comem o pixel do canto. */
+  --frame:
+    0 -3px 0 0 var(--edge), 0 3px 0 0 var(--edge), -3px 0 0 0 var(--edge), 3px 0 0 0 var(--edge);
+
   font-family:
     'Inter',
     system-ui,
@@ -50,7 +64,10 @@ body {
    anterior sozinha, em qualquer tela. */
 .app {
   --gear: clamp(30px, 4.2vmin, 64px);
-  --mark: clamp(26px, 3.4vmin, 52px);
+  --mark: clamp(36px, 4.4vmin, 56px);
+  /* O painel da companheira e o mapa, empilhados na direita. */
+  --panel: 292px;
+  --map: 128px;
   position: relative;
   width: 100vw;
   height: 100vh;
@@ -69,144 +86,459 @@ body {
   display: block;
 }
 
-/**
- * Cartão flutuante: a única interface do jogo. Aparece junto da criatura,
- * acompanha ela e some sozinho. `pointer-events: none` garante que ele nunca
- * atrapalhe um gesto no mundo.
- */
-.card {
+/* A plaquinha em cima da cabeça da companheira: só o nome. */
+.nametag {
   position: absolute;
   top: 0;
   left: 0;
+  z-index: 5;
   pointer-events: none;
-  padding: 8px 12px 9px;
-  border-radius: 11px;
-  background: var(--card-bg);
-  border: 1px solid var(--card-border);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.4);
+  padding: 2px 8px 3px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
   white-space: nowrap;
-  transition: opacity 350ms ease;
+  box-shadow: var(--frame);
+  transition: opacity 200ms ease;
   will-change: transform, opacity;
-  /* Nunca encosta na borda nem no recorte da tela do celular. */
-  max-width: calc(100vw - 24px);
-  margin-top: env(safe-area-inset-top, 0px);
 }
 
-/* Telas estreitas: o cartão encolhe para não tapar o jardim. */
-@media (max-width: 560px) {
-  .card {
-    padding: 6px 10px 7px;
-    border-radius: 9px;
-  }
-
-  .card__name {
-    font-size: 13px;
-  }
-
-  .card__mood {
-    font-size: 11.5px;
-  }
-
-  .card__need {
-    font-size: 10.5px;
-  }
+/* --- PAPEL ----------------------------------------------------------------
+   Tudo o que se lê no jogo está escrito em papel creme com moldura de pixel:
+   o painel da companheira, o livro, o mapa. Texto claro solto em cima de um
+   jardim claro não se lê — e o jogo tem o que ler. */
+.pixbtn {
+  display: grid;
+  place-items: center;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: none;
+  background: var(--paper-deep);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  box-shadow: var(--frame);
+  cursor: pointer;
 }
 
-/* Setinha apontando para a criatura. */
-.card::after {
+.pixbtn:hover {
+  background: #fff6e0;
+}
+
+.pixbtn--on {
+  background: var(--leaf);
+}
+
+.pixbtn--word {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+}
+
+.icon {
+  display: block;
+  flex: none;
+}
+
+/* --- A COMPANHEIRA -------------------------------------------------------- */
+.companion {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 13;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: var(--panel);
+  max-height: calc(100dvh - var(--map) - 52px);
+  padding: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.45;
+  box-shadow:
+    var(--frame),
+    0 10px 26px rgba(20, 14, 10, 0.35);
+  user-select: none;
+}
+
+.companion__head {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.companion__frame {
+  align-self: flex-start;
+  margin: 3px 0 0 3px;
+  line-height: 0;
+  box-shadow: var(--frame);
+}
+
+.portrait {
+  width: 216px;
+  height: 216px;
+  image-rendering: pixelated;
+  cursor: pointer;
+}
+
+.companion__who {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  text-align: center;
+}
+
+.companion__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 6px;
+  border: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 20px;
+  font-weight: 800;
+  cursor: text;
+}
+
+.companion__name .icon {
+  opacity: 0.35;
+}
+
+.companion__name:hover .icon {
+  opacity: 1;
+}
+
+.companion__input {
+  width: 100%;
+  max-width: 200px;
+  padding: 2px 6px;
+  border: none;
+  outline: none;
+  background: #fffdf5;
+  color: var(--ink);
+  font: inherit;
+  /* Dezesseis para cima: abaixo disso o iPhone dá zoom na página ao focar. */
+  font-size: 18px;
+  font-weight: 800;
+  text-align: center;
+  box-shadow: inset 0 0 0 2px var(--leaf-deep);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.companion__refused {
+  color: var(--rust);
+  font-size: 12px;
+}
+
+.companion__kind {
+  color: var(--ink-soft);
+}
+
+.companion__people {
+  color: var(--leaf-ink);
+  font-weight: 700;
+}
+
+.companion__buttons {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hearts {
+  display: flex;
+  gap: 3px;
+  margin-top: 4px;
+}
+
+/* A FALA. O que ela diz com palavras é um balão; o que diz com o corpo é
+   descrito, em itálico e sem balão — quem ainda não fala, não fala. */
+.bubble {
+  position: relative;
+  margin: 2px 0 0;
+  padding: 8px 10px;
+  background: #fffdf5;
+  font-size: 14px;
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--edge);
+}
+
+.bubble::before {
   content: '';
   position: absolute;
-  bottom: -5px;
+  top: -8px;
   left: 50%;
-  width: 9px;
-  height: 9px;
-  margin-left: -4.5px;
-  background: var(--card-bg);
-  border-right: 1px solid var(--card-border);
-  border-bottom: 1px solid var(--card-border);
-  transform: rotate(45deg);
+  width: 6px;
+  height: 6px;
+  background: #fffdf5;
+  box-shadow:
+    0 -2px 0 var(--edge),
+    -2px 0 0 var(--edge),
+    2px 0 0 var(--edge),
+    0 2px 0 #fffdf5;
 }
 
-.card__name {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-  font-size: 14px;
-  font-weight: 600;
-  letter-spacing: 0.2px;
+.bubble--body {
+  padding: 2px 6px;
+  background: none;
+  color: var(--ink-soft);
+  font-style: italic;
+  box-shadow: none;
 }
 
-.card__age {
-  font-size: 10.5px;
-  font-weight: 400;
-  color: var(--text-muted);
+.bubble--body::before {
+  display: none;
 }
 
-.card__mood {
-  margin-top: 3px;
-  font-size: 12px;
-  color: var(--accent);
+.hatch {
+  height: 12px;
+  background: var(--paper-deep);
+  box-shadow: 0 0 0 2px var(--edge);
 }
 
-.card__need {
-  margin-top: 1px;
-  font-size: 11px;
-  color: var(--text-muted);
-  max-width: 210px;
-  white-space: normal;
-}
-
-/* De quem ela gosta: mais apagado que a necessidade, porque é contexto e não
-   urgência — mas presente, porque é o que faz o bicho ter uma vida. */
-.card__friend {
-  margin-top: 2px;
-  font-size: 10px;
-  color: var(--text-muted);
-  opacity: 0.75;
-}
-
-/* A marca. Cor própria, porque não é uma informação como as outras: é a única
-   linha da ficha que fala do que o JOGADOR fez. */
-.card__scar {
-  margin-top: 3px;
-  font-size: 10px;
-  color: #d98a8a;
-  opacity: 0.9;
-}
-
-/* O quanto falta para o ovo romper. É a única barra do jogo — e existe porque
-   uma espera sem sinal nenhum parece um jogo travado. */
-.card__hatch {
-  margin-top: 6px;
-  height: 3px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.12);
-  overflow: hidden;
-}
-
-.card__hatchFill {
+.hatch__fill {
   height: 100%;
-  background: #f5d76e;
+  background: #f0b93a;
   transition: width 0.3s linear;
 }
 
-/* As palavras que ela aprendeu. Etiquetas pequenas, como se estivessem
-   escritas à mão na margem da ficha. */
-.card__words {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-  margin-top: 5px;
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
 }
 
-.card__word {
-  font-size: 9px;
-  letter-spacing: 0.02em;
-  padding: 1px 5px;
-  border-radius: 7px;
-  background: rgba(142, 240, 212, 0.14);
-  color: #8ef0d4;
+.tabs__tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 42px;
+  padding: 5px 0 3px;
+  border: none;
+  background: var(--paper-deep);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.tabs__tab:hover {
+  color: var(--ink);
+}
+
+.tabs__tab--on {
+  background: #fffdf5;
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow: 0 0 0 2px var(--edge);
+}
+
+.companion__page {
+  overflow-y: auto;
+  min-height: 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge-soft) transparent;
+}
+
+.companion h4 {
+  margin: 10px 0 4px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.note {
+  margin: 0 0 6px;
+}
+
+.note--sad {
+  color: var(--rust);
+}
+
+.meters {
+  display: grid;
+  gap: 5px;
+  margin-bottom: 9px;
+}
+
+.meter {
+  display: grid;
+  grid-template-columns: 18px 58px 1fr;
+  align-items: center;
+  gap: 7px;
+}
+
+.meter__cells {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 2px;
+}
+
+.meter__cells i {
+  height: 11px;
+  background: #ddcda8;
+}
+
+.meter__cells .on {
+  background: var(--leaf-deep);
+}
+
+.meter__cells .low {
+  background: #d8563c;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.chip {
+  padding: 1px 7px 2px;
+  background: #cfe6b4;
+}
+
+.chip--trait {
+  background: #f3d9a0;
+}
+
+.coat {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 6px;
+}
+
+.coat__bar {
+  position: relative;
+  height: 9px;
+  background: linear-gradient(90deg, #f0a060 0 50%, #a9cdea 50%);
+  box-shadow: 0 0 0 2px var(--edge);
+}
+
+.coat__bar i {
+  position: absolute;
+  top: -4px;
+  width: 7px;
+  height: 17px;
+  margin-left: -3px;
+  background: #fffdf5;
+  box-shadow: 0 0 0 2px var(--edge);
+}
+
+.dna {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--ink-soft);
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  font-size: 12px;
+}
+
+.kin {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.kin__one {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 2px;
+  border: none;
+  background: var(--paper-deep);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.kin__one span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kin__one:not(:disabled):hover {
+  background: #fff6e0;
+}
+
+.kin__one:disabled {
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+.still {
+  width: 72px;
+  height: 72px;
+  flex: none;
+  image-rendering: pixelated;
+}
+
+/* Uma fotografia antiga, não uma lápide. */
+.still--gone {
+  filter: sepia(0.75) saturate(0.6) opacity(0.75);
+}
+
+.diary {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.diary li {
+  display: grid;
+  grid-template-columns: 14px 1fr;
+  gap: 8px;
+  align-items: start;
+}
+
+.diary .icon {
+  margin-top: 3px;
+}
+
+.diary em {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-style: normal;
+}
+
+/* --- O MAPA --------------------------------------------------------------- */
+.minimap {
+  position: fixed;
+  right: 14px;
+  bottom: 14px;
+  z-index: 12;
+  width: calc(var(--map) * 1.72);
+  height: auto;
+  max-height: var(--map);
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: #2b4a63;
+  box-shadow: var(--frame);
+  cursor: pointer;
 }
 
 /* --- O CINTO ------------------------------------------------------------
@@ -268,52 +600,41 @@ body {
    É a única explicação que o jogo dá — e some da vista sozinha, porque é
    pequena e discreta. */
 .belt__name {
-  margin-top: 4px;
-  font-size: clamp(10px, 1.35vmin, 17px);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--accent);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  margin-top: 6px;
+  padding: 1px 8px 2px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: clamp(12px, 1.35vmin, 17px);
+  font-weight: 700;
+  box-shadow: 0 0 0 2px var(--edge);
 }
 
 .belt__hint {
-  max-width: calc(var(--slot) * 2.4);
-  text-align: center;
-  font-size: clamp(9px, 1.2vmin, 15px);
+  max-width: calc(var(--slot) * 2.6);
+  padding: 3px 7px 4px;
+  background: rgba(35, 24, 18, 0.74);
+  color: #fff3d8;
+  font-size: clamp(12px, 1.25vmin, 16px);
   line-height: 1.35;
-  color: var(--text-muted);
-  opacity: 0.75;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  text-align: center;
 }
 
 /* A maçaneta do livro: o único botão do jogo.
    Fica no canto, do tamanho de um dedo, e some do caminho — mas existe, porque
    um atalho de teclado que ninguém descobre é o mesmo que um livro que não
    existe. */
-.bookmark {
+.bookmark,
+.speaker {
   position: fixed;
-  left: 12px;
-  bottom: 10px;
+  left: 14px;
+  bottom: 14px;
   z-index: 15;
   width: var(--mark);
   height: var(--mark);
-  padding: 0;
-  border: none;
-  border-radius: 7px;
-  background: rgba(20, 24, 20, 0.5);
-  color: #e8e2cf;
-  font-size: calc(var(--mark) * 0.54);
-  line-height: var(--mark);
-  cursor: pointer;
-  opacity: 0.55;
-  transition:
-    opacity 0.2s,
-    transform 0.15s;
 }
 
-.bookmark:hover {
-  opacity: 1;
-  transform: scale(1.12);
+.speaker {
+  left: calc(14px + var(--mark) + 12px);
 }
 
 /* --- O livro da história -------------------------------------------------
@@ -325,18 +646,26 @@ body {
    marchas. Empilhado, cada um tem a sua faixa em qualquer largura. */
 .whisper {
   position: absolute;
-  left: 12px;
-  bottom: calc(var(--mark) + var(--gear) + 28px);
+  left: 14px;
+  bottom: calc(var(--mark) + var(--gear) + 40px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  max-width: min(62vw, 420px);
   pointer-events: none;
-  font-size: clamp(11px, 1.4vmin, 18px);
-  line-height: 1.5;
-  color: var(--text-muted);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
-  max-width: min(62vw, 460px);
+  font-size: clamp(12px, 1.4vmin, 17px);
+  line-height: 1.4;
+}
+
+.whisper__line {
+  padding: 1px 8px 2px;
+  background: rgba(35, 24, 18, 0.74);
+  color: #fff3d8;
 }
 
 .whisper__line--mark {
-  color: var(--accent);
+  background: rgba(63, 96, 38, 0.86);
 }
 
 .book {
@@ -345,34 +674,259 @@ body {
   position: fixed;
   inset: 0;
   z-index: 20;
-  background: rgba(10, 14, 18, 0.88);
-  color: var(--text-muted);
-  font-size: 12px;
-  line-height: 1.7;
-  padding: 28px 32px;
-  overflow-y: auto;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(20, 16, 12, 0.55);
+}
+
+.book__pages {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, 100%);
+  height: min(680px, 100%);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+  box-shadow: var(--frame);
+}
+
+.book__top {
+  display: flex;
+  gap: 8px;
+  padding: 12px 12px 0;
+  border-bottom: 3px solid var(--edge);
+}
+
+.book__tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: none;
+  background: var(--paper-deep);
+  color: var(--ink-soft);
+  font: inherit;
   cursor: pointer;
 }
 
+.book__tab--on {
+  background: var(--edge);
+  color: #fff3d8;
+  font-weight: 700;
+}
+
 .book__close {
+  margin: 0 0 8px auto;
+}
+
+.book__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 20px 22px;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge-soft) transparent;
+}
+
+.book__filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 10px;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.book__filter input {
+  accent-color: var(--leaf-deep);
+}
+
+.story {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.story li {
+  display: grid;
+  grid-template-columns: 62px 1fr;
+  gap: 10px;
+  color: var(--ink-soft);
+}
+
+.story .mark {
+  color: var(--ink);
+}
+
+.story time {
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* A árvore da vida: um galho por povo, pendurado em quem veio antes. */
+.lifetree {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lifetree .lifetree {
+  margin-left: 36px;
+  border-left: 3px solid var(--edge-soft);
+}
+
+.lifetree li {
+  position: relative;
+}
+
+.lifetree .lifetree > li {
+  padding-left: 22px;
+}
+
+.lifetree .lifetree > li::before {
+  content: '';
   position: absolute;
-  top: 14px;
-  right: 18px;
-  font-size: 11px;
-  color: var(--text-muted);
-  opacity: 0.7;
+  top: 44px;
+  left: 0;
+  width: 18px;
+  height: 3px;
+  background: var(--edge-soft);
 }
 
-.book__title {
-  color: var(--accent);
+/* O último galho não deixa o tronco pendurado no ar. */
+.lifetree .lifetree > li:last-child::after {
+  content: '';
+  position: absolute;
+  top: 47px;
+  bottom: 0;
+  left: -3px;
+  width: 3px;
+  background: var(--paper);
+}
+
+.lineage,
+.stones__one {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}
+
+.lineage > div,
+.stones__one > div {
+  display: grid;
+  min-width: 0;
+}
+
+.lineage span,
+.stones__one span {
+  color: var(--ink-soft);
   font-size: 13px;
-  letter-spacing: 0.08em;
-  text-transform: lowercase;
-  margin-bottom: 14px;
 }
 
-.book__line--mark {
-  color: var(--accent);
+.lineage--gone b {
+  color: var(--ink-soft);
+}
+
+.stones {
+  display: grid;
+  gap: 8px;
+}
+
+/* A estante: um jardim por prateleira. */
+.shelf__one {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  background: var(--paper-deep);
+}
+
+.shelf__one > div:not(.shelf__acts) {
+  display: grid;
+  flex: 1;
+  min-width: 150px;
+}
+
+.shelf__one span {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.shelf__acts {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.shelf__forget {
+  min-height: 34px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--rust);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.shelf__plant {
+  margin: 16px 3px 3px;
+}
+
+/* O jardim sem ninguém. Fica embaixo, para não tapar o que ainda há para ver. */
+.silence {
+  position: fixed;
+  left: 50%;
+  bottom: 96px;
+  z-index: 12;
+  width: min(360px, calc(100vw - 32px));
+  padding: 16px 18px 18px;
+  transform: translateX(-50%);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+  box-shadow: var(--frame);
+}
+
+.silence b {
+  font-size: 17px;
+}
+
+.silence p {
+  margin: 4px 0 14px;
+  color: var(--ink-soft);
+}
+
+.silence__acts {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.stones__one {
+  padding: 8px 12px;
+  border: none;
+  background: var(--paper-deep);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stones__one:hover {
+  background: #fff6e0;
 }
 
 /* --- O relógio do jardim -------------------------------------------------
@@ -385,20 +939,13 @@ body {
    alta o jogo contaria uma história que ninguém chega a ler. */
 .clock {
   position: fixed;
-  left: 12px;
+  left: 14px;
   /* Logo acima da maçaneta do livro. */
-  bottom: calc(var(--mark) + 20px);
+  bottom: calc(var(--mark) + 28px);
   z-index: 15;
   display: flex;
-  align-items: center;
-  gap: 4px;
+  gap: 6px;
   user-select: none;
-  opacity: 0.72;
-  transition: opacity 0.2s;
-}
-
-.clock:hover {
-  opacity: 1;
 }
 
 /* Trinta e quatro pixels, e não vinte e seis: o alvo do dedo num celular é o
@@ -406,40 +953,30 @@ body {
 .clock__gear {
   min-width: var(--gear);
   height: var(--gear);
-  padding: 0 calc(var(--gear) * 0.2);
+  padding: 0 calc(var(--gear) * 0.18);
   border: none;
-  border-radius: 9px;
-  background: rgba(20, 24, 20, 0.62);
-  color: #e8e2cf;
-  font-family: inherit;
-  font-size: clamp(12px, 1.6vmin, 20px);
-  letter-spacing: 0.02em;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: clamp(12px, 1.6vmin, 19px);
+  font-weight: 700;
   line-height: var(--gear);
+  box-shadow: 0 0 0 2px var(--edge);
   cursor: pointer;
-  transition:
-    background 0.15s,
-    color 0.15s,
-    transform 0.12s;
 }
 
 .clock__gear:hover {
-  transform: scale(1.1);
+  background: #fff6e0;
 }
 
 /* A marcha em curso acende. Sem isto o controle é uma fileira de botões
    iguais, e o jogador não sabe em que velocidade o jardim está. */
 .clock__gear--on {
-  background: var(--accent);
-  color: #14180f;
+  background: var(--leaf);
 }
 
 .clock__gear--pause {
   font-size: clamp(11px, 1.4vmin, 18px);
-}
-
-.clock__gear--eye {
-  margin-left: calc(var(--gear) * 0.25);
-  font-size: clamp(15px, 2vmin, 26px);
 }
 
 /* --- A tampa aberta ------------------------------------------------------
@@ -448,7 +985,7 @@ body {
    do caminho, encostada na borda, e só existe quando alguém a chama. */
 .mind {
   position: fixed;
-  right: 10px;
+  right: calc(var(--panel) + 28px);
   top: 10px;
   bottom: 10px;
   z-index: 14;
@@ -601,4 +1138,75 @@ body {
 .mind__hint {
   margin: 0;
   color: var(--text-muted);
+}
+
+/* --- NO CELULAR -----------------------------------------------------------
+   O painel vira uma faixa embaixo, com ela de um lado e o resto do outro; o
+   cinto deita em cima dele. O jardim fica com a metade de cima inteira. */
+@media (max-width: 640px) {
+  .app {
+    --panel: calc(100vw - 20px);
+    --map: 84px;
+  }
+
+  .companion {
+    top: auto;
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+    z-index: 16;
+    max-height: 62dvh;
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .companion__head {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding-right: 44px;
+  }
+
+  .companion__who {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .portrait {
+    width: 108px;
+    height: 108px;
+  }
+
+  .bubble::before {
+    left: 54px;
+  }
+
+  .minimap {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    right: 10px;
+    bottom: auto;
+  }
+
+  .mind {
+    right: 10px;
+    top: calc(var(--map) + 24px);
+  }
+
+  .book {
+    padding: 6px;
+  }
+
+  .book__tab {
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+
+  /* O cinto sobe para o canto: no meio da tela, o painel aberto o cobriria. */
+  .belt {
+    top: calc(10px + env(safe-area-inset-top, 0px));
+    transform: none;
+  }
+
+  .belt__hint {
+    display: none;
+  }
 }

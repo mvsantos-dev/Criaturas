@@ -1,0 +1,423 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { BIOME_NAME } from '@core';
+import type { CreatureSnapshot, Kin } from '@simulation';
+import { useUiStore } from '../store/simulationStore';
+import { LivePortrait, StillPortrait } from '../portrait/LivePortrait';
+import { PixelIcon, type IconName } from './PixelIcon';
+
+/**
+ * A COMPANHEIRA.
+ *
+ * O cartão antigo aparecia em cima do bicho e sumia em sete segundos — tempo de
+ * ler, não de conhecer. Este painel fica. Escolheu uma, ela te acompanha: o
+ * rosto dela na tela, o que ela quer dizer, de quem é filha, o que lembra.
+ *
+ * Continua sem dar ordem nenhuma. Alimentar, brincar e dar banho são coisas que
+ * se fazem no jardim, com a mão, em cima dela.
+ */
+
+const TABS = [
+  { key: 'now', icon: 'heart', label: 'agora' },
+  { key: 'body', icon: 'leaf', label: 'corpo' },
+  { key: 'family', icon: 'home', label: 'família' },
+  { key: 'diary', icon: 'book', label: 'diário' },
+] as const satisfies ReadonlyArray<{ key: string; icon: IconName; label: string }>;
+type Tab = (typeof TABS)[number]['key'];
+
+export function Companion() {
+  const creature = useUiStore((state) => state.selected);
+  const stats = useUiStore((state) => state.stats);
+  const followId = useUiStore((state) => state.followId);
+  const actions = useUiStore((state) => state.actions);
+  const [tab, setTab] = useState<Tab>('now');
+  const [small, setSmall] = useState(() => window.innerWidth < 640);
+
+  if (!creature) return null;
+  const egg = creature.egg >= 0;
+  const following = followId === creature.id;
+
+  return (
+    <aside className={small ? 'companion companion--small' : 'companion'}>
+      <div className="companion__head">
+        <div className="companion__frame">
+          <LivePortrait
+            look={creature.look}
+            stage={creature.stage}
+            place={creature.place}
+            darkness={stats.darkness}
+            rain={stats.rain}
+            egg={creature.egg}
+            onTouch={() => actions.call(creature.id)}
+            feeling={{
+              mood: creature.mood,
+              intent: creature.intent,
+              happiness: creature.emotions.happiness,
+              fear: creature.emotions.fear,
+              pain: creature.emotions.pain,
+              sleepiness: creature.emotions.sleepiness,
+              energy: creature.needs.energy,
+              health: creature.needs.health,
+              affection: egg ? creature.warmth : creature.affection,
+              bond: creature.bond,
+              scar: creature.scar,
+              dirt: creature.dirt,
+            }}
+          />
+        </div>
+        <div className="companion__who">
+          <Name key={creature.id} creature={creature} />
+          <div className="companion__kind">{kindOf(creature)}</div>
+          {creature.people && <div className="companion__people">{creature.people}</div>}
+          {!egg && <Hearts bond={creature.bond} />}
+        </div>
+        <div className="companion__buttons">
+          <button
+            type="button"
+            className="pixbtn"
+            onClick={() => actions.release()}
+            title="Deixar ela em paz"
+            aria-label="Fechar"
+          >
+            <PixelIcon name="close" />
+          </button>
+          <button
+            type="button"
+            className={following ? 'pixbtn pixbtn--on' : 'pixbtn'}
+            onClick={() => actions.follow(following ? null : creature.id)}
+            title={following ? 'Parar de seguir' : 'Seguir com a câmera (F)'}
+            aria-label="Seguir com a câmera"
+          >
+            <PixelIcon name="eye" />
+          </button>
+          <button
+            type="button"
+            className="pixbtn companion__fold"
+            onClick={() => setSmall((was) => !was)}
+            title={small ? 'Mostrar mais' : 'Mostrar menos'}
+            aria-label={small ? 'Mostrar mais' : 'Mostrar menos'}
+          >
+            {small ? '▴' : '▾'}
+          </button>
+        </div>
+      </div>
+
+      <p className={`bubble bubble--${creature.voice.how}`}>
+        {creature.voice.how === 'body' ? creature.voice.text : `“${creature.voice.text}”`}
+      </p>
+
+      {egg && (
+        <div className="hatch" title="Segure a mão em cima dela para chocar mais rápido">
+          <div className="hatch__fill" style={{ width: `${Math.round(creature.egg * 100)}%` }} />
+        </div>
+      )}
+
+      {!small && !egg && (
+        <>
+          <nav className="tabs">
+            {TABS.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                className={tab === item.key ? 'tabs__tab tabs__tab--on' : 'tabs__tab'}
+                onClick={() => setTab(item.key)}
+              >
+                <PixelIcon name={item.icon} size={18} />
+                <span>{item.label}</span>
+              </button>
+            ))}
+          </nav>
+          <div className="companion__page">
+            {tab === 'now' && <Now creature={creature} />}
+            {tab === 'body' && <Body creature={creature} />}
+            {tab === 'family' && <Kinfolk creature={creature} />}
+            {tab === 'diary' && <Diary creature={creature} />}
+          </div>
+        </>
+      )}
+      {egg && !small && <p className="note">{creature.origin}</p>}
+    </aside>
+  );
+}
+
+/**
+ * O NOME, que é seu para dar.
+ *
+ * Um clique e vira um campo; sair ou apertar Enter guarda. Batizar é o gesto
+ * mais antigo que existe para dizer "esta aqui é minha amiga" — e o jogo leva a
+ * sério: o nome vale para trás na família e fica na pedra quando ela se for.
+ */
+function Name({ creature }: { creature: CreatureSnapshot }) {
+  const actions = useUiStore((state) => state.actions);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [refused, setRefused] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (draft !== null) field.current?.select();
+    // Só ao abrir: a cada tecla, selecionaria tudo de novo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft === null]);
+
+  const keep = (): void => {
+    if (draft === null) return;
+    const name = draft.trim();
+    if (name === '' || name === creature.name || actions.rename(creature.id, name)) {
+      setDraft(null);
+      setRefused(false);
+    } else {
+      setRefused(true);
+    }
+  };
+
+  if (draft === null) {
+    return (
+      <button
+        type="button"
+        className="companion__name"
+        onClick={() => setDraft(creature.name)}
+        title="Dar um nome a ela"
+      >
+        {creature.name}
+        <PixelIcon name="pencil" size={14} />
+      </button>
+    );
+  }
+  return (
+    <>
+      <input
+        ref={field}
+        className="companion__input"
+        value={draft}
+        maxLength={16}
+        aria-label="Nome dela"
+        onChange={(event) => {
+          setDraft(event.target.value);
+          setRefused(false);
+        }}
+        onBlur={keep}
+        onKeyDown={(event: KeyboardEvent) => {
+          event.stopPropagation();
+          if (event.key === 'Enter') keep();
+          if (event.key === 'Escape') {
+            setDraft(null);
+            setRefused(false);
+          }
+        }}
+      />
+      {refused && <div className="companion__refused">já existe alguém com esse nome</div>}
+    </>
+  );
+}
+
+function kindOf(creature: CreatureSnapshot): string {
+  const generation = `${creature.generation}ª geração`;
+  if (creature.egg >= 0) return `ovo · ${generation}`;
+  const sex = creature.sex === 'F' ? '♀ ' : creature.sex === 'M' ? '♂ ' : '';
+  const years = Math.max(1, Math.floor((creature.age / creature.lifespan) * 10));
+  const age = creature.isBaby
+    ? 'filhote'
+    : creature.isElder
+      ? `de idade, ${years} anos`
+      : `${years} ${years === 1 ? 'ano' : 'anos'}`;
+  return `${sex}${age} · ${generation}`;
+}
+
+/** Cinco corações. Quem tem medo de você mostra os quebrados. */
+function Hearts({ bond }: { bond: number }) {
+  const icons: IconName[] = [];
+  for (let i = 0; i < 5; i++) {
+    if (bond < 0) icons.push(-bond * 5 > i + 0.25 ? 'heartBroken' : 'heartOff');
+    else icons.push(bond * 5 > i + 0.7 ? 'heart' : bond * 5 > i + 0.2 ? 'heartHalf' : 'heartOff');
+  }
+  return (
+    <div className="hearts" title={bondText(bond)}>
+      {icons.map((name, i) => (
+        <PixelIcon key={i} name={name} size={18} />
+      ))}
+    </div>
+  );
+}
+
+function bondText(bond: number): string {
+  if (bond < -0.5) return 'tem pavor de você';
+  if (bond < -0.12) return 'não confia em você';
+  if (bond < 0.12) return 'ainda não sabe quem você é';
+  if (bond < 0.4) return 'está começando a gostar de você';
+  if (bond < 0.75) return 'gosta de você';
+  return 'te ama';
+}
+
+// --- AS PÁGINAS ----------------------------------------------------------------
+
+function Now({ creature }: { creature: CreatureSnapshot }) {
+  const { needs } = creature;
+  return (
+    <>
+      <div className="meters">
+        <Meter icon="fruit" label="barriga" value={1 - needs.hunger} />
+        <Meter icon="drop" label="água" value={1 - needs.thirst} />
+        <Meter icon="moon" label="energia" value={needs.energy} />
+        <Meter icon="sprout" label="saúde" value={needs.health} />
+      </div>
+      <p className="note">
+        <b>{bondText(creature.bond)}</b>
+        {creature.friend && <> · de quem mais gosta: {creature.friend}</>}
+      </p>
+      {creature.story && <p className="note">agora: {creature.story}</p>}
+      {creature.goal && <p className="note">na vida, anda {creature.goal}</p>}
+      {creature.scar > 0.08 && <p className="note note--sad">{scarText(creature.scar)}</p>}
+      <h4>sabe dizer</h4>
+      {creature.words.length === 0 ? (
+        <p className="note">
+          nenhuma palavra ainda. Mostre uma fruta e chegue perto, ou use o livro do cinto.
+        </p>
+      ) : (
+        <div className="chips">
+          {creature.words.map((word) => (
+            <span key={word} className="chip">
+              {word}
+            </span>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function Meter({ icon, label, value }: { icon: IconName; label: string; value: number }) {
+  const full = Math.round(value * 6);
+  return (
+    <div className="meter" title={`${label}: ${Math.round(value * 100)}%`}>
+      <PixelIcon name={icon} />
+      <span className="meter__label">{label}</span>
+      <span className="meter__cells">
+        {Array.from({ length: 6 }, (_, i) => (
+          <i key={i} className={i < full ? (full <= 2 ? 'low' : 'on') : ''} />
+        ))}
+      </span>
+    </div>
+  );
+}
+
+function scarText(scar: number): string {
+  if (scar > 0.5) return 'vive com medo. Algo aconteceu com ela.';
+  if (scar > 0.25) return 'ficou desconfiada desde que se machucou.';
+  return 'é assustadiça.';
+}
+
+function Body({ creature }: { creature: CreatureSnapshot }) {
+  return (
+    <>
+      <p className="note">{creature.origin}</p>
+      <p className="note">
+        <b>Tem {creature.body}.</b>
+      </p>
+      <h4>pelagem e clima</h4>
+      <div className="coat">
+        <span>pele nua</span>
+        <div className="coat__bar">
+          <i style={{ left: `${((creature.insulation + 1) / 2) * 100}%` }} />
+        </div>
+        <span>lã</span>
+      </div>
+      <p className="note">{climateText(creature)}</p>
+      <h4>jeito de ser</h4>
+      <div className="chips">
+        {creature.personality.map((trait) => (
+          <span key={trait} className="chip chip--trait">
+            {trait}
+          </span>
+        ))}
+      </div>
+      <h4>genes</h4>
+      <p className="dna">{creature.dna.replace(/(.{13})/g, '$1 ')}</p>
+    </>
+  );
+}
+
+function climateText(creature: CreatureSnapshot): string {
+  const place = BIOME_NAME[creature.place] ?? 'este lugar';
+  if (creature.chill < -0.35) return `${place}: frio demais para o corpo dela. Ela não vai ficar.`;
+  if (creature.chill < -0.05) return `${place}: um pouco frio para ela.`;
+  if (creature.chill > 0.35) return `${place}: calor demais debaixo desse pelo.`;
+  if (creature.chill > 0.05) return `${place}: um pouco quente para ela.`;
+  return `${place}: o corpo dela combina com este lugar.`;
+}
+
+function Kinfolk({ creature }: { creature: CreatureSnapshot }) {
+  const { family } = creature;
+  const empty = family.parents.length + family.siblings.length + family.children.length === 0;
+  return (
+    <>
+      <p className="note">{creature.origin}</p>
+      {empty && <p className="note">Por enquanto, ela é a família inteira.</p>}
+      <Relatives
+        title={family.parents.length === 1 ? 'de quem brotou' : 'pais'}
+        kin={family.parents}
+      />
+      <Relatives title={`filhotes (${family.children.length})`} kin={family.children} />
+      <Relatives title={`irmãs e irmãos (${family.siblings.length})`} kin={family.siblings} />
+      {family.descent.length > 1 && (
+        <>
+          <h4>desde o começo</h4>
+          <p className="note">
+            {[...family.descent.map((kin) => kin.name), creature.name].join(' → ')}
+          </p>
+        </>
+      )}
+    </>
+  );
+}
+
+function Relatives({ title, kin }: { title: string; kin: Kin[] }) {
+  const actions = useUiStore((state) => state.actions);
+  if (kin.length === 0) return null;
+  // As vivas na frente: são as que dá para ir visitar.
+  const sorted = [...kin].sort((a, b) => Number(b.alive) - Number(a.alive) || b.serial - a.serial);
+  return (
+    <>
+      <h4>{title}</h4>
+      <div className="kin">
+        {sorted.slice(0, 12).map((one) => (
+          <button
+            key={one.serial}
+            type="button"
+            className="kin__one"
+            disabled={!one.alive}
+            onClick={() => actions.select(one.entity)}
+            title={one.alive ? `Ir até ${one.name}` : `${one.name} já se foi`}
+          >
+            <StillPortrait look={one.look} gone={!one.alive} />
+            <span>{one.name}</span>
+          </button>
+        ))}
+      </div>
+      {sorted.length > 12 && <p className="note">e mais {sorted.length - 12}</p>}
+    </>
+  );
+}
+
+function Diary({ creature }: { creature: CreatureSnapshot }) {
+  if (creature.memories.length === 0) {
+    return <p className="note">A primeira página ainda está em branco.</p>;
+  }
+  return (
+    <ul className="diary">
+      {creature.memories.map((memory, i) => (
+        <li key={`${memory.tick}-${i}`} className={memory.valence >= 0 ? 'good' : 'bad'}>
+          <PixelIcon name={memory.valence >= 0 ? 'heart' : 'heartBroken'} size={14} />
+          <span>
+            {memory.text}
+            <em>{agoText(memory.age)}</em>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function agoText(seconds: number): string {
+  if (seconds < 45) return 'agora há pouco';
+  const minutes = Math.round(seconds / 60);
+  return minutes < 60 ? `há ${minutes} min` : `há ${Math.round(minutes / 60)} h`;
+}

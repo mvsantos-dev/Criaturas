@@ -1,6 +1,12 @@
 /** Identificador de uma entidade. É apenas um número (índice reciclável). */
 export type Entity = number;
 
+/** O estado do gerenciador, para guardar e reabrir. */
+export interface EntityRecord {
+  next: Entity;
+  free: Entity[];
+}
+
 /**
  * Cria e destrói entidades, reciclando ids liberados para manter os números
  * baixos e densos (bom para os arrays esparsos dos `ComponentStore`).
@@ -33,5 +39,24 @@ export class EntityManager {
 
   get count(): number {
     return this.liveCount;
+  }
+
+  /**
+   * A fila de ids livres vai junto, NA ORDEM. Sem ela o jardim reaberto daria à
+   * próxima criatura um id diferente do que daria se nunca tivesse fechado — e
+   * daí em diante seria outra história.
+   */
+  capture(): EntityRecord {
+    return { next: this.next, free: [...this.freeList] };
+  }
+
+  restore(record: EntityRecord): void {
+    this.next = record.next;
+    this.freeList.length = 0;
+    this.freeList.push(...record.free);
+    this.alive.length = 0;
+    for (let id = 0; id < record.next; id++) this.alive.push(true);
+    for (const id of record.free) this.alive[id] = false;
+    this.liveCount = record.next - record.free.length;
   }
 }

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
-import { TOOL } from '@core';
+import { TOOL, type Look } from '@core';
 import type { ScoredOption } from '@ai';
-import type { ChronicleEntry, CreatureSnapshot } from '@simulation';
+import type { ChronicleEntry, CreatureSnapshot, Grave, LineageRecord } from '@simulation';
 
 /**
  * Estado EXCLUSIVO de UI. Não guarda dados da simulação em si — apenas
@@ -28,9 +28,76 @@ export const SPEEDS: readonly SimulationSpeed[] = [1, 2, 4, 8, 16, 32];
 export interface SimulationStats {
   tick: number;
   population: number;
+  eggs: number;
   plants: number;
   items: number;
+  /** 0 = dia claro, 1 = noite fechada. */
+  darkness: number;
+  /** 0 = tempo bom, 1 = chovendo forte. */
+  rain: number;
 }
+
+/** O minimapa: a ilha desenhada uma vez e a conta que põe o mundo em cima dela. */
+export interface MapView {
+  image: HTMLCanvasElement;
+  toMap(x: number, y: number): [number, number];
+  toWorld(mapX: number, mapY: number): [number, number];
+}
+
+export interface MapDot {
+  id: number;
+  x: number;
+  y: number;
+  color: number;
+  egg: boolean;
+}
+
+/** Um jardim na estante. */
+export interface GardenCard {
+  id: string;
+  current: boolean;
+  touched: number;
+  tick: number;
+  population: number;
+  eggs: number;
+  lineages: number;
+  look: Look | null;
+}
+
+/**
+ * O QUE A INTERFACE PODE PEDIR AO JARDIM.
+ *
+ * A interface não conhece o mundo, só esta lista. Quem a preenche é o
+ * composition root; até lá, ninguém atende — e nada quebra.
+ */
+export interface GardenActions {
+  select(id: number): void;
+  release(): void;
+  rename(id: number, name: string): boolean;
+  follow(id: number | null): void;
+  call(id: number): void;
+  goTo(x: number, y: number): void;
+  toggleSound(): void;
+  /** Pede a lista da estante; ela chega em `gardens`. */
+  listGardens(): void;
+  openGarden(id: string): void;
+  plantGarden(): void;
+  forgetGarden(id: string): void;
+}
+
+const NOBODY: GardenActions = {
+  select: () => {},
+  release: () => {},
+  rename: () => false,
+  follow: () => {},
+  call: () => {},
+  goTo: () => {},
+  toggleSound: () => {},
+  listGardens: () => {},
+  openGarden: () => {},
+  plantGarden: () => {},
+  forgetGarden: () => {},
+};
 
 interface UiState {
   isRunning: boolean;
@@ -66,6 +133,28 @@ interface UiState {
   debug: boolean;
   /** A última conta do cérebro da criatura observada, para o painel. */
   thinking: { options: ScoredOption[]; tick: number } | null;
+  /** O livro está aberto? Só então vale a pena copiar linhagens e pedras. */
+  bookOpen: boolean;
+  lineages: LineageRecord[];
+  graves: Grave[];
+  map: MapView | null;
+  dots: MapDot[];
+  /** O pedaço do mundo que a tela mostra, já em pixels da miniatura. */
+  frame: { x: number; y: number; width: number; height: number };
+  muted: boolean;
+  /** A estante. `null`: este navegador não deixa guardar. */
+  gardens: GardenCard[] | null;
+  /** Outra aba já cuida deste jardim; esta não guarda nada. */
+  visiting: boolean;
+  actions: GardenActions;
+  setBookOpen: (open: boolean) => void;
+  setAncestry: (lineages: LineageRecord[], graves: Grave[]) => void;
+  setMap: (map: MapView | null) => void;
+  setMapState: (dots: MapDot[], frame: UiState['frame']) => void;
+  setMuted: (muted: boolean) => void;
+  setGardens: (gardens: GardenCard[] | null) => void;
+  setVisiting: (visiting: boolean) => void;
+  setActions: (actions: GardenActions) => void;
   setRunning: (running: boolean) => void;
   setThinking: (thinking: { options: ScoredOption[]; tick: number } | null) => void;
   toggleDebug: () => void;
@@ -74,6 +163,8 @@ interface UiState {
   setStats: (stats: SimulationStats) => void;
   setSelectedId: (id: number | null) => void;
   setSelectedIds: (ids: number[]) => void;
+  /** O grupo se desfaz; a companheira do painel fica. */
+  dismissGroup: () => void;
   setFollowId: (id: number | null) => void;
   setSelected: (snapshot: CreatureSnapshot | null) => void;
   setChronicle: (recent: ChronicleEntry[], book: ChronicleEntry[]) => void;
@@ -83,7 +174,7 @@ interface UiState {
 export const useUiStore = create<UiState>((set) => ({
   isRunning: true,
   speed: 1,
-  stats: { tick: 0, population: 0, plants: 0, items: 0 },
+  stats: { tick: 0, population: 0, eggs: 0, plants: 0, items: 0, darkness: 0, rain: 0 },
   selectedId: null,
   selectedIds: [],
   followId: null,
@@ -94,6 +185,24 @@ export const useUiStore = create<UiState>((set) => ({
   tool: TOOL.hand,
   debug: false,
   thinking: null,
+  bookOpen: false,
+  lineages: [],
+  graves: [],
+  map: null,
+  dots: [],
+  frame: { x: 0, y: 0, width: 0, height: 0 },
+  muted: false,
+  gardens: [],
+  visiting: false,
+  actions: NOBODY,
+  setBookOpen: (open) => set({ bookOpen: open }),
+  setAncestry: (lineages, graves) => set({ lineages, graves }),
+  setMap: (map) => set({ map }),
+  setMapState: (dots, frame) => set({ dots, frame }),
+  setMuted: (muted) => set({ muted }),
+  setGardens: (gardens) => set({ gardens }),
+  setVisiting: (visiting) => set({ visiting }),
+  setActions: (actions) => set({ actions }),
   toggleRunning: () => set((state) => ({ isRunning: !state.isRunning })),
   toggleDebug: () => set((state) => ({ debug: !state.debug, thinking: null })),
   setThinking: (thinking) => set({ thinking }),
@@ -101,6 +210,7 @@ export const useUiStore = create<UiState>((set) => ({
   setSpeed: (speed) => set({ speed }),
   setStats: (stats) => set({ stats }),
   setSelectedId: (id) => set({ selectedId: id, selectedIds: id === null ? [] : [id] }),
+  dismissGroup: () => set({ selectedIds: [] }),
   setSelectedIds: (ids) => set({ selectedIds: ids, selectedId: ids[0] ?? null }),
   setFollowId: (id) => set({ followId: id }),
   setSelected: (snapshot) => set({ selected: snapshot }),

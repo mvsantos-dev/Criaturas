@@ -1,5 +1,6 @@
 import type { World } from '@engine';
 import { registerCreatureComponents, spawnCreature } from '@creatures';
+import { ancestralGenome } from '@genetics';
 import {
   BOULDER_RADIUS,
   Item,
@@ -83,6 +84,19 @@ export interface SpawnGroup {
   ageFraction?: number;
   /** Começa dentro de um ovo — é assim que o jardim abre. */
   asEgg?: boolean;
+  /**
+   * O corpo do primeiro de todos, em vez de um sorteado.
+   *
+   * É assim que um jardim de verdade abre: com alguém que o jogador reconhece.
+   * Sem isto cada criatura nasceria já diferente de todas, e não haveria de
+   * quem ser diferente.
+   */
+  ancestral?: boolean;
+  /**
+   * Em volta de onde começar. O jardim abre à sombra da cerejeira, e não no
+   * meio da neve: um começo tem de ter lugar.
+   */
+  near?: { x: number; y: number; radius: number };
 }
 
 export function spawnCreatures(world: World, count: number, group: SpawnGroup = {}): void {
@@ -128,8 +142,13 @@ export function spawnCreatures(world: World, count: number, group: SpawnGroup = 
   const maxAttempts = group.asEgg === true ? 4000 : count * 40;
   while (placed < count && attempts < maxAttempts) {
     attempts++;
-    const x = world.rng.range(0, world.config.width);
-    const y = world.rng.range(0, world.config.height);
+    const spot = attempts < maxAttempts * 0.6 ? group.near : undefined;
+    const x = spot
+      ? spot.x + world.rng.range(-spot.radius, spot.radius)
+      : world.rng.range(0, world.config.width);
+    const y = spot
+      ? spot.y + world.rng.range(-spot.radius, spot.radius)
+      : world.rng.range(0, world.config.height);
     if (solids.blocked(terrain, x, y) || !onMainland(x, y)) continue;
     // Bicho nasce perto de água. Enquanto a maior parte das tentativas ainda
     // resta, exige-se o bebedouro por perto; no fim, aceita-se qualquer chão
@@ -150,7 +169,12 @@ export function spawnCreatures(world: World, count: number, group: SpawnGroup = 
         continue;
       }
     }
-    spawnCreature(world, x, y, group);
+    spawnCreature(world, x, y, {
+      ...(group.sex !== undefined ? { sex: group.sex } : {}),
+      ...(group.ageFraction !== undefined ? { ageFraction: group.ageFraction } : {}),
+      ...(group.asEgg !== undefined ? { asEgg: group.asEgg } : {}),
+      ...(group.ancestral ? { genome: ancestralGenome(world.rng) } : {}),
+    });
     placed++;
   }
 }

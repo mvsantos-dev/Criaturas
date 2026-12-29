@@ -92,6 +92,12 @@ export interface EpisodeInput {
   emotion?: string;
 }
 
+/** Uma memória em dados puros, para guardar. */
+export interface MemoryRecord {
+  traces: Array<[MemorySubject, MemoryTrace]>;
+  episodes: Episode[];
+}
+
 const MAX_EPISODES = 24;
 /** Esquecimento bem lento: memórias precisam durar para gerar vínculo. */
 const DECAY_PER_SECOND = 0.0012;
@@ -109,6 +115,17 @@ const FIRST_VISIT = 0.05;
 export class CreatureMemory {
   private readonly traces = new Map<MemorySubject, MemoryTrace>();
   readonly episodes: Episode[] = [];
+
+  toRecord(): MemoryRecord {
+    return { traces: [...this.traces], episodes: [...this.episodes] };
+  }
+
+  static fromRecord(record: MemoryRecord): CreatureMemory {
+    const memory = new CreatureMemory();
+    for (const [subject, trace] of record.traces) memory.traces.set(subject, trace);
+    memory.episodes.push(...record.episodes);
+    return memory;
+  }
 
   /** Reforça (ou cria) a associação do assunto com uma experiência boa/ruim. */
   record(subject: MemorySubject, valence: number, weight = 0.5): void {
@@ -164,7 +181,11 @@ export class CreatureMemory {
       // é criado — medido: uma criatura meio minuto parada num lugar continuava
       // sem conhecer aquele lugar, e um jardim de sessenta bichos tinha seis
       // cantos conhecidos ao todo. Pisar num lugar é saber que ele existe.
-      this.traces.set(subject, { valence: 0, strength: Math.max(weight, FIRST_VISIT), encounters: 1 });
+      this.traces.set(subject, {
+        valence: 0,
+        strength: Math.max(weight, FIRST_VISIT),
+        encounters: 1,
+      });
       return;
     }
     trace.strength = Math.min(1, trace.strength + weight);

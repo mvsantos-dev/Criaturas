@@ -1,11 +1,34 @@
 # Criaturas
 
-Simulação de vida artificial no navegador — um sucessor espiritual moderno de
-_Creatures_ (1996). Criaturas vivem em um ecossistema, têm DNA, evoluem
-geneticamente e sobrevivem de forma emergente.
+Um jardim vivo no navegador, sucessor espiritual de _Creatures_ (1996). Começa
+com um ovo. As criaturas aprendem, falam, fazem amizade, têm filhotes, e o lugar
+onde vivem vai mudando o corpo delas.
 
-> **Status:** Etapa 0 — Scaffold. Fundação do projeto pronta; o motor de
-> simulação começa na Etapa 1. Veja o roadmap em [`ARCHITECTURE.md`](./ARCHITECTURE.md).
+## O jogo
+
+- **Cinco lugares numa ilha**: campo, serra gelada, areia, mata e brejo. Cada um
+  tem chão, plantas, bichos, clima e som próprios.
+- **Evolução que se vê**: orelhas, cauda, pelo, crista, desenho e cor vêm do
+  genoma. Quem combina com o clima tem mais filhotes, e a árvore da vida conta
+  quem descende de quem.
+- **Gente, não números**: dê um nome, faça carinho, ensine palavras. Cada uma tem
+  rosto, voz, diário, família e opinião sobre você.
+- **O jardim espera**: ele se guarda sozinho neste navegador e fica parado
+  enquanto você está fora.
+
+| Gesto                              | O que faz                                  |
+| ---------------------------------- | ------------------------------------------ |
+| tocar numa criatura                | abre o painel dela                         |
+| com o coração, passar devagar nela | carinho (ou calor, se for um ovo)          |
+| `1` a `8`                          | escolhe o que está na sua mão              |
+| arrastar no chão                   | escolhe um grupo; tocar no chão manda ir   |
+| setas, ou tocar no mapinha         | passeia pela ilha                          |
+| `F`                                | acompanha quem está no painel              |
+| `H`                                | o livro: história, árvore da vida, jardins |
+| `espaço`, `+`, `-`                 | pausa, acelera, desacelera                 |
+| `M`                                | som                                        |
+
+`?seed=42` no endereço abre um jardim de visita, que não é guardado.
 
 ## Stack
 
@@ -30,6 +53,7 @@ src/
 ├── simulation/  Sistemas que aplicam as regras a cada tick
 ├── rendering/   Adapter PixiJS (somente leitura)
 ├── ui/          React + Zustand (HUD, painéis)
+├── audio/       Música, sons de cada lugar e a voz das criaturas
 ├── save/        Persistência IndexedDB
 ├── app/         Composition root
 └── assets/      Sprites, paletas, dados estáticos
@@ -45,6 +69,7 @@ pnpm preview      # pré-visualiza o build
 pnpm lint         # ESLint (inclui regra de fronteiras entre camadas)
 pnpm format       # Prettier
 pnpm typecheck    # checagem de tipos
+pnpm test         # testes
 ```
 
 ## Requisitos

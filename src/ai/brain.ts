@@ -12,6 +12,11 @@ export interface PerceivedCreature {
   aggression: number;
   isBaby: boolean;
   affinity: number;
+  /**
+   * O quanto as duas se parecem, 0..1. Só vem preenchido quando importa: num
+   * jardim com linhagens, para quem está procurando par.
+   */
+  likeness?: number;
   sex: 'M' | 'F' | 'none';
   fertile: boolean;
 }
@@ -78,6 +83,11 @@ export interface Perception {
    * é só um ponto que destoa. Quem investiga é quem está curioso.
    */
   hunch: { x: number; y: number; distance: number } | null;
+  /**
+   * O quanto o ar daqui a incomoda, 0..1 — frio de mais ou calor de mais para a
+   * pelagem dela. Ausente num jardim sem clima.
+   */
+  discomfort?: number;
   /** 0 = tempo bom, 1 = chovendo forte. */
   rain: number;
   /**

@@ -1,4 +1,17 @@
-import { TINTIM, clamp01, lerp } from '@core';
+import {
+  ANCESTRAL_LOOK,
+  COAT,
+  CREST,
+  EARS,
+  PATTERN,
+  TAIL,
+  clamp,
+  clamp01,
+  lerp,
+  oklch,
+  toOklch,
+  type Look,
+} from '@core';
 import { GENE, type Genome } from './genome';
 import { SPECIES_COUNT, speciesAt, type Species } from './species';
 
@@ -28,11 +41,141 @@ export interface Phenotype {
   accentColor: number;
   eyeColor: number;
   features: number;
+  /** O corpo inteiro: cores, orelhas, cauda, pelagem. É o que se desenha. */
+  look: Look;
+  /**
+   * Isolamento térmico, -1 (pele nua) … +1 (lã grossa). O ancestral é 0.
+   *
+   * É o gene que liga o corpo ao mapa: quem tem lã vive bem na serra e sofre no
+   * deserto, e o contrário. Ninguém escolhe — quem está no lugar errado gasta
+   * mais, brota menos, e a geração seguinte é outra.
+   */
+  insulation: number;
   species: Species;
   personality: PersonalityTraits;
 }
 
 const gene = (genome: Genome, index: number): number => genome[index] ?? 0.5;
+
+/** Quanto um gene se afastou do ancestral, -1 … +1. */
+const drift = (genome: Genome, index: number): number => (gene(genome, index) - 0.5) * 2;
+
+/**
+ * Afastamento de matiz, em voltas.
+ *
+ * A curva sobe depressa no começo de propósito: a primeira mutação de cor de
+ * uma linhagem tem de ser VISTA. Numa reta, os primeiros passos seriam um
+ * amarelo quase igual ao outro, e o jogador só repararia na vigésima geração.
+ */
+const hueShift = (d: number): number => Math.sign(d) * Math.pow(Math.abs(d), 0.8) * 0.5;
+
+/** Cores em degraus: duas quase iguais viram a MESMA, e dividem o mesmo desenho. */
+const quantize = (value: number, steps: number): number => Math.round(value * steps) / steps;
+
+/**
+ * Uma forma por faixa do gene, com o ancestral ocupando o meio.
+ *
+ * Cada passo para longe do meio é um degrau mais raro. A forma não aparece aos
+ * poucos — um dia nasce alguém com orelha onde todo mundo tem antena, e isso é
+ * um acontecimento.
+ */
+function form(value: number, below: readonly number[], middle: number, above: readonly number[]) {
+  const d = value - 0.5;
+  const ladder = d < 0 ? below : above;
+  const far = Math.abs(d) - FORM_START;
+  if (far < 0 || ladder.length === 0) return middle;
+  const span = (0.5 - FORM_START) / ladder.length;
+  return ladder[Math.min(ladder.length - 1, Math.floor(far / span))]!;
+}
+const FORM_START = 0.13;
+
+/** O gene em que a claridade dispara: albinas e melânicas, uma em muitas. */
+const RARE_SHADE = 0.84;
+
+/**
+ * O CORPO, a partir do genoma.
+ *
+ * Já foi fixo: toda criatura nascia com as cores do Tintim, porque uma
+ * população em que cada um tem um tom "é uma população de outra coisa". A
+ * resposta para isso não era proibir a mudança — era dar a ela um COMEÇO. O
+ * genoma do meio é exatamente o Tintim, e é com ele que todo jardim abre; o que
+ * vem depois é descendência.
+ */
+export function expressLook(genome: Genome): Look {
+  const [bodyL, bodyC, bodyH] = toOklch(ANCESTRAL_LOOK.body);
+  const [clothL, clothC, clothH] = toOklch(ANCESTRAL_LOOK.cloth);
+  const [bulbL, bulbC, bulbH] = toOklch(ANCESTRAL_LOOK.bulb);
+
+  const hueD = drift(genome, GENE.hue);
+  const shadeD = quantize(drift(genome, GENE.features), 5);
+  const accentD = drift(genome, GENE.accent);
+  const bulbD = drift(genome, GENE.eyeHue);
+  const markD = drift(genome, GENE.markHue);
+
+  // O amarelo do Tintim é claríssimo; um azul com a mesma claridade seria um
+  // giz. Longe do amarelo o corpo escurece um pouco, para continuar sendo COR.
+  const hue = quantize(bodyH + hueShift(hueD), 30);
+  const awayFromYellow = (1 - Math.cos((hue - bodyH) * Math.PI * 2)) / 2;
+  let light = bodyL - awayFromYellow * 0.16 + shadeD * 0.07;
+  let chroma = bodyC - awayFromYellow * 0.035;
+  if (shadeD > RARE_SHADE) {
+    light = 0.95;
+    chroma = 0.025;
+  } else if (shadeD < -RARE_SHADE) {
+    light = 0.42;
+    chroma = 0.05;
+  }
+
+  const untouched = Math.abs(hueD) < 0.02 && Math.abs(shadeD) < 0.02;
+  const body = untouched ? ANCESTRAL_LOOK.body : oklch(light, chroma, hue);
+  const cloth =
+    Math.abs(accentD) < 0.02
+      ? ANCESTRAL_LOOK.cloth
+      : oklch(clothL, clothC * 0.95, quantize(clothH + hueShift(accentD), 18));
+  const bulb =
+    Math.abs(bulbD) < 0.02
+      ? ANCESTRAL_LOOK.bulb
+      : oklch(bulbL, bulbC + 0.05, quantize(bulbH + hueShift(bulbD), 18));
+  const markHue = quantize(hue + 0.06 + hueShift(markD) * 0.7, 18);
+  const mark =
+    untouched && Math.abs(markD) < 0.02
+      ? ANCESTRAL_LOOK.mark
+      : oklch(clamp(light - 0.17, 0.3, 0.86), 0.13, markHue);
+
+  return {
+    body,
+    cloth,
+    bulb,
+    iris: Math.abs(bulbD) < 0.02 ? ANCESTRAL_LOOK.iris : oklch(0.42, 0.11, markHue),
+    mark,
+    ears: form(
+      gene(genome, GENE.ears),
+      [EARS.floppy, EARS.horns, EARS.antlers],
+      EARS.antennae,
+      [EARS.round, EARS.bunny, EARS.fennec],
+    ),
+    tail: form(
+      gene(genome, GENE.tail),
+      [TAIL.leaf, TAIL.fin],
+      TAIL.none,
+      [TAIL.puff, TAIL.cat, TAIL.bushy],
+    ),
+    crest: form(
+      gene(genome, GENE.crest),
+      [CREST.sprout, CREST.flower],
+      CREST.none,
+      [CREST.tuft, CREST.mane],
+    ),
+    pattern: form(
+      gene(genome, GENE.pattern),
+      [PATTERN.freckles, PATTERN.mask],
+      PATTERN.plain,
+      [PATTERN.spots, PATTERN.stripes],
+    ),
+    coat: form(gene(genome, GENE.fur), [COAT.sleek], COAT.smooth, [COAT.fluffy, COAT.woolly]),
+    glow: clamp01((gene(genome, GENE.glow) - 0.66) / 0.24),
+  };
+}
 
 /** Mapeamento genótipo → fenótipo. Único ponto que conhece as faixas dos atributos. */
 export function express(genome: Genome): Phenotype {
@@ -45,6 +188,7 @@ export function express(genome: Genome): Phenotype {
     clamp01(gene(genome, geneIndex) + (species.bias[key] ?? 0));
 
   const aggression = trait('aggression', GENE.aggression);
+  const look = expressLook(genome);
 
   return {
     speed: lerp(20, 52, gene(genome, GENE.speed)) * lerp(1.1, 0.85, gene(genome, GENE.size)),
@@ -54,20 +198,12 @@ export function express(genome: Genome): Phenotype {
     size,
     metabolism: lerp(0.7, 1.4, gene(genome, GENE.metabolism)),
     lifespan: lerp(900, 1800, gene(genome, GENE.longevity)),
-    // AS CORES DO TINTIM.
-    //
-    // Fixas, e é uma escolha, não um descuido: o pedido era esta criatura, não
-    // uma família parecida com ela. O amarelo, o macacão vermelho, as antenas
-    // cianas e as pupilas vermelhas são a identidade dela, e uma população em
-    // que cada um tem um tom é uma população de outra coisa.
-    //
-    // Os genes de cor continuam existindo e continuam sendo herdados e
-    // mutados — `hue`, `accent` e `eyeHue` estão logo ali. Voltar a pintar por
-    // genoma é trocar estas três linhas pelas de antes, sem tocar em mais nada.
-    bodyColor: TINTIM.body,
-    accentColor: TINTIM.overall,
-    eyeColor: TINTIM.pupil,
+    bodyColor: look.body,
+    accentColor: look.cloth,
+    eyeColor: look.iris,
     features: Math.floor(gene(genome, GENE.features) * 0xffffff),
+    look,
+    insulation: (gene(genome, GENE.fur) - 0.5) * 2,
     species,
     personality: {
       curiosity: trait('curiosity', GENE.curiosity),

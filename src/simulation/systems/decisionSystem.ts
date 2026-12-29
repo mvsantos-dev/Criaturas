@@ -1,6 +1,7 @@
 import { WORD, clamp, placeSpot, subjects, type CreatureMemory } from '@core';
 import { Transform, Velocity, type System } from '@engine';
 import {
+  Appearance,
   Habits,
   Attributes,
   Bio,
@@ -16,6 +17,7 @@ import {
 } from '@creatures';
 import type { PerceivedCreature, PerceivedFood, Perception } from '@ai';
 import {
+  BiomeResource,
   AmbientResource,
   Ball,
   Item,
@@ -31,6 +33,8 @@ import { BrainResource } from '../brainResource';
 import { PlayerResource } from '../player';
 import { WatchedResource } from '../watched';
 import { goalSpot } from './goalSystem';
+import { chillOf, refugeFrom } from '../climate';
+import { LineagesResource, likeness } from '../lineages';
 
 /** A experiência de quem ainda não tem componente de experiência: nenhuma. */
 const VAZIO: readonly number[] = [];
@@ -205,6 +209,8 @@ export const decisionSystem: System = {
     // deixou de ser opcional.
     const habitsStore = world.hasComponent(Habits) ? world.store(Habits) : null;
     const watched = world.hasResource(WatchedResource) ? world.getResource(WatchedResource) : null;
+    const looks = world.hasResource(LineagesResource) ? world.store(Appearance) : null;
+    const climate = world.hasResource(BiomeResource);
     const { rng, config } = world;
 
     // Objetos que o jogador escondeu atrás de pedras. São poucos, e ficam fora
@@ -267,6 +273,9 @@ export const decisionSystem: System = {
       // Reavalia só quando o compromisso expira — evita indecisão a cada tick.
       if (mind.commitment <= 0) {
         perceivedCreatures.length = 0;
+        // Só compara corpos quem está procurando par — e só num jardim que tem
+        // linhagens para separar.
+        const mating = bio.sex !== 'none' && bio.matingCooldown <= 0;
         creatureIndex.query(transform.x, transform.y, attributes.vision, candidates);
         for (let i = 0; i < candidates.length; i++) {
           const otherId = candidates[i]!;
@@ -291,6 +300,9 @@ export const decisionSystem: System = {
             isBaby: isBaby(otherBio),
             affinity: memory.valenceOf(subjects.creature(otherId)),
             sex: otherBio.sex,
+            ...(mating && looks
+              ? { likeness: likeness(looks.get(entity)!.look, looks.get(otherId)!.look) }
+              : {}),
             fertile:
               !isBaby(otherBio) &&
               otherBio.matingCooldown <= 0 &&
@@ -417,6 +429,7 @@ export const decisionSystem: System = {
           ball: nearestBall(world, transform.x, transform.y, attributes.vision * BALL_SIGHT),
           hunch: nearestHunch(transform.x, transform.y, attributes.vision),
           rain: weather.intensity,
+          ...(climate ? { discomfort: Math.min(1, Math.abs(chillOf(world, entity))) } : {}),
           home: nest ? { x: nest.x, y: nest.y, attachment: nest.attachment } : null,
           friend: friendView,
           rival: bond && bond.rival >= 0 ? { id: bond.rival, strength: bond.rivalry } : null,
@@ -462,13 +475,11 @@ export const decisionSystem: System = {
           // quando nada aperta, e é dessa deriva que sai "a que mora perto do
           // lago" e "a que anda sempre atrás da irmã".
           const pull =
+            // O corpo fala antes da lembrança: com frio ou com calor, ela deriva
+            // para onde o ar é melhor.
+            refugeFrom(world, entity) ??
             goalSpot(world, entity) ??
-            rememberedSpot(
-              memory,
-              transform.x,
-              transform.y,
-              habitsStore?.get(entity)?.whim ?? 0.5,
-            );
+            rememberedSpot(memory, transform.x, transform.y, habitsStore?.get(entity)?.whim ?? 0.5);
           const spread = pull ? MEMORY_SPREAD : 1;
           const fromX = pull ? pull.x : transform.x;
           const fromY = pull ? pull.y : transform.y;
