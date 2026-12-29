@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { BIOME_NAME } from '@core';
-import type { CreatureSnapshot, Kin } from '@simulation';
+import {
+  DEED_TEXT,
+  ORDER_TEXT,
+  type CreatureSnapshot,
+  type Kin,
+  type OrderKind,
+} from '@simulation';
 import { useUiStore } from '../store/simulationStore';
 import { LivePortrait, StillPortrait } from '../portrait/LivePortrait';
 import { PixelIcon, type IconName } from './PixelIcon';
@@ -12,8 +18,9 @@ import { PixelIcon, type IconName } from './PixelIcon';
  * ler, não de conhecer. Este painel fica. Escolheu uma, ela te acompanha: o
  * rosto dela na tela, o que ela quer dizer, de quem é filha, o que lembra.
  *
- * Continua sem dar ordem nenhuma. Alimentar, brincar e dar banho são coisas que
- * se fazem no jardim, com a mão, em cima dela.
+ * Alimentar, brincar e dar banho são coisas que se fazem no jardim, com a mão, em
+ * cima dela. As ordens daqui são as que não apontam para nada: "vem", "dorme",
+ * "fica". E são ordens, não botões — ela pode dizer que não, e diz por quê.
  */
 
 const TABS = [
@@ -110,6 +117,8 @@ export function Companion() {
           <div className="hatch__fill" style={{ width: `${Math.round(creature.egg * 100)}%` }} />
         </div>
       )}
+
+      {!egg && <Commands creature={creature} />}
 
       {!small && !egg && (
         <>
@@ -209,6 +218,26 @@ function Name({ creature }: { creature: CreatureSnapshot }) {
   );
 }
 
+/** Mandar nela. A resposta sai da boca dela, no jardim, e não daqui. */
+function Commands({ creature }: { creature: CreatureSnapshot }) {
+  const orders = useUiStore((state) => state.orders);
+  const actions = useUiStore((state) => state.actions);
+  return (
+    <div className="orders" role="group" aria-label={`Mandar ${creature.name}`}>
+      {orders.map((order) => (
+        <button
+          key={order.key}
+          type="button"
+          className={creature.order === order.kind ? 'orders__one orders__one--on' : 'orders__one'}
+          onClick={() => actions.order(order.key)}
+        >
+          {order.text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function kindOf(creature: CreatureSnapshot): string {
   const generation = `${creature.generation}ª geração`;
   if (creature.egg >= 0) return `ovo · ${generation}`;
@@ -263,7 +292,12 @@ function Now({ creature }: { creature: CreatureSnapshot }) {
         <b>{bondText(creature.bond)}</b>
         {creature.friend && <> · de quem mais gosta: {creature.friend}</>}
       </p>
-      {creature.story && <p className="note">agora: {creature.story}</p>}
+      {creature.order > 0 ? (
+        <p className="note">agora: {ORDER_TEXT[creature.order as OrderKind]}</p>
+      ) : (
+        creature.story && <p className="note">agora: {creature.story}</p>
+      )}
+      <p className="note">{aweText(creature)}</p>
       {creature.goal && <p className="note">na vida, anda {creature.goal}</p>}
       {creature.scar > 0.08 && <p className="note note--sad">{scarText(creature.scar)}</p>}
       <h4>sabe dizer</h4>
@@ -282,6 +316,14 @@ function Now({ creature }: { creature: CreatureSnapshot }) {
       )}
     </>
   );
+}
+
+/** O que ela acha que VOCÊ é. Muda com o que você faz no céu dela. */
+function aweText({ awe, bond }: CreatureSnapshot): string {
+  if (awe < 0.06) return 'para ela, você é só a mão que aparece às vezes';
+  if (awe < 0.25) return 'desconfia que as coisas estranhas são você';
+  if (awe < 0.6) return 'sabe que o céu obedece a você';
+  return bond < -0.12 ? 'acha que você é um deus bravo' : 'acha que você é um deus';
 }
 
 function Meter({ icon, label, value }: { icon: IconName; label: string; value: number }) {
@@ -321,6 +363,7 @@ function Body({ creature }: { creature: CreatureSnapshot }) {
         <span>lã</span>
       </div>
       <p className="note">{climateText(creature)}</p>
+      <Lessons creature={creature} />
       <h4>jeito de ser</h4>
       <div className="chips">
         {creature.personality.map((trait) => (
@@ -331,6 +374,31 @@ function Body({ creature }: { creature: CreatureSnapshot }) {
       </div>
       <h4>genes</h4>
       <p className="dna">{creature.dna.replace(/(.{13})/g, '$1 ')}</p>
+    </>
+  );
+}
+
+/** O que a vida e a sua mão ensinaram: o que ela gosta e o que evita. */
+function Lessons({ creature }: { creature: CreatureSnapshot }) {
+  const learned = creature.habits
+    .filter((one) => DEED_TEXT[one.intent] && one.tries > 2 && Math.abs(one.value - 0.5) > 0.12)
+    .sort((a, b) => Math.abs(b.value - 0.5) - Math.abs(a.value - 0.5))
+    .slice(0, 6);
+  return (
+    <>
+      <h4>o que aprendeu</h4>
+      {learned.length === 0 ? (
+        <p className="note">nada ainda. Faça carinho logo depois de uma coisa boa e ela repete.</p>
+      ) : (
+        <div className="chips">
+          {learned.map((one) => (
+            <span key={one.intent} className={one.value > 0.5 ? 'chip' : 'chip chip--no'}>
+              {one.value > 0.5 ? 'gosta de ' : 'evita '}
+              {DEED_TEXT[one.intent]}
+            </span>
+          ))}
+        </div>
+      )}
     </>
   );
 }

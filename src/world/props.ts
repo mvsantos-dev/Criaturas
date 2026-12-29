@@ -153,6 +153,38 @@ function localized(
   }
 }
 
+/** Mais que isto e o chão vira pelúcia. */
+const MAX_PROPS = 3200;
+
+/**
+ * UM BROTO, onde a sua mão passou: capim, flor ou o que nasce naquele lugar.
+ *
+ * Devolve nada quando ali não vinga — no gelo e na areia, nove em dez não vingam,
+ * e é por isso que fazer o deserto florir dá trabalho.
+ */
+export function sproutProp(
+  props: Prop[],
+  biomes: BiomeMap | null,
+  x: number,
+  y: number,
+  rng: Rng,
+): Prop | null {
+  if (props.length >= MAX_PROPS) return null;
+  const kind = rng.chance(0.5) ? PROP.flower : rng.chance(0.4) ? PROP.grassTall : PROP.grassLow;
+  const local = localized(kind, biomes ? biomeAt(biomes, x, y) : BIOME.meadow, rng.int(4), rng);
+  if (!local) return null;
+  const prop: Prop = {
+    kind: local[0],
+    x,
+    y,
+    variant: local[1],
+    sway: 1,
+    phase: rng.range(0, TAU),
+  };
+  props.push(prop);
+  return prop;
+}
+
 /**
  * Gera o jardim.
  *

@@ -31,6 +31,8 @@ import { innerVoice, type InnerVoice } from './innerVoice';
 import { lineageOf } from './lineages';
 import { describeLook, originOf, personOf, readFamily, type Family } from './registry';
 import { Goal, goalText } from './systems/goalSystem';
+import { aweOf } from './faith';
+import { orderOf } from './orders';
 
 /** Retrato de leitura de uma criatura para a UI (dados planos, sem o ECS). */
 export interface CreatureSnapshot {
@@ -100,6 +102,11 @@ export interface CreatureSnapshot {
    * painel usa para mostrar duas irmãs virando pessoas diferentes.
    */
   habits: Array<{ intent: Intent; value: number; tries: number }>;
+  /** O espanto dela por você, 0..1: o que os seus poderes já fizeram. */
+  awe: number;
+  /** A ordem em curso (`ORDER`), ou 0. */
+  order: number;
+
   /**
    * O QUE ELA ANDA QUERENDO DA VIDA, em palavras.
    *
@@ -205,6 +212,8 @@ export function readCreatureSnapshot(world: World, id: number): CreatureSnapshot
     bond: memory.valenceOf(subjects.player()),
     words: (world.store(Words).get(id)?.known() ?? []).map((word) => WORD_TEXT[word] ?? '?'),
     habits: readHabits(world, id),
+    awe: aweOf(world, id),
+    order: orderOf(world, id),
     goal: goalText(world, id),
     goalFor: world.store(Goal).get(id)?.elapsed ?? 0,
     memories: memory.episodes.slice(0, 8),

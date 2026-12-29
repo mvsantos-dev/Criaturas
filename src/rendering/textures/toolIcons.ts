@@ -1,4 +1,4 @@
-import { ICON_COUNT } from '@core';
+import { ICON_COUNT, POWERS, POWER_ART, POWER_PALETTE, powerArt } from '@core';
 import { Rectangle, Texture } from 'pixi.js';
 import iconsUrl from '../../assets/ui/icons.png';
 import ballUrl from '../../assets/anim/ball.png';
@@ -85,4 +85,28 @@ export async function loadIconTextures(): Promise<Texture[]> {
     { length: ICON_COUNT },
     (_unused, i) => new Texture({ source, frame: new Rectangle(i * ART, 0, ART, ART) }),
   );
+}
+
+/**
+ * Os PODERES são desenhados em letras, no núcleo — o mesmo desenho que a interface
+ * pinta no botão. Entram no fim da mesma fila: do ícone quinze em diante.
+ */
+export function makePowerTextures(): Texture[] {
+  return POWERS.map((power) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = POWER_ART;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Poderes: contexto 2D indisponível.');
+    powerArt(power).forEach((row, y) => {
+      [...row].forEach((dot, x) => {
+        const color = POWER_PALETTE[dot];
+        if (color === undefined) return;
+        ctx.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
+        ctx.fillRect(x, y, 1, 1);
+      });
+    });
+    const texture = Texture.from(canvas);
+    texture.source.scaleMode = 'nearest';
+    return texture;
+  });
 }

@@ -103,6 +103,8 @@ export interface TongueState {
   next: number;
   /** De que ela vai falar quando for a vez dela numa conversa, ou -1. */
   reply: number;
+  /** A segunda palavra da frase, quando ela já sabe as duas que quer dizer. */
+  also?: number | undefined;
   /** Quantas palavras saíram da cabeça dela, e de mais ninguém. */
   coined: number;
   /** Segundos até ela poder dar o alarme (de novo, ou depois de ouvir um). */

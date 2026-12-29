@@ -27,6 +27,7 @@ export * from './noise';
 export * from './egg';
 export { TOOL, TOOL_COUNT, TOOL_NAMES, TOOL_HINTS, ICON, ICON_COUNT } from './tools';
 export type { ToolId } from './tools';
+export * from './powers';
 export { Lexicon, WORD, WORD_TEXT, WORD_COUNT, KNOWN } from './language';
 export type { WordId } from './language';
 export * from './tongue';

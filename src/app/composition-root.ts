@@ -22,9 +22,20 @@ import {
   WeatherResource,
   DayNightResource,
   Item as ItemComponent,
+  ForcesResource,
 } from '@world';
 import { Creature, Egg, Emotions, Identity, Memory, Mind } from '@creatures';
-import { TOOL, WORD, WORD_TEXT, subjects } from '@core';
+import {
+  ICON_COUNT,
+  POWER,
+  TOOL,
+  TOOL_COUNT,
+  WORD,
+  WORD_TEXT,
+  isPower,
+  powerInfo,
+  subjects,
+} from '@core';
 import {
   callAttention,
   grabItem,
@@ -43,7 +54,9 @@ import {
   dropScenery,
   plantSeed,
   issueOrder,
-  ORDER,
+  RELUCTANCE_TEXT,
+  reluctance,
+  judge,
   ChronicleResource,
   chronicle,
   WatchedResource,
@@ -78,10 +91,13 @@ import {
 } from '@simulation';
 import { createRenderer, type FeedbackKind, type Miniature, type Renderer } from '@rendering';
 import { AmbientVoice, ambientKindFor } from './ambientSignals';
-import { createMusic, createSoundscape, type VoiceFeeling } from '@audio';
+import { createMusic, createSoundscape, type Miracle, type VoiceFeeling } from '@audio';
 import { feelingOf, throatOf } from './voices';
 import { createConversation } from './conversation';
 import { readLanguage } from './languageView';
+import { PANEL_ORDERS, errandAt, panelErrand, type Errand, type PanelOrder } from './errands';
+import { createGodHand, voicePalette } from './godHand';
+import { whatIf } from './whatIf';
 import { FIXED_DT, WORLD_CONFIG, type Garden } from './garden';
 import { timeAway } from './timeAway';
 import type { GardenCover } from '@save';
@@ -131,6 +147,8 @@ const PLANT_CAPACITY = 768;
 const ITEM_CAPACITY = 384;
 const CREATURE_CAPACITY = 192;
 const STATS_INTERVAL_FRAMES = 10;
+/** A etiqueta da mão responde mais depressa que o resto: ela segue o seu olho. */
+const HINT_INTERVAL_FRAMES = 4;
 /** Segundos que a tela fica acesa quando o jogador cutuca a máquina. */
 const COMPUTER_FLASH = 4;
 /** Largura do minimapa em pixels de desenho; na tela, metade disso. */
@@ -147,6 +165,7 @@ export function createApp(
   const weather = world.getResource(WeatherResource);
   const props = world.getResource(PropsResource);
   const cycle = world.getResource(DayNightResource);
+  const forces = world.getResource(ForcesResource);
 
   const plantBuffer = new RenderBuffer(PLANT_CAPACITY);
   const itemBuffer = new RenderBuffer(ITEM_CAPACITY);
@@ -170,39 +189,6 @@ export function createApp(
    * esponja e nada com o ovo.
    */
   const tool = (): number => store.getState().tool;
-
-  /** Aquele objeto é uma fruta que dá para mandar comer? */
-  const edible = (entity: number): boolean => {
-    const item = world.store(ItemComponent).get(entity);
-    return !!item && item.kind === 'fruit' && !item.held && item.carriedBy < 0;
-  };
-
-  /**
-   * Em qual fruta o jogador clicou.
-   *
-   * A mira boa vem de fora: quem desenha a fruta sabe onde ela ESTÁ NA TELA e
-   * já respondeu isso na hora do clique. A varredura por raio aqui embaixo é só
-   * a rede de segurança para o dedo que passou de raspão pela fruta — sozinha
-   * ela errava sempre, porque uma fruta é desenhada acima do seu ponto no chão
-   * e o clique caía a trinta pixels de mundo do que se via.
-   */
-  const orderedFruit = (x: number, y: number, clicked: number | null): number => {
-    if (clicked !== null && clicked >= 0 && edible(clicked)) return clicked;
-    let best = -1;
-    let bestDistance = 26;
-    const transforms = world.store(Transform);
-    world.store(ItemComponent).forEach((item, entity) => {
-      if (item.kind !== 'fruit' || item.held || item.carriedBy >= 0) return;
-      const spot = transforms.get(entity);
-      if (!spot) return;
-      const distance = Math.hypot(spot.x - x, spot.y - y);
-      if (distance < bestDistance) {
-        bestDistance = distance;
-        best = entity;
-      }
-    });
-    return best;
-  };
 
   /**
    * O nome do que está na sua mão.
@@ -341,6 +327,109 @@ export function createApp(
     }
   };
 
+  /** Uma linha miúda em cima de alguém: por que não foi, o que aprendeu. */
+  const note = (id: number, text: string): void => {
+    const spot = world.store(Transform).get(id);
+    if (spot) activeRenderer?.say({ text, tone: 'note', life: 3.2 }, spot.x, spot.y, id);
+  };
+
+  /** Um som do mundo, do lugar onde aconteceu. */
+  const soundAt = (kind: Miracle, x: number, y: number): void => {
+    const at = activeRenderer?.onScreen(x, y);
+    if (!at) return;
+    const away = Math.max(Math.abs(at.x), Math.abs(at.y));
+    sounds.miracle(kind, Math.max(0, 1 - away * 0.35), Math.max(-1, Math.min(1, at.x)) * 0.7);
+  };
+
+  const god = createGodHand({
+    world,
+    renderer: () => activeRenderer,
+    power: tool,
+    voiceWord: () => store.getState().voiceWord,
+    signal: (kind, id) => signal(kind, id),
+    note,
+    sound: soundAt,
+    onReshaped: () => {
+      miniature = activeRenderer?.miniature(MAP_WIDTH) ?? null;
+      store.getState().setMap(miniature);
+    },
+  });
+
+  /**
+   * MANDAR, e ver no que dá.
+   *
+   * O alvo pisca no chão quando alguém aceita; quem não aceita diz por quê, em
+   * cima da própria cabeça. Uma ordem que some sem nada acontecer parece defeito;
+   * "com sede demais para isso" é uma criatura — e é algo que você pode resolver.
+   */
+  const command = (who: readonly number[], errand: (id: number) => Errand | null): void => {
+    let went = 0;
+    let at: Errand | null = null;
+    for (const id of who) {
+      if (isEgg(world, id)) continue;
+      const what = errand(id);
+      if (!what) continue;
+      at = what;
+      // Espalha o destino: um grupo inteiro mirando o mesmo pixel vira um
+      // empilhamento, e eles se empurram sem chegar nunca.
+      const spread = who.length > 1 && what.item < 0 ? 16 + who.length * 2 : 0;
+      const angle = (went / Math.max(1, who.length)) * Math.PI * 2;
+      const why = reluctance(world, id, what.kind);
+      const reply = issueOrder(
+        world,
+        id,
+        what.kind,
+        what.x + Math.cos(angle) * spread,
+        what.y + Math.sin(angle) * spread,
+        what.item,
+      );
+      if (reply === 'accepted') {
+        went += 1;
+        speakUp(id, 'greet', 0.4);
+      } else {
+        note(id, reply === 'refused' && why ? RELUCTANCE_TEXT[why] : 'não tem como agora');
+        speakUp(id, 'sad', 0.4);
+      }
+    }
+    if (went > 0 && at) activeRenderer?.mark(at.x, at.y, 0xf5d010);
+  };
+
+  /** Quem recebe ordens: o grupo recém-escolhido, ou a companheira do painel. */
+  const underCommand = (): readonly number[] => {
+    const { selectedIds, selectedId } = store.getState();
+    if (selectedIds.length > 0) return selectedIds;
+    return selectedId === null ? [] : [selectedId];
+  };
+
+  /** A etiqueta da mão: só passa pelo React quando muda de texto. */
+  let hintSignature = '';
+  const pushHint = (): void => {
+    if (!activeRenderer) return;
+    const state = store.getState();
+    const first = underCommand()[0];
+    const hint = whatIf(world, activeRenderer.underHand(), {
+      tool: state.tool,
+      voiceWord: state.voiceWord,
+      selected: first !== undefined && !isEgg(world, first) ? first : null,
+      commanding: state.selectedIds.length > 0,
+    });
+    const signature = hint ? `${hint.text}|${hint.order ?? ''}|${hint.tone ?? ''}` : '';
+    if (signature === hintSignature) return;
+    hintSignature = signature;
+    state.setHint(hint);
+  };
+
+  /** As palavras que a sua voz sabe, com as que você já decifrou na língua delas. */
+  let paletteSignature = '';
+  const pushVoice = (): void => {
+    const words = voicePalette(world);
+    const signature = words.map((word) => word.native ?? '').join();
+    if (signature === paletteSignature && store.getState().voiceWords.length > 0) return;
+    paletteSignature = signature;
+    store.getState().setVoiceWords(words);
+  };
+  store.getState().setOrders(PANEL_ORDERS);
+
   /** Você dizendo o nome de uma coisa, com o balão em cima dela. */
   const pronounce = (word: number, x: number, y: number): void => {
     const text = WORD_TEXT[word];
@@ -394,7 +483,9 @@ export function createApp(
       puddles: weather.puddles,
       rainbow: weather.rainbow,
       darkness: cycle.darkness,
+      forces,
     });
+    god.tick(1 / 60);
 
     // Alguém achou o que estava escondido: uma estrela marca o lugar.
     if (world.hasResource(DiscoveryResource)) {
@@ -412,6 +503,7 @@ export function createApp(
     }
 
     frameCounter += 1;
+    if (frameCounter % HINT_INTERVAL_FRAMES === 0) pushHint();
     if (frameCounter >= STATS_INTERVAL_FRAMES) {
       frameCounter = 0;
       store.getState().setStats({
@@ -429,6 +521,7 @@ export function createApp(
       pushMap();
       pushAncestry();
       hearThePlace();
+      if (state.tool === POWER.voice) pushVoice();
     }
   };
 
@@ -728,6 +821,9 @@ export function createApp(
       onPetRemembered: (creatureId) => {
         rememberPetting(world, creatureId);
         signal('star', creatureId);
+        // Carinho logo depois de uma coisa diz "isso". É assim que se ensina.
+        const lesson = judge(world, creatureId, 1);
+        if (lesson) note(creatureId, `aprendeu: ${lesson.text} é bom`);
         // Derretida de carinho, ela está olhando para você — e é a única hora
         // em que "você" é uma palavra que ela pode aprender por associação:
         // a coisa nomeada está bem ali, encostada nela.
@@ -754,6 +850,8 @@ export function createApp(
       },
       onRough: (creatureId, speed, dirX, dirY) => {
         roughGesture(world, creatureId, speed, dirX, dirY);
+        const lesson = judge(world, creatureId, -1);
+        if (lesson) note(creatureId, `aprendeu: ${lesson.text} é ruim`);
         signal('anger', creatureId);
         speakUp(creatureId, 'afraid', 0.3);
         pushSelected();
@@ -872,44 +970,15 @@ export function createApp(
           pushSelected();
         }
       },
-      onOrder: (x, y, alvo) => {
-        const grupo = store.getState().selectedIds;
-        if (grupo.length === 0) return;
+      // O que há debaixo da mão decide a ordem: fruta é "coma aquilo", água é
+      // "beba ali", árvore é "sacuda", chão é "vá até lá". Um comando só — e a
+      // etiqueta da mão já disse qual seria.
+      onOrder: () => {
+        const who = underCommand();
+        if (who.length === 0) return;
         groupTimer = GROUP_SECONDS;
-
-        // O que há no ponto decide a ordem: fruta é "coma aquilo", água é
-        // "beba ali", o computador é "vá aprender", chão é "vá até lá". Um
-        // comando só, quatro significados — como num jogo de estratégia, e sem
-        // nenhum menu.
-        const fruta = orderedFruit(x, y, alvo.item);
-        const maquina =
-          alvo.scenery?.kind === 'computer' ? (scenery[alvo.scenery.index] ?? null) : null;
-        const naAgua = isWaterAt(terrain, x, y);
-        const kind = maquina
-          ? ORDER.learn
-          : fruta >= 0
-            ? ORDER.eat
-            : naAgua
-              ? ORDER.drink
-              : ORDER.move;
-
-        // Diante da tela, não em cima dela: quem estuda fica na casa da frente.
-        const destinoX = maquina ? maquina.x : x;
-        const destinoY = maquina ? maquina.y + 26 : y;
-
-        let obedeceram = 0;
-        for (const id of grupo) {
-          // Espalha o destino: um grupo inteiro mirando o mesmo pixel vira
-          // um empilhamento, e eles se empurram sem chegar nunca.
-          const spread = grupo.length > 1 ? 16 + grupo.length * 2 : 0;
-          const angle = (obedeceram / Math.max(1, grupo.length)) * Math.PI * 2;
-          const alvoX = destinoX + Math.cos(angle) * spread;
-          const alvoY = destinoY + Math.sin(angle) * spread;
-          const reply = issueOrder(world, id, kind, alvoX, alvoY, fruta);
-          if (reply === 'accepted') obedeceram += 1;
-          else if (reply === 'refused') signal('question', id);
-        }
-        if (obedeceram > 0) activeRenderer?.emit('star', destinoX, destinoY - 8);
+        const under = renderer.underHand();
+        command(who, (id) => errandAt(world, under, id));
       },
       onPokeWater: (x, y) => {
         if (tool() === TOOL.book) {
@@ -936,13 +1005,29 @@ export function createApp(
     // A ordem do cinto é a mesma do atlas de ícones — comida 0, bola 1,
     // esponja 2... —, então a ferramenta É o índice do desenho. A mão nua
     // (-1) continua sendo a mãozinha animada de sempre.
-    renderer.setToolIcon(() => (tool() === TOOL.hand ? -1 : tool()));
+    // Os poderes vêm depois dos ícones do cinto, na mesma folha.
+    renderer.setToolIcon(() => {
+      const held = tool();
+      if (isPower(held)) return ICON_COUNT + (held - TOOL_COUNT);
+      return held === TOOL.hand ? -1 : held;
+    });
+    renderer.setPowerTest(() => {
+      const held = tool();
+      return isPower(held) ? powerInfo(held) : null;
+    });
+    renderer.onPower(god.handle);
     // E só a mão nua machuca: esfregar com vontade não pode ser pancada.
     renderer.setRoughTest(() => tool() === TOOL.hand);
 
     void renderer.mount(container).then(() => {
       if (cancelled) return;
-      renderer.setTerrain(terrain, WATER, world.rng.seed, (x, y) => biomeAt(biomes, x, y));
+      renderer.setTerrain(
+        terrain,
+        WATER,
+        world.rng.seed,
+        (x, y) => biomeAt(biomes, x, y),
+        terrain.born,
+      );
       renderer.setScenery(scenery);
       renderer.setProps(props);
       // O jogo abre OLHANDO para o primeiro ovo. Sem isto ele nasce em algum
@@ -1084,6 +1169,10 @@ export function createApp(
       const right = guessWord(world, form, meaning);
       store.getState().setLanguage(readLanguage(world));
       return right;
+    },
+    order: (key) => {
+      const id = store.getState().selectedId;
+      if (id !== null) command([id], (who) => panelErrand(world, who, key as PanelOrder));
     },
   });
 

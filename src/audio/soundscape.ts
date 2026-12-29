@@ -38,10 +38,26 @@ export interface Throat {
   tone: number;
 }
 
+/** O barulho que o jardim faz quando você mexe nele. */
+export type Miracle =
+  | 'sun'
+  | 'bolt'
+  | 'wind'
+  | 'life'
+  | 'water'
+  | 'land'
+  | 'bless'
+  | 'dawn'
+  | 'dusk'
+  | 'voice'
+  | 'plea';
+
 export interface Soundscape {
   hear(scene: Scene): void;
   /** `volume` cai com a distância; `pan` é o lado da tela, −1..1. */
   speak(throat: Throat, feeling: VoiceFeeling, volume?: number, pan?: number, beats?: number): void;
+  /** Um poder seu, ou alguém te chamando. O volume já vem com a distância. */
+  miracle(kind: Miracle, volume?: number, pan?: number): void;
   setMuted(muted: boolean): void;
   dispose(): void;
 }
@@ -104,6 +120,7 @@ export function createSoundscape(): Soundscape {
   let scene: Scene | null = null;
   let timer = 0;
   let speaking = 0;
+  let hiss: AudioBuffer | null = null;
   let layers: { gain: GainNode; filter: BiquadFilterNode; source: AudioScheduledSourceNode }[] = [];
 
   /** Dois segundos de chiado: a matéria-prima do vento, da chuva e da água. */
@@ -154,6 +171,7 @@ export function createSoundscape(): Soundscape {
     limit.threshold.value = -18;
     master.connect(limit).connect(ctx.destination);
     const noise = noiseOf(ctx);
+    hiss = noise;
     layer(ctx, master, noise, 'bandpass', 500, 0.7); // vento
     layer(ctx, master, noise, 'highpass', 2600, 0.4); // folhas
     layer(ctx, master, noise, 'bandpass', 900, 1.6); // água
@@ -463,6 +481,127 @@ export function createSoundscape(): Soundscape {
     );
   };
 
+  /** Um sopro de ruído com começo, meio e fim: vento, terra, água, trovão. */
+  const rush = (
+    out: AudioNode,
+    at: number,
+    length: number,
+    volume: number,
+    type: BiquadFilterType,
+    from: number,
+    to: number,
+    q = 0.8,
+  ): void => {
+    if (!ctx || !hiss) return;
+    const source = ctx.createBufferSource();
+    source.buffer = hiss;
+    const filter = ctx.createBiquadFilter();
+    filter.type = type;
+    filter.Q.value = q;
+    filter.frequency.setValueAtTime(from, at);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(30, to), at + length);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(volume, at + Math.min(0.05, length * 0.2));
+    gain.gain.exponentialRampToValueAtTime(0.0008, at + length);
+    source.connect(filter).connect(gain).connect(out);
+    source.start(at, Math.random() * 2);
+    source.stop(at + length + 0.02);
+  };
+
+  /**
+   * OS SONS DOS SEUS PODERES.
+   *
+   * Feitos das mesmas duas coisas que o resto do jardim — um apito e um sopro —,
+   * para soarem do lugar e não de uma interface. O raio é o único que assusta, e
+   * é para assustar.
+   */
+  const miracle = (kind: Miracle, volume = 1, pan = 0): void => {
+    if (!ctx || !master || muted || document.hidden || volume < 0.02) return;
+    const t = ctx.currentTime + 0.01;
+    const out = ctx.createGain();
+    out.gain.value = volume;
+    const side = ctx.createStereoPanner();
+    side.pan.value = pan;
+    out.connect(side).connect(master);
+    const chord = (notes: readonly number[], gap: number, hold: number, loud: number): void =>
+      notes.forEach((hz, i) =>
+        pipe(
+          t + i * gap,
+          [
+            [0, hz],
+            [hold, hz * 1.003],
+          ],
+          loud,
+          0,
+          'sine',
+          out,
+        ),
+      );
+    switch (kind) {
+      case 'bolt':
+        rush(out, t, 0.16, 1.1, 'highpass', 3200, 900, 0.3);
+        rush(out, t + 0.03, 2.1, 1.5, 'lowpass', 900, 60, 0.5);
+        break;
+      case 'wind':
+        rush(out, t, 0.75, 0.34, 'bandpass', 420, 1100, 1.1);
+        break;
+      case 'water':
+        rush(out, t, 0.3, 0.3, 'bandpass', 700, 260, 1.4);
+        pipe(
+          t + 0.05,
+          [
+            [0, 300 + Math.random() * 160],
+            [0.09, 620],
+          ],
+          0.05,
+          0,
+          'sine',
+          out,
+        );
+        break;
+      case 'land':
+        rush(out, t, 0.26, 0.5, 'lowpass', 620, 150, 0.7);
+        break;
+      case 'life': {
+        const base = 620 + Math.random() * 380;
+        pipe(
+          t,
+          [
+            [0, base],
+            [0.1, base * 1.6],
+          ],
+          0.045,
+          0,
+          'triangle',
+          out,
+        );
+        break;
+      }
+      case 'sun':
+        chord([392, 494, 587], 0.07, 0.9, 0.035);
+        break;
+      case 'bless':
+        chord([523, 659, 784, 1046, 1318], 0.075, 1.1, 0.04);
+        break;
+      case 'dawn':
+        chord([294, 370, 440, 587], 0.14, 1.5, 0.045);
+        break;
+      case 'dusk':
+        chord([587, 466, 392, 294], 0.14, 1.5, 0.045);
+        break;
+      case 'voice':
+        // Grave, e de lugar nenhum: é a única coisa no jardim com esse tamanho.
+        chord([110, 165, 220], 0.02, 1.1, 0.1);
+        rush(out, t, 0.9, 0.12, 'bandpass', 240, 480, 1.5);
+        break;
+      case 'plea':
+        chord([880, 1174], 0.11, 0.28, 0.035);
+        break;
+    }
+    window.setTimeout(() => side.disconnect(), 3200);
+  };
+
   const onGesture = (): void => {
     wake();
     if (ctx?.state === 'suspended') void ctx.resume();
@@ -487,6 +626,7 @@ export function createSoundscape(): Soundscape {
       scene = next;
     },
     speak,
+    miracle,
     setMuted(next) {
       muted = next;
       if (ctx && master) master.gain.setTargetAtTime(muted ? 0 : MASTER, ctx.currentTime, 0.12);

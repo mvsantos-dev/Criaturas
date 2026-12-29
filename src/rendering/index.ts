@@ -7,6 +7,10 @@ export type {
   FrameInput,
   Miniature,
   ScenerySpot,
+  UnderHand,
+  PowerAim,
+  PowerPhase,
 } from './createRenderer';
 export type { GestureHandlers } from './gestures';
+export type { Burst, ForcesView } from './effects/powerFx';
 export type { FeedbackKind } from './textures/feedback';

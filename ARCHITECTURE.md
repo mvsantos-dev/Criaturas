@@ -447,6 +447,37 @@ Do lado do desenho, o retângulo de seleção é comparado em espaço **projetad
 na tela ele é alinhado aos eixos, mas no mundo isométrico seria um losango, e a
 varredura pegaria criaturas que o jogador não viu dentro da caixa.
 
+### A mão, quando ela é a de um deus
+
+O cinto é de madeira: coisas que uma pessoa carregaria. Os poderes são outra barra,
+de noite com fio de ouro, porque o papel é outro — ali você é amigo, aqui você é o
+tempo. Quatro regras valem para os dez (`core/powers.ts`):
+
+- **O poder mexe no MUNDO, não na criatura.** A chuva molha o chão, enche a poça,
+  apaga o fogo e, por acaso, mata a sede de quem está embaixo. `world/forces.ts`
+  guarda nuvens, fachos, fogos e rajadas; `world/earthworks.ts` cava e aterra.
+  Nenhum dos dois sabe o que é uma criatura.
+- **Quem dá sentido é quem viu.** `simulation/faith.ts`: cada uma tem o seu espanto,
+  e ele cresce com milagres DIFERENTES. Cinco chuvas são o clima; chuva, raio, lago,
+  flor e voz são alguém. Sem ver nada, ela esquece.
+- **Deus não é controle remoto.** Ordem passa por `reluctance`, e a recusa volta com
+  o motivo escrito em cima da cabeça dela. Amor e espanto somam na obediência: há
+  dois jeitos de ser atendido, e o jardim fica diferente em cada um.
+- **A voz só alcança quem entende.** Ou ela aprendeu a sua palavra, ou você decifrou
+  a dela. O caderno da língua deixou de ser coleção: cada palavra é um comando.
+
+O carinho e a pancada também ENSINAM (`simulation/training.ts`): caem na mesma conta
+de `Habits` que a vida enche. Vale para o que ela estiver fazendo na hora, inclusive
+o que você não queria elogiar.
+
+A etiqueta que acompanha a mão, o clique e o painel perguntam à mesma função
+(`app/errands.ts`) o que aquilo quer dizer. Se cada um decidisse por si, a etiqueta
+mentiria.
+
+Repintar a ilha inteira custa meio segundo. Cavar repinta só a caixa em volta do
+buraco, e um teste exige que o remendo seja idêntico, pixel por pixel, ao chão de
+quem já nasceu com o lago ali.
+
 ### A linguagem, e por que ela não é enfeite
 
 Uma criatura que aprende a dizer "água" não ganhou um adorno de ficha: ganhou

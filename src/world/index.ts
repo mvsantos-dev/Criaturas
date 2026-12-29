@@ -44,6 +44,7 @@ export {
   PROP,
   PropsResource,
   generateProps,
+  sproutProp,
   propSystem,
   isTallProp,
   swayPropsNear,
@@ -80,3 +81,22 @@ export { createWorld } from './createWorld';
 export type { WorldOptions } from './createWorld';
 export { BiomeResource, generateBiomes, biomeAt, warmthAt, biomeIn, warmthIn } from './biomes';
 export type { BiomeMap } from './biomes';
+export {
+  ForcesResource,
+  createForces,
+  forcesSystem,
+  conjure,
+  letGo,
+  blow,
+  strike,
+  ignite,
+  glimmer,
+  turnSky,
+  CLOUD_REACH,
+  BEAM_REACH,
+  GUST_REACH,
+  FIRE_REACH,
+} from './forces';
+export type { Forces, Cloud, Beam, Fire, Gust, Strike, Glimmer, StruckKind } from './forces';
+export { reshape } from './earthworks';
+export type { Reshaped } from './earthworks';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BIOME } from '@core';
 import type { Raster } from '../creature/pose';
-import { GROUND_PIXEL, WATER_FRAMES, paintGround } from './paintGround';
+import { GROUND_PIXEL, WATER_FRAMES, createGroundPainter, paintGround } from './paintGround';
 
 /** Um mundinho com um lago redondo no meio, neve de um lado e campo do outro. */
 const plan = {
@@ -55,5 +55,39 @@ describe('o chão pintado', () => {
     expect(art.water).toHaveLength(WATER_FRAMES);
     const again = paintGround(plan);
     expect(Buffer.from(again.base.data).equals(Buffer.from(art.base.data))).toBe(true);
+  });
+
+  it('cavar repinta só a vizinhança, e fica igual a ter nascido cavado', () => {
+    let pond = 0;
+    const digging = {
+      ...plan,
+      isWater: (x: number, y: number) =>
+        plan.isWater(x, y) || (pond > 0 && Math.hypot(x - 90, y - 110) < pond),
+      wasWater: plan.isWater,
+    };
+    const painter = createGroundPainter(digging);
+    const before = Buffer.from(painter.art.base.data);
+    const after = Buffer.from(painter.art.base.data.buffer);
+    pond = 30;
+    const area = painter.repaint({ x1: 60, y1: 80, x2: 120, y2: 140 });
+    const now = painter.art.base;
+    expect(alphaAt(now, 90, 110)).toBe(0);
+
+    // Fora do retângulo devolvido nenhum pixel mudou.
+    let strays = 0;
+    for (let y = 0; y < now.height; y++) {
+      for (let x = 0; x < now.width; x++) {
+        const inside =
+          x >= area.x && x < area.x + area.width && y >= area.y && y < area.y + area.height;
+        const i = (y * now.width + x) * 4;
+        if (!inside && before.readUInt32LE(i) !== after.readUInt32LE(i)) {
+          strays += 1;
+        }
+      }
+    }
+    expect(strays).toBe(0);
+    // E o remendo não tem emenda: é o mesmo chão de quem já abriu com o lago ali.
+    const whole = createGroundPainter(digging).art.base;
+    expect(Buffer.from(now.data).equals(Buffer.from(whole.data))).toBe(true);
   });
 });

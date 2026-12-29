@@ -264,7 +264,8 @@ function react(
       emotions.fear = Math.max(emotions.fear, Math.min(WARNED, emotions.fear + 0.2));
       memory.record(subjects.place(from.x, from.y), -0.5, 0.2);
       mind.surprise = Math.max(mind.surprise, 1.2);
-      mind.commitment = 0;
+      // Quem já está correndo não para para pensar porque alguém gritou.
+      if (mind.intent !== 'flee') mind.commitment = 0;
       break;
     case MEANING.food:
     case MEANING.player:
@@ -386,8 +387,13 @@ export const tongueSystem: System = {
 
       const chatting = mind.intent === 'socialize' || mind.intent === 'share';
       const answering = tongue.reply >= 0;
-      const words = answering ? [tongue.reply] : topicOf(world, self, here, chatting);
+      const words = !answering
+        ? topicOf(world, self, here, chatting)
+        : tongue.also === undefined
+          ? [tongue.reply]
+          : [tongue.reply, tongue.also];
       tongue.reply = -1;
+      delete tongue.also;
       tongue.next = chatting ? rng.range(CHAT_MIN, CHAT_MAX) : rng.range(QUIET_MIN, QUIET_MAX);
       if (words.length === 0) return;
 

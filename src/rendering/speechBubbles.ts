@@ -23,7 +23,9 @@ export type SpeechTone =
   /** Uma criatura falando COM VOCÊ: tem moldura dourada, para ser notada. */
   | 'plea'
   /** Você falando. Sem rabicho: a voz vem de cima. */
-  | 'god';
+  | 'god'
+  /** Não é fala: é o jogo contando, em letra miúda, por que ela não foi. */
+  | 'note';
 
 export interface Speech {
   text: string;
@@ -37,6 +39,8 @@ export interface Speech {
 interface Bubble {
   view: Container;
   speaker: number;
+  /** Recado e fala da mesma criatura convivem: um não apaga o outro. */
+  note: boolean;
   x: number;
   y: number;
   text: string;
@@ -60,6 +64,7 @@ const COLORS: Record<SpeechTone, { edge: number; fill: number; ink: number; soft
   creature: { edge: 0x241a12, fill: 0xfdf6dc, ink: 0x3a2c1e, soft: 0x8a6f4e },
   plea: { edge: 0x9a5b12, fill: 0xfff1b8, ink: 0x4a2c08, soft: 0x9a6a20 },
   god: { edge: 0x2b3a63, fill: 0xeaf2ff, ink: 0x24325c, soft: 0x5a6b9c },
+  note: { edge: 0x2a1d15, fill: 0x3d2b20, ink: 0xfff3d8, soft: 0xd8c4a0 },
 };
 
 export class SpeechBubbles {
@@ -75,9 +80,10 @@ export class SpeechBubbles {
    * mesma cabeça são o desenho de um jogo travado.
    */
   say(speaker: number, x: number, y: number, speech: Speech): boolean {
+    const note = speech.tone === 'note';
     const mine =
       speaker >= 0
-        ? this.alive.find((b) => b.speaker === speaker)
+        ? this.alive.find((b) => b.speaker === speaker && b.note === note)
         : this.alive.find((b) => b.speaker < 0 && Math.hypot(b.x - x, b.y - y) < 24);
     if (mine && mine.text === speech.text) {
       mine.life = Math.max(mine.life, mine.age + 2);
@@ -86,7 +92,7 @@ export class SpeechBubbles {
     if (mine) this.drop(mine);
     // Lotado: quem PEDE alguma coisa a você passa na frente de quem conversa.
     if (this.alive.length >= CROWD) {
-      if (speech.tone !== 'plea' && speech.tone !== 'god') return false;
+      if (!speech.tone || speech.tone === 'creature') return false;
       this.drop(this.alive[0]!);
     }
 
@@ -95,6 +101,7 @@ export class SpeechBubbles {
     this.alive.push({
       view,
       speaker,
+      note,
       x,
       y,
       text: speech.text,
@@ -115,6 +122,8 @@ export class SpeechBubbles {
     dt: number,
     zoom: number,
     locate: (speaker: number) => { x: number; y: number } | null,
+    /** A plaquinha do nome, que fica por cima de tudo: ninguém fala atrás dela. */
+    plate: { x: number; y: number; width: number; height: number } | null = null,
   ): void {
     // De muito longe o balão encolhe um pouco: em tamanho cheio ele cobriria o
     // bando inteiro que está falando.
@@ -139,6 +148,14 @@ export class SpeechBubbles {
     for (let i = 0; i < this.alive.length; i++) {
       const bubble = this.alive[i]!;
       let wanted = 0;
+      if (
+        plate &&
+        Math.abs(plate.x - bubble.x) < plate.width / 2 + (bubble.width / 2) * scale &&
+        bubble.y > plate.y - plate.height &&
+        bubble.y - bubble.height * scale < plate.y
+      ) {
+        wanted = bubble.y - (plate.y - plate.height);
+      }
       for (let tries = 0; tries < 4; tries++) {
         const clash = this.alive.find(
           (other, j) =>
@@ -194,14 +211,17 @@ function draw(speech: Speech): { view: Container; width: number; height: number 
     label.anchor.set(0.5, 0);
     return label;
   };
-  const main = line(speech.text, 14, color.ink, 'bold');
+  const main =
+    tone === 'note'
+      ? line(speech.text, 11, color.ink, 'normal')
+      : line(speech.text, 14, color.ink, 'bold');
   const under = speech.under ? line(speech.under, 10, color.soft, 'normal') : null;
 
   const inner = Math.max(main.width, under?.width ?? 0) + 14;
   const width = Math.ceil(inner / (DOT * 2)) * DOT * 2 + DOT * 2;
   const height =
     Math.ceil((main.height + (under ? under.height - 1 : 0) + 6) / DOT) * DOT + DOT * 2;
-  const tail = tone === 'god' ? 0 : DOT * 3;
+  const tail = tone === 'god' || tone === 'note' ? 0 : DOT * 3;
   const top = -height - tail;
   const left = -width / 2;
 

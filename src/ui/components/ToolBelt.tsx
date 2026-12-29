@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { TOOL, TOOL_COUNT, TOOL_HINTS, TOOL_NAMES } from '@core';
+import { TOOL, TOOL_COUNT, TOOL_HINTS, TOOL_NAMES, isPower } from '@core';
 import { useUiStore } from '../store/simulationStore';
 import beltUrl from '../../assets/ui/belt.png';
 
@@ -43,6 +43,8 @@ const STATE = { normal: 0, hover: 1, press: 2, off: 3 } as const;
 export function ToolBelt() {
   const tool = useUiStore((state) => state.tool);
   const setTool = useUiStore((state) => state.setTool);
+  const page = useUiStore((state) => state.page);
+  const setPage = useUiStore((state) => state.setPage);
   const [hover, setHover] = useState(-1);
 
   // Os números escolhem a ferramenta sem tirar a mão do mouse. Não é um menu:
@@ -55,6 +57,7 @@ export function ToolBelt() {
   // arrasta e manda.
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.key === 'Escape') {
         setTool(TOOL.hand);
         return;
@@ -91,16 +94,28 @@ export function ToolBelt() {
     );
   }
 
+  // Um poder na mão não é do cinto: quem o explica é a barra dele.
   return (
-    <div className="belt">
+    <div className={page === 'powers' ? 'belt belt--powers' : 'belt'}>
+      <button
+        type="button"
+        className="belt__page"
+        onClick={() => setPage(page === 'powers' ? 'tools' : 'powers')}
+      >
+        {page === 'powers' ? 'objetos' : 'poderes'}
+      </button>
       <div className="belt__grid">{slots}</div>
-      <div className="belt__name">{TOOL_NAMES[tool]}</div>
-      <div className="belt__hint">
-        {TOOL_HINTS[tool]}
-        {/* Com algo na mão, o jogo diz como largar. Sem isto, a única saída
-            era pegar outra ferramenta — e ficar com a esponja para sempre. */}
-        {tool !== TOOL.hand && <span className="belt__drop"> · esc larga</span>}
-      </div>
+      {!isPower(tool) && (
+        <>
+          <div className="belt__name">{TOOL_NAMES[tool]}</div>
+          <div className="belt__hint">
+            {TOOL_HINTS[tool]}
+            {/* Com algo na mão, o jogo diz como largar. Sem isto, a única saída
+                era pegar outra ferramenta — e ficar com a esponja para sempre. */}
+            {tool !== TOOL.hand && <span className="belt__drop"> · esc larga</span>}
+          </div>
+        </>
+      )}
     </div>
   );
 }

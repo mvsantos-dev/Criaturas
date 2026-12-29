@@ -4,6 +4,8 @@ import { Companion } from './components/Companion';
 import { Minimap } from './components/Minimap';
 import { HistoryBook } from './components/HistoryBook';
 import { ToolBelt } from './components/ToolBelt';
+import { PowerBar } from './components/PowerBar';
+import { HandHint } from './components/HandHint';
 import { SoundButton } from './components/SoundButton';
 import { TimeControl } from './components/TimeControl';
 import { Silence } from './components/Silence';
@@ -16,16 +18,17 @@ export interface AppProps {
 /**
  * A tela é do mundo.
  *
- * A interface fica nas bordas: o cinto com o que está na sua mão, o painel de
- * quem você escolheu para acompanhar, o mapa, o relógio e o livro. Nenhum botão
- * de ação sobre a criatura — alimentar, brincar e dar banho acontecem no jardim,
- * com a mão, em cima do bicho.
+ * A interface fica nas bordas: o cinto com o que está na sua mão, os seus poderes
+ * embaixo, o painel de quem você escolheu para acompanhar, o mapa, o relógio e o
+ * livro. Alimentar, brincar e dar banho continuam acontecendo no jardim, com a mão,
+ * em cima do bicho; o painel só tem as ordens que não apontam para nada.
  */
 export function App({ mountCanvas }: AppProps) {
   return (
     <div className="app">
       <SimulationCanvas mountCanvas={mountCanvas} />
       <ToolBelt />
+      <PowerBar />
       <CreatureCard />
       <Companion />
       <Minimap />
@@ -34,6 +37,7 @@ export function App({ mountCanvas }: AppProps) {
       <TimeControl />
       <SoundButton />
       <DebugPanel />
+      <HandHint />
     </div>
   );
 }

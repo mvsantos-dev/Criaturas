@@ -10,6 +10,7 @@ import {
   dropCarried,
   type Beat,
 } from '../routines';
+import { ORDER, orderOf } from '../orders';
 
 /**
  * Executa as rotinas — a camada que transforma ações soltas em história.
@@ -170,6 +171,13 @@ export const planSystem: System = {
       const needs = needsStore.get(self);
       const emotions = emotionsStore.get(self);
       if (!mind || !needs || !emotions) return;
+
+      // Com uma ordem sua para cumprir, a história dela espera — e a que estava
+      // no meio termina ali. Sem isto as duas puxavam o mesmo corpo.
+      if (orderOf(world, self) !== ORDER.none) {
+        if (plan.routine !== ROUTINE.none) abandon(world, self, plan);
+        return;
+      }
 
       const panicking =
         needs.hunger > PANIC_HUNGER ||

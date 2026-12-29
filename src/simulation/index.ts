@@ -28,7 +28,34 @@ export { confinementSystem } from './systems/confinementSystem';
 export { planSystem, Plan } from './systems/planSystem';
 export { socialSystem, DeathsResource } from './systems/socialSystem';
 export type { Death } from './systems/socialSystem';
-export { Order, ORDER, orderSystem, issueOrder, clearOrder } from './orders';
+export {
+  Order,
+  ORDER,
+  orderSystem,
+  issueOrder,
+  clearOrder,
+  orderOf,
+  reluctance,
+  willingness,
+  RELUCTANCE_TEXT,
+  ORDER_TEXT,
+} from './orders';
+export type { Reluctance } from './orders';
+export { Faith, faithOf, aweOf, behold, witness, wonderSystem, DEVOUT } from './faith';
+export {
+  bringLife,
+  shapeLand,
+  castBolt,
+  castSky,
+  bless,
+  speakFromAbove,
+  grasps,
+  congregation,
+  VOICE_WORDS,
+} from './powerActions';
+export type { BlessReply, Hearing } from './powerActions';
+export { judge, DEED_TEXT } from './training';
+export type { Lesson } from './training';
 export {
   eggSystem,
   warmEgg,

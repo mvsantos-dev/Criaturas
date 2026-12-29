@@ -619,6 +619,232 @@ body {
   text-align: center;
 }
 
+/* Só no celular: o cinto e os poderes dividem o mesmo canto. */
+.belt__page {
+  display: none;
+}
+
+/* --- OS PODERES -----------------------------------------------------------
+   Noite com fio de ouro. Se fosse papel, seria mais uma coisa do jogo; é outra
+   coisa: é você. */
+.powers {
+  --slot: clamp(38px, 5vmin, 68px);
+  --gold: #d9a441;
+  --night: #1c2140;
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  user-select: none;
+  /* A barra é estreita e a dica é larga: o vão dos lados ainda é jardim. */
+  pointer-events: none;
+}
+
+.powers__bar {
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+  background: var(--night);
+  box-shadow:
+    0 -3px 0 0 var(--gold),
+    0 3px 0 0 var(--gold),
+    -3px 0 0 0 var(--gold),
+    3px 0 0 0 var(--gold),
+    0 8px 22px rgba(10, 10, 30, 0.35);
+  pointer-events: auto;
+}
+
+.powers__slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--slot);
+  height: var(--slot);
+  padding: 0;
+  border: none;
+  background: #2b3260;
+  cursor: pointer;
+}
+
+.powers__slot:hover {
+  background: #3a4380;
+}
+
+.powers__slot:focus-visible,
+.voice__word:focus-visible,
+.orders__one:focus-visible {
+  outline: 2px solid #fff6e4;
+  outline-offset: 1px;
+}
+
+.powers__slot--on {
+  background: #4a5398;
+  box-shadow:
+    inset 0 0 0 2px var(--glow),
+    0 0 12px var(--glow);
+}
+
+.powers__slot img {
+  width: 78%;
+  height: 78%;
+  image-rendering: pixelated;
+}
+
+.powers__slot kbd {
+  position: absolute;
+  right: 2px;
+  bottom: 1px;
+  color: #c9cfee;
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.powers__tip {
+  max-width: min(520px, 80vw);
+  padding: 3px 10px 4px;
+  background: rgba(28, 33, 64, 0.88);
+  color: #dfe3f8;
+  font-size: clamp(12px, 1.35vmin, 16px);
+  text-align: center;
+}
+
+.powers__tip b {
+  color: #ffd98a;
+}
+
+.powers__tip span {
+  opacity: 0.65;
+}
+
+.voice {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  max-width: min(560px, 92vw);
+  pointer-events: auto;
+}
+
+.voice__word {
+  display: grid;
+  min-width: 62px;
+  min-height: 34px;
+  place-content: center;
+  padding: 3px 9px 4px;
+  border: none;
+  background: #eaf2ff;
+  color: #24325c;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.15;
+  box-shadow: 0 0 0 2px #2b3a63;
+  cursor: pointer;
+}
+
+.voice__word i {
+  color: #7a4f9e;
+  font-size: 12px;
+}
+
+.voice__word:hover {
+  background: #fff;
+}
+
+.voice__word--on {
+  background: #ffd98a;
+}
+
+/* --- A ETIQUETA DA MÃO ---------------------------------------------------- */
+.handhint {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 11;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  color: #fff3d8;
+  font-size: 13px;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+
+.handhint[data-show='yes'] {
+  opacity: 1;
+}
+
+.handhint__do,
+.handhint__order {
+  padding: 1px 8px 2px;
+  background: rgba(35, 24, 18, 0.8);
+}
+
+.handhint__do--harm {
+  background: rgba(140, 40, 24, 0.9);
+}
+
+.handhint__do--idle {
+  background: rgba(35, 24, 18, 0.55);
+  color: #e2d3b4;
+}
+
+.handhint__order {
+  background: rgba(63, 96, 38, 0.88);
+}
+
+/* Um mouse de seis pixels com o botão direito aceso. */
+.handhint__order i {
+  display: inline-block;
+  width: 9px;
+  height: 11px;
+  margin-right: 3px;
+  background: linear-gradient(#ffd98a, #ffd98a) right top / 4px 5px no-repeat #fff3d8;
+  vertical-align: -1px;
+}
+
+/* --- AS ORDENS ------------------------------------------------------------ */
+.orders {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.orders__one {
+  min-height: 28px;
+  padding: 2px 2px 3px;
+  border: none;
+  background: #e3ecd0;
+  color: var(--leaf-ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: 0 0 0 2px #b7cc94;
+  cursor: pointer;
+}
+
+.orders__one:hover {
+  background: #f3f9e6;
+}
+
+.orders__one--on {
+  background: var(--leaf-deep);
+  color: #fffdf5;
+}
+
+.chip--no {
+  background: #f0c3b2;
+}
+
 /* A maçaneta do livro: o único botão do jogo.
    Fica no canto, do tamanho de um dedo, e some do caminho — mas existe, porque
    um atalho de teclado que ninguém descobre é o mesmo que um livro que não
@@ -1222,6 +1448,91 @@ body {
 /* --- NO CELULAR -----------------------------------------------------------
    O painel vira uma faixa embaixo, com ela de um lado e o resto do outro; o
    cinto deita em cima dele. O jardim fica com a metade de cima inteira. */
+/* Numa janela baixa o retrato cede lugar ao que se lê. */
+@media (max-height: 940px) and (min-width: 641px) {
+  .portrait {
+    width: 162px;
+    height: 162px;
+  }
+}
+
+/* Entre o relógio e o mapa não cabem os dez: a barra sobe um degrau. */
+@media (max-width: 1180px) {
+  .powers {
+    bottom: calc(var(--mark) + var(--gear) + 44px);
+  }
+
+  .whisper {
+    bottom: calc(var(--mark) + var(--gear) + 116px);
+  }
+}
+
+@media (max-width: 860px) {
+  .belt__page {
+    display: block;
+    min-height: 34px;
+    padding: 4px 10px 5px;
+    border: none;
+    background: #1c2140;
+    color: #ffd98a;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    box-shadow: 0 0 0 2px #d9a441;
+    cursor: pointer;
+  }
+
+  .belt--powers .belt__grid,
+  .belt--powers .belt__name,
+  .belt--powers .belt__hint {
+    display: none;
+  }
+
+  .belt--powers .belt__page {
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: 0 0 0 2px var(--edge);
+  }
+
+  .powers {
+    display: none;
+  }
+
+  .whisper {
+    bottom: calc(var(--mark) + var(--gear) + 40px);
+  }
+
+  .powers--page {
+    display: flex;
+    left: 10px;
+    top: calc(56px + env(safe-area-inset-top, 0px));
+    bottom: auto;
+    transform: none;
+    flex-direction: row-reverse;
+    align-items: flex-start;
+  }
+
+  .powers__bar {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+  }
+
+  .powers__slot kbd {
+    display: none;
+  }
+
+  .powers__tip {
+    max-width: 46vw;
+    text-align: left;
+  }
+
+  .voice {
+    max-width: 52vw;
+    justify-content: flex-start;
+    order: -1;
+  }
+}
+
 @media (max-width: 640px) {
   .app {
     --panel: calc(100vw - 20px);

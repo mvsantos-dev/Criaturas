@@ -9,6 +9,8 @@ export const WATER = 1;
 /** Terreno em grade. Satisfaz `TileGrid` para o renderer desenhar as células. */
 export interface Terrain extends TileGrid {
   readonly cells: Uint8Array;
+  /** Como era antes de alguém cavar: as trilhas foram feitas por pés, naquele tempo. */
+  born?: Uint8Array;
 }
 
 /** Lagos num mundo 1000×1000. O raio é em células, então escalar a quantidade

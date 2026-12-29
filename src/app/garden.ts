@@ -6,6 +6,9 @@ import {
   ambientSystem,
   ballSystem,
   dayNightSystem,
+  forcesSystem,
+  ForcesResource,
+  createForces,
   itemSystem,
   plantGrowthSystem,
   plantSpreadSystem,
@@ -42,6 +45,7 @@ import {
   socialSystem,
   teachingSystem,
   tongueSystem,
+  wonderSystem,
   SpeechwaysResource,
   createSpeechways,
   DictionaryResource,
@@ -112,6 +116,7 @@ export function createGarden(seed: number): Garden {
   world.setResource(SpeechResource, []);
   world.setResource(SpeechwaysResource, createSpeechways());
   world.setResource(DictionaryResource, createDictionary());
+  world.setResource(ForcesResource, createForces());
   world.setResource(ChronicleResource, createChronicle());
   // O historiador: olha o jardim de tempos em tempos e repara no que ninguém
   // anunciou — um grupo que se formou, um recorde, um costume.
@@ -132,6 +137,8 @@ export function createGarden(seed: number): Garden {
     .add(eggSystem)
     .add(emotionSystem)
     .add(handReactionSystem)
+    // Os milagres são sentidos ANTES de decidir: quem viu o fogo já corre.
+    .add(wonderSystem)
     .add(carrySystem)
     .add(fearLearningSystem)
     .add(observationSystem)
@@ -162,6 +169,7 @@ export function createGarden(seed: number): Garden {
     .add(ballSystem)
     .add(searchSystem)
     .add(weatherSystem)
+    .add(forcesSystem)
     .add(dayNightSystem)
     .add(ambientSystem)
     .add(propSystem)

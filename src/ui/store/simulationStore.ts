@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { TOOL, type Look } from '@core';
+import { MEANING, TOOL, isPower, type Look } from '@core';
 import type { ScoredOption } from '@ai';
 import type { ChronicleEntry, CreatureSnapshot, Grave, LineageRecord } from '@simulation';
 
@@ -89,6 +89,28 @@ export interface Language {
   yourName: string | null;
 }
 
+/** A etiqueta que acompanha a mão: o que este clique faria. */
+export interface HandHint {
+  text: string;
+  /** O que o botão direito mandaria quem está escolhida fazer. */
+  order?: string;
+  tone?: 'harm' | 'idle';
+}
+
+/** Uma palavra da sua voz: em português, e na língua delas se você já a decifrou. */
+export interface VoiceWord {
+  meaning: number;
+  text: string;
+  native: string | null;
+}
+
+/** As ordens que se dão pelo painel, sem apontar para nada. */
+export interface OrderButton {
+  key: string;
+  text: string;
+  kind: number;
+}
+
 /**
  * O QUE A INTERFACE PODE PEDIR AO JARDIM.
  *
@@ -110,6 +132,8 @@ export interface GardenActions {
   forgetGarden(id: string): void;
   /** Arrisca o que uma palavra delas quer dizer. */
   guessWord(form: string, meaning: number): boolean;
+  /** Mandar quem está no painel. A resposta aparece em cima dela. */
+  order(key: string): void;
 }
 
 const NOBODY: GardenActions = {
@@ -125,6 +149,7 @@ const NOBODY: GardenActions = {
   plantGarden: () => {},
   forgetGarden: () => {},
   guessWord: () => false,
+  order: () => {},
 };
 
 interface UiState {
@@ -151,6 +176,13 @@ interface UiState {
    * mundo — e por isso mora aqui, onde o cinto escreve e o jogo lê.
    */
   tool: number;
+  /** A última ferramenta e o último poder pedem páginas diferentes no celular. */
+  page: 'tools' | 'powers';
+  /** O que a sua voz diz quando você fala. */
+  voiceWord: number;
+  voiceWords: readonly VoiceWord[];
+  hint: HandHint | null;
+  orders: readonly OrderButton[];
   /**
    * O painel de dentro da cabeça dela, ligado ou desligado.
    *
@@ -199,6 +231,11 @@ interface UiState {
   setSelected: (snapshot: CreatureSnapshot | null) => void;
   setChronicle: (recent: ChronicleEntry[], book: ChronicleEntry[]) => void;
   setTool: (tool: number) => void;
+  setPage: (page: 'tools' | 'powers') => void;
+  setVoiceWord: (meaning: number) => void;
+  setVoiceWords: (words: readonly VoiceWord[]) => void;
+  setHint: (hint: HandHint | null) => void;
+  setOrders: (orders: readonly OrderButton[]) => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -213,6 +250,11 @@ export const useUiStore = create<UiState>((set) => ({
   book: [],
   // A mão aberta é o começo: pegar as coisas é o gesto mais antigo do jogo.
   tool: TOOL.hand,
+  page: 'tools',
+  voiceWord: MEANING.look,
+  voiceWords: [],
+  hint: null,
+  orders: [],
   debug: false,
   thinking: null,
   bookOpen: false,
@@ -247,5 +289,14 @@ export const useUiStore = create<UiState>((set) => ({
   setFollowId: (id) => set({ followId: id }),
   setSelected: (snapshot) => set({ selected: snapshot }),
   setChronicle: (recent, book) => set({ recent, book }),
-  setTool: (tool) => set({ tool }),
+  setTool: (tool) =>
+    set((state) => ({
+      tool,
+      page: isPower(tool) ? 'powers' : tool === TOOL.hand ? state.page : 'tools',
+    })),
+  setPage: (page) => set({ page }),
+  setVoiceWord: (voiceWord) => set({ voiceWord }),
+  setVoiceWords: (voiceWords) => set({ voiceWords }),
+  setHint: (hint) => set({ hint }),
+  setOrders: (orders) => set({ orders }),
 }));

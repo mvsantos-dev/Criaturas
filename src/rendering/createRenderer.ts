@@ -31,14 +31,20 @@ import { SpeechBubbles, type Speech } from './speechBubbles';
 import { PRIORITY, PROP_IN_THE_WORLD, clipFps, type CreatureSignals } from './anim/states';
 import { loadTerrainArt } from './textures/terrainSheet';
 import { makeDustTexture, makeResourceTextures, makeSceneryTextures } from './textures/world';
-import { GROUND_PIXEL, paintGround } from './ground/paintGround';
+import {
+  GROUND_PIXEL,
+  createGroundPainter,
+  type GroundPainter,
+  type GroundPatch,
+} from './ground/paintGround';
+import { PowerFx, type Burst, type ForcesView } from './effects/powerFx';
 import { paintCloud, paintSkyBands } from './ground/paintSky';
 import { FLORA_PIXEL, paintBushes, paintRocks, paintTrees } from './flora/paintFlora';
 import { paintAir, paintDetails } from './flora/paintDetails';
 import { paintGrave } from './flora/paintGrave';
 import { footOf, rasterTexture } from './pixel/rasterTexture';
 import type { Raster } from './creature/pose';
-import { loadBallTextures, loadIconTextures } from './textures/toolIcons';
+import { loadBallTextures, loadIconTextures, makePowerTextures } from './textures/toolIcons';
 import { makeFeedbackTextures, type FeedbackKind } from './textures/feedback';
 import { makeHandTextures, type HandState } from './textures/hand';
 import { makeAmbientTextures, makeRainTextures } from './textures/ambient';
@@ -71,7 +77,26 @@ export interface FrameInput {
   rainbow: number;
   /** 0 = dia pleno, 1 = noite fechada. */
   darkness: number;
+  /** O que você soltou no jardim e ainda está lá. */
+  forces: ForcesView;
 }
+
+/** O que está debaixo da mão, do jeito que se vê na tela. */
+export interface UnderHand {
+  kind:
+    'nothing' | 'creature' | 'item' | 'tree' | 'rock' | 'bush' | 'computer' | 'water' | 'ground';
+  /** A criatura, o objeto, ou o índice da peça de cenário; -1 no chão. */
+  id: number;
+  x: number;
+  y: number;
+}
+
+/** Como a mão se comporta com um PODER nela. */
+export interface PowerAim {
+  radius: number;
+  color: number;
+}
+export type PowerPhase = 'down' | 'move' | 'up';
 
 /** O mínimo que o renderer precisa saber sobre um bichinho de ambiente. */
 export interface AmbientView {
@@ -95,7 +120,30 @@ export interface Renderer {
     waterValue: number,
     seed: number,
     biomeAt?: (x: number, y: number) => number,
+    /** As células de antes de alguém cavar, se alguém cavou. */
+    born?: Uint8Array,
   ): void;
+  /** A terra mudou aqui: repinta só este pedaço. */
+  repaintGround(patch: GroundPatch): void;
+  /** Passa a limpo o que nasceu e o que sumiu do chão, sem refazer o resto. */
+  syncProps(props: readonly PropView[]): void;
+  /** O que está debaixo da mão agora. */
+  underHand(): UnderHand;
+  /** Quem responde se há um PODER na mão, e o alcance dele. */
+  setPowerTest(test: () => PowerAim | null): void;
+  /**
+   * O gesto de um poder, cru: apertou, mexeu, soltou.
+   *
+   * Não passa pelo reconhecedor de gestos de propósito: lá, arrastar é carregar,
+   * segurar é erguer e tocar é escolher. Com a chuva na mão, tudo isso é chover.
+   */
+  onPower(callback: (phase: PowerPhase, x: number, y: number, target: UnderHand) => void): void;
+  /** Um punhado de partículas: brotou, cavou, fumegou. */
+  burst(kind: Burst, x: number, y: number): void;
+  /** Uma onda no chão a partir dali: a sua voz. */
+  wave(x: number, y: number, reach: number, color: number): void;
+  /** "É ali": o alvo de uma ordem. */
+  mark(x: number, y: number, color: number): void;
   /** O jardim visto de cima, em miniatura — para o mapa da interface. */
   miniature(width: number): Miniature | null;
   /** Empurra a câmera enquanto valer (−1..1 em cada eixo da TELA). */
@@ -230,6 +278,8 @@ const SELECTION_COLOR = 0x9be0b4;
 const SHADOW_RADIUS = 0.44;
 const RING_RADIUS = 0.95;
 const SHADOW_COLOR = 0x101408;
+/** A cor de uma árvore em chamas. */
+const CHARRED = 0x8a5f48;
 const PIXEL_SCALE = 0.8;
 /** Coisinhas no ar ao mesmo tempo, na vista inteira. */
 const AIR_COUNT = 64;
@@ -639,6 +689,19 @@ export function createRenderer(options: RendererOptions): Renderer {
   let canHurt: () => boolean = () => true;
   /** Qual ícone está na mão do jogador (-1 = a mão nua). */
   let toolIcon: () => number = () => -1;
+  /** Há um poder na mão? */
+  let powerAim: () => PowerAim | null = () => null;
+  /** Há um poder em uso agora. A câmera espera: não se cava um lago num chão que foge. */
+  let casting = false;
+  let powerCb: ((phase: PowerPhase, x: number, y: number, target: UnderHand) => void) | null = null;
+  let fx: PowerFx | null = null;
+  let powerG: Graphics | null = null;
+  let groundPainter: GroundPainter | null = null;
+  let groundTextures: { bed: Texture; land: Texture } | null = null;
+  /** Quadros de água repintados que ainda não foram para a placa de vídeo. */
+  const staleWater = new Set<number>();
+  /** O desenho de cada detalhe do chão, para tirar um sem refazer dois mil. */
+  const propSprites = new Map<PropView, Sprite>();
   /** Os quinze ícones desenhados à mão, para o cursor dentro do mundo. */
   let iconTextures: Texture[] | null = null;
   let dustTexture: Texture | null = null;
@@ -1094,6 +1157,16 @@ export function createRenderer(options: RendererOptions): Renderer {
     drift.sprite.texture = Texture.EMPTY;
   }
 
+  /** Até que altura vai o que está plantado naquela casa. É onde o fogo sobe. */
+  function heightAt(col: number, row: number): number {
+    if (col < 0) return 0;
+    for (let i = 0; i < sceneryList.length; i++) {
+      const piece = sceneryList[i]!;
+      if (piece.col === col && piece.row === row) return sceneryEntries[i]?.up ?? 0;
+    }
+    return 0;
+  }
+
   /** A casa está livre para receber a peça que está sendo arrastada? */
   function tileAcceptsDrop(col: number, row: number, ignoreIndex: number): boolean {
     if (col < 0 || row < 0 || col >= tileCols(options.worldWidth)) return false;
@@ -1114,6 +1187,62 @@ export function createRenderer(options: RendererOptions): Renderer {
       if (sceneryList[i]!.col === col && sceneryList[i]!.row === row) return false;
     }
     return true;
+  }
+
+  /** O que a mão está apontando. A mesma ordem dos gestos: quem está na frente ganha. */
+  function whatIsAt(x: number, y: number): UnderHand {
+    const creature = pickCreature(x, y);
+    if (creature !== null) return { kind: 'creature', id: creature, x, y };
+    const item = pickItem(x, y);
+    if (item !== null) return { kind: 'item', id: item, x, y };
+    const piece = pickScenery(x, y);
+    if (piece) return { kind: piece.kind as UnderHand['kind'], id: piece.index, x, y };
+    if (x < 0 || y < 0 || x > options.worldWidth || y > options.worldHeight) {
+      return { kind: 'nothing', id: -1, x, y };
+    }
+    return { kind: waterProbe?.(x, y) ? 'water' : 'ground', id: -1, x, y };
+  }
+
+  /** Um detalhe do chão vira sprite. */
+  function placeProp(prop: PropView): void {
+    const variants = propArt[prop.kind];
+    if (!variants || variants.length === 0 || !groundPropLayer || !creatureLayer) return;
+    const frames = variants[prop.variant % variants.length]!;
+    const sprite = new Sprite(frames[0]!);
+    sprite.scale.set(propScale[prop.kind] ?? 1);
+    // O capim da folha é o do campo, verde-limão. Na mata e no brejo a luz é
+    // outra, e o mesmo desenho escurece junto com o chão.
+    if (prop.kind <= PROP_GRASS_LOW || prop.kind === PROP_REED) {
+      sprite.tint = GRASS_TINT[biomeOf(prop.x, prop.y)] ?? 0xffffff;
+    }
+    sprite.anchor.set(0.5, 0.9);
+    sprite.position.set(isoX(prop.x, prop.y), isoY(prop.x, prop.y));
+    if (frames.length > 1) {
+      windy.push({ sprite, frames, phase: prop.phase });
+    }
+    if (isTall(prop.kind)) {
+      // Vegetação alta divide camada com as criaturas: quem está mais
+      // abaixo na tela aparece na frente. É o que dá volume ao mundo.
+      sprite.zIndex = isoDepth(prop.x, prop.y);
+      creatureLayer.addChild(sprite);
+      tallProps.push({ sprite, view: prop });
+    } else {
+      groundPropLayer.addChild(sprite);
+    }
+    propSprites.set(prop, sprite);
+  }
+
+  /** O pedaço repintado vai do desenho para a tela de onde a textura lê. */
+  function blit(texture: Texture, image: Raster, x: number, y: number, w: number, h: number): void {
+    const canvas = texture.source.resource as HTMLCanvasElement;
+    const ctx = canvas.getContext('2d');
+    if (!ctx || w <= 0 || h <= 0) return;
+    const pixels = ctx.createImageData(w, h);
+    for (let row = 0; row < h; row++) {
+      const from = ((y + row) * image.width + x) * 4;
+      pixels.data.set(image.data.subarray(from, from + w * 4), row * w * 4);
+    }
+    ctx.putImageData(pixels, x, y);
   }
 
   /**
@@ -1180,6 +1309,12 @@ export function createRenderer(options: RendererOptions): Renderer {
 
     canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 
+    /** O dedo soltou, ou virou outra coisa: o poder em curso acaba aqui. */
+    const stopCasting = (x: number, y: number): void => {
+      casting = false;
+      powerCb?.('up', x, y, whatIsAt(x, y));
+    };
+
     /** Capturar o ponteiro pode falhar (o dedo já saiu, o navegador recusou).
      *  Isso não pode derrubar o resto do gesto. */
     const capture = (id: number): void => {
@@ -1223,6 +1358,7 @@ export function createRenderer(options: RendererOptions): Renderer {
           // Chegou o segundo dedo: o que o primeiro tinha começado é cancelado.
           // Sem isto, pinçar para dar zoom acabaria arremessando uma fruta.
           gestures?.cancel();
+          if (casting) stopCasting(handWorld.x, handWorld.y);
           handWorld.inside = false;
           startPinch();
           return;
@@ -1234,6 +1370,11 @@ export function createRenderer(options: RendererOptions): Renderer {
       handWorld.x = x;
       handWorld.y = y;
       handWorld.inside = true;
+      if (powerAim() && powerCb) {
+        casting = true;
+        powerCb('down', x, y, whatIsAt(x, y));
+        return;
+      }
       gestures?.pointerDown(x, y, event.timeStamp, event.button);
     });
 
@@ -1275,6 +1416,10 @@ export function createRenderer(options: RendererOptions): Renderer {
       handWorld.x = x;
       handWorld.y = y;
       handWorld.inside = true;
+      if (casting) {
+        powerCb?.('move', x, y, whatIsAt(x, y));
+        return;
+      }
       gestures?.pointerMove(x, y, event.timeStamp);
     });
 
@@ -1300,6 +1445,10 @@ export function createRenderer(options: RendererOptions): Renderer {
       }
 
       const { x, y } = toWorld(event);
+      if (casting) {
+        stopCasting(x, y);
+        return;
+      }
       gestures?.pointerUp(x, y, event.timeStamp, event.button);
     };
     canvas.addEventListener('pointerup', endPointer);
@@ -1307,6 +1456,8 @@ export function createRenderer(options: RendererOptions): Renderer {
 
     canvas.addEventListener('pointerleave', (event) => {
       if (event.pointerType === 'touch') return; // já tratado no pointerup
+      // Com o ponteiro capturado, sair da tela no meio de uma chuva não a solta.
+      if (casting) return;
       handWorld.inside = false;
       gestures?.pointerLeave();
     });
@@ -1428,7 +1579,7 @@ export function createRenderer(options: RendererOptions): Renderer {
       // desenhados à mão, os mesmos do cinto e do cursor. O que o jogador
       // segura e o que ele larga na grama têm de ser a mesma coisa.
       const icons = await loadIconTextures();
-      iconTextures = icons;
+      iconTextures = [...icons, ...makePowerTextures()];
       for (const [variant, icon] of Object.entries(ICON_FOR_VARIANT)) {
         const texture = icons[icon];
         if (texture) resourceTextures[Number(variant)] = texture;
@@ -1504,7 +1655,10 @@ export function createRenderer(options: RendererOptions): Renderer {
       ground.setFromMatrix(
         new Matrix(ISO_MATRIX.a, ISO_MATRIX.b, ISO_MATRIX.c, ISO_MATRIX.d, 0, 0),
       );
-      ground.addChild(sceneryShadows, ripplesG, puddles, tileCursor, shadows, selection);
+      // As manchas e os anéis dos poderes: chão também.
+      const powersG = new Graphics();
+      const airborne = new Container();
+      ground.addChild(sceneryShadows, ripplesG, puddles, powersG, tileCursor, shadows, selection);
 
       // O QUE FICA EM PÉ não é inclinado — só a POSIÇÃO é projetada. Uma
       // criatura girada 45 graus não é isométrica, é uma criatura tombada.
@@ -1524,6 +1678,7 @@ export function createRenderer(options: RendererOptions): Renderer {
         upright,
         ambient,
         particles,
+        airborne,
         rain,
         tint,
         glow,
@@ -1561,6 +1716,7 @@ export function createRenderer(options: RendererOptions): Renderer {
       weatherTint = tint;
       worldLayer = root;
       tileCursorG = tileCursor;
+      powerG = powersG;
       bedLayer = bed;
       landLayer = land;
       cloudLayer = cloudsLayer;
@@ -1575,6 +1731,7 @@ export function createRenderer(options: RendererOptions): Renderer {
       creatureLayer = creatures;
       particleLayer = particles;
       bubbles = new SpeechBubbles(voices);
+      fx = new PowerFx(powersG, airborne, glow);
 
       container.appendChild(instance.canvas);
       attachInput(instance.canvas);
@@ -1585,25 +1742,31 @@ export function createRenderer(options: RendererOptions): Renderer {
       waterValue: number,
       seed: number,
       biomeAt: (x: number, y: number) => number = () => BIOME.meadow,
+      born?: Uint8Array,
     ): void {
       if (!bedLayer || !landLayer) return;
       const { cols, rows, cellSize, cells } = grid;
-      const isWater = (x: number, y: number): boolean => {
-        const cx = Math.floor(x / cellSize);
-        const cy = Math.floor(y / cellSize);
-        return cx >= 0 && cy >= 0 && cx < cols && cy < rows && cells[cy * cols + cx] === waterValue;
-      };
+      const wetIn =
+        (map: Uint8Array) =>
+        (x: number, y: number): boolean => {
+          const cx = Math.floor(x / cellSize);
+          const cy = Math.floor(y / cellSize);
+          return cx >= 0 && cy >= 0 && cx < cols && cy < rows && map[cy * cols + cx] === waterValue;
+        };
+      const isWater = wetIn(cells);
       waterProbe = isWater;
       biomeOf = biomeAt;
 
-      const art = paintGround({
+      groundPainter = createGroundPainter({
         width: options.worldWidth,
         height: options.worldHeight,
         isWater,
+        wasWater: born ? wetIn(born) : undefined,
         biomeAt,
         seed,
         hub: { x: options.worldWidth / 2, y: options.worldHeight / 2 },
       });
+      const { art } = groundPainter;
       const lay = (layer: Container, texture: Texture): Sprite => {
         const sprite = new Sprite(texture);
         sprite.position.set(art.originX, art.originY);
@@ -1618,6 +1781,8 @@ export function createRenderer(options: RendererOptions): Renderer {
       const bedTexture = rasterTexture(art.bed);
       const landTexture = rasterTexture(art.base);
       waterFrames = art.water.map(rasterTexture);
+      groundTextures = { bed: bedTexture, land: landTexture };
+      staleWater.clear();
       lay(bedLayer, bedTexture);
       lay(landLayer, landTexture);
       foamSprite = lay(landLayer, waterFrames[0]!);
@@ -1632,6 +1797,55 @@ export function createRenderer(options: RendererOptions): Renderer {
         ctx?.drawImage(texture.source.resource as HTMLCanvasElement, 0, 0);
       }
       groundOrigin = { x: art.originX, y: art.originY };
+    },
+
+    repaintGround(patch: GroundPatch): void {
+      if (!groundPainter || !groundTextures) return;
+      const { x, y, width, height } = groundPainter.repaint(patch);
+      const { art } = groundPainter;
+      blit(groundTextures.bed, art.bed, x, y, width, height);
+      blit(groundTextures.land, art.base, x, y, width, height);
+      groundTextures.bed.source.update();
+      groundTextures.land.source.update();
+      // A água tem quatro quadros, e só um está na tela: os outros sobem para a
+      // placa de vídeo quando chegar a vez deles, em vez de os quatro agora.
+      art.water.forEach((frame, i) => {
+        blit(waterFrames[i]!, frame, x, y, width, height);
+        staleWater.add(i);
+      });
+      const map = groundCanvas?.getContext('2d');
+      if (map) {
+        map.clearRect(x, y, width, height);
+        for (const texture of [groundTextures.bed, groundTextures.land]) {
+          const canvas = texture.source.resource as HTMLCanvasElement;
+          map.drawImage(canvas, x, y, width, height, x, y, width, height);
+        }
+      }
+    },
+
+    underHand(): UnderHand {
+      if (!handWorld.inside) return { kind: 'nothing', id: -1, x: handWorld.x, y: handWorld.y };
+      return whatIsAt(handWorld.x, handWorld.y);
+    },
+
+    setPowerTest(test: () => PowerAim | null): void {
+      powerAim = test;
+    },
+
+    onPower(callback): void {
+      powerCb = callback;
+    },
+
+    burst(kind: Burst, x: number, y: number): void {
+      fx?.burst(kind, x, y);
+    },
+
+    wave(x: number, y: number, reach: number, color: number): void {
+      fx?.wave(x, y, reach, color);
+    },
+
+    mark(x: number, y: number, color: number): void {
+      fx?.mark(x, y, color);
     },
 
     miniature(width: number): Miniature | null {
@@ -1847,32 +2061,29 @@ export function createRenderer(options: RendererOptions): Renderer {
         if (windy[i]!.sprite.destroyed || !windy[i]!.sprite.parent) windy.splice(i, 1);
       }
 
-      for (const prop of props) {
-        const variants = propArt[prop.kind];
-        if (!variants || variants.length === 0) continue;
-        const frames = variants[prop.variant % variants.length]!;
-        const sprite = new Sprite(frames[0]!);
-        sprite.scale.set(propScale[prop.kind] ?? 1);
-        // O capim da folha é o do campo, verde-limão. Na mata e no brejo a luz é
-        // outra, e o mesmo desenho escurece junto com o chão.
-        if (prop.kind <= PROP_GRASS_LOW || prop.kind === PROP_REED) {
-          sprite.tint = GRASS_TINT[biomeOf(prop.x, prop.y)] ?? 0xffffff;
-        }
-        sprite.anchor.set(0.5, 0.9);
-        sprite.position.set(isoX(prop.x, prop.y), isoY(prop.x, prop.y));
-        if (frames.length > 1) {
-          windy.push({ sprite, frames, phase: prop.phase });
-        }
-        if (isTall(prop.kind)) {
-          // Vegetação alta divide camada com as criaturas: quem está mais
-          // abaixo na tela aparece na frente. É o que dá volume ao mundo.
-          sprite.zIndex = isoDepth(prop.x, prop.y);
-          creatureLayer.addChild(sprite);
-          tallProps.push({ sprite, view: prop });
-        } else {
-          groundPropLayer.addChild(sprite);
-        }
+      propSprites.clear();
+      for (const prop of props) placeProp(prop);
+    },
+
+    syncProps(props: readonly PropView[]): void {
+      if (!groundPropLayer || !creatureLayer || propArt.length === 0) return;
+      const alive = new Set(props);
+      const gone = new Set<Sprite>();
+      for (const [view, sprite] of propSprites) {
+        if (alive.has(view)) continue;
+        gone.add(sprite);
+        propSprites.delete(view);
       }
+      if (gone.size > 0) {
+        for (let i = windy.length - 1; i >= 0; i--) {
+          if (gone.has(windy[i]!.sprite)) windy.splice(i, 1);
+        }
+        for (let i = tallProps.length - 1; i >= 0; i--) {
+          if (gone.has(tallProps[i]!.sprite)) tallProps.splice(i, 1);
+        }
+        for (const sprite of gone) sprite.destroy();
+      }
+      for (const prop of props) if (!propSprites.has(prop)) placeProp(prop);
     },
 
     creaturesInBox,
@@ -2040,7 +2251,7 @@ export function createRenderer(options: RendererOptions): Renderer {
         cameraReady = true;
       }
 
-      if (input.followId !== null) {
+      if (input.followId !== null && !casting) {
         const buffer = input.creatures;
         for (let i = 0; i < buffer.count; i++) {
           if (buffer.id[i] === input.followId) {
@@ -2072,9 +2283,10 @@ export function createRenderer(options: RendererOptions): Renderer {
       }
 
       worldLayer.scale.set(camera.zoom);
+      const tremor = fx?.shake ?? 0;
       worldLayer.position.set(
-        screenWidth / 2 - camera.isoX * camera.zoom,
-        screenHeight / 2 - camera.isoY * camera.zoom,
+        screenWidth / 2 - camera.isoX * camera.zoom + Math.sin(elapsed * 71) * tremor,
+        screenHeight / 2 - camera.isoY * camera.zoom + Math.cos(elapsed * 83) * tremor,
       );
 
       // O PEDAÇO DE MUNDO QUE ESTÁ NA TELA, em coordenadas desta camada.
@@ -2111,8 +2323,9 @@ export function createRenderer(options: RendererOptions): Renderer {
 
       // A água: quatro quadros de brilho e espuma sobre o leito.
       if (foamSprite && waterFrames.length > 0) {
-        foamSprite.texture =
-          waterFrames[Math.floor((elapsed * 1000) / WATER_FRAME_MS) % waterFrames.length]!;
+        const frame = Math.floor((elapsed * 1000) / WATER_FRAME_MS) % waterFrames.length;
+        if (staleWater.delete(frame)) waterFrames[frame]!.source.update();
+        foamSprite.texture = waterFrames[frame]!;
       }
 
       // Recursos (plantas).
@@ -2648,7 +2861,7 @@ export function createRenderer(options: RendererOptions): Renderer {
       }
 
       // As falas, presas na cabeça de quem fala.
-      bubbles?.update(dt, camera.zoom, (speaker) => {
+      const head = (speaker: number): { x: number; y: number } | null => {
         const slot = creatureSlots.get(speaker);
         if (!slot || slot.seen !== frameId) return null;
         // A plaquinha do nome mora logo acima da cabeça de quem está selecionada:
@@ -2661,7 +2874,19 @@ export function createRenderer(options: RendererOptions): Renderer {
             slot.size * (chosen ? NAME_LIFT : HEAD_TOP) -
             (chosen ? NAMEPLATE / camera.zoom : 0),
         };
-      });
+      };
+      const named = input.selectedId === null ? null : head(input.selectedId);
+      bubbles?.update(
+        dt,
+        camera.zoom,
+        head,
+        named && {
+          x: named.x,
+          y: named.y + NAMEPLATE / camera.zoom,
+          width: 70 / camera.zoom,
+          height: NAMEPLATE / camera.zoom,
+        },
+      );
 
       // A tela do computador. Ela só acende quando alguém está aprendendo:
       // uma máquina que fica piscando sozinha no meio do mato é enfeite; uma
@@ -2954,6 +3179,24 @@ export function createRenderer(options: RendererOptions): Renderer {
       // Fica fora do bloco da chuva de propósito: antes a escuridão só era
       // desenhada quando havia textura de gota carregada, então um tropeço no
       // carregamento das gotas levava junto o dia e a noite do jogo.
+      // OS PODERES: o que está solto no jardim, e o anel do que está na sua mão.
+      if (fx && powerG) {
+        powerG.clear();
+        const aim = powerAim();
+        if (aim && handWorld.inside && aim.radius > 0) {
+          fx.aim(handWorld.x, handWorld.y, aim.radius, aim.color, elapsed);
+        }
+        fx.update(dt, elapsed, input.forces, heightAt);
+        for (let i = 0; i < sceneryEntries.length; i++) {
+          const piece = sceneryList[i];
+          if (!piece) continue;
+          const burning = input.forces.fires.some(
+            (fire) => fire.col === piece.col && fire.row === piece.row,
+          );
+          sceneryEntries[i]!.sprite.tint = burning ? CHARRED : 0xffffff;
+        }
+      }
+
       if (weatherTint) {
         weatherTint.clear();
         const nightAlpha = input.darkness * 0.78;
@@ -2964,6 +3207,12 @@ export function createRenderer(options: RendererOptions): Renderer {
           weatherTint
             .rect(viewLeft - 8, viewTop - 8, viewWidth + 16, viewHeight + 16)
             .fill({ color: NIGHT_COLOR, alpha: Math.min(0.84, nightAlpha + rainAlpha) });
+        }
+        const flash = fx?.flashOf(input.forces) ?? 0;
+        if (flash > 0.01) {
+          weatherTint
+            .rect(viewLeft - 8, viewTop - 8, viewWidth + 16, viewHeight + 16)
+            .fill({ color: 0xf4f8ff, alpha: flash });
         }
       }
 
@@ -3052,6 +3301,10 @@ export function createRenderer(options: RendererOptions): Renderer {
         puddleG = null;
         weatherTint = null;
         groundPropLayer = null;
+        fx = null;
+        powerG = null;
+        groundPainter = null;
+        groundTextures = null;
         rippleG = null;
         rainbowG = null;
         itemLayer = null;
