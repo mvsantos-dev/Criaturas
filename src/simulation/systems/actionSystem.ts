@@ -41,6 +41,8 @@ const FULL_LESSON = 0.7;
 const PLANT_MIN_BIOMASS = 0.4;
 const TOXIN_DAMAGE = 0.22;
 const INTERACT_COOLDOWN = 2.5;
+/** Com esta saúde a outra já está no chão, e ninguém bate em quem está no chão. */
+const MERCY = 0.3;
 /** Quanto dura mastigar uma fruta inteira, em segundos. */
 const CHEWING = 2.4;
 /**
@@ -214,6 +216,15 @@ export const actionSystem: System = {
             targetTransform.y - transform.y,
           );
           if (distance > attributes.size + 6) break;
+
+          // JÁ GANHOU. Quem está no chão não é mais ameaça, e a raiva acaba ali: briga
+          // entre elas machuca, assusta e fica na memória — mas não vira execução.
+          if (targetNeeds.health <= MERCY) {
+            emotions.anger = clamp01(emotions.anger - 0.6);
+            mind.actionCooldown = INTERACT_COOLDOWN * 4;
+            mind.commitment = 0;
+            break;
+          }
 
           targetNeeds.health = clamp01(targetNeeds.health - attributes.strength * 0.12);
           targetEmotions.fear = clamp01(targetEmotions.fear + 0.45);

@@ -1,7 +1,9 @@
 import { EGG_CRACK_AT, clamp01 } from '@core';
 import { Transform, type System, type World } from '@engine';
 import { Creature, Egg, Emotions, Identity, Lineage, Memory } from '@creatures';
+import { makeNoise } from '@world';
 import { chronicle } from '../chronicle';
+import { announceRare } from '../gifts';
 
 /**
  * NASCER.
@@ -38,6 +40,21 @@ const HATCH_AFFECTION = 0.45;
  */
 const CRACK_SECONDS = 3;
 
+/**
+ * UM CHUTE NA CASCA, de vez em quando — e cada vez mais.
+ *
+ * Tirado do relógio do próprio ovo, e não de um sorteio: não gasta a sorte do mundo.
+ */
+function kick(world: World, entity: number, step: number, progress: number): void {
+  if (progress < 0.45) return;
+  const pace = progress > EGG_CRACK_AT ? 1.6 : 6.5;
+  const egg = world.store(Egg).get(entity)!;
+  const beat = (egg.time + (entity % 7) * 0.9) % pace;
+  if (beat >= step) return;
+  const spot = world.store(Transform).get(entity);
+  if (spot) makeNoise(world, 'peck', spot.x, spot.y, 0.35 + progress * 0.4);
+}
+
 export const eggSystem: System = {
   name: 'egg',
   update(world, dt) {
@@ -47,9 +64,11 @@ export const eggSystem: System = {
     const hatched: number[] = [];
 
     eggs.forEach((egg, entity) => {
+      const before = egg.time;
       egg.warmth = Math.max(0, egg.warmth - COOL_PER_SECOND * dt);
       egg.time += dt * (1 + Math.min(1, egg.warmth) * WARM_BOOST);
       if (egg.time >= egg.duration) hatched.push(entity);
+      else kick(world, entity, egg.time - before, egg.time / egg.duration);
     });
 
     for (const entity of hatched) {
@@ -67,6 +86,8 @@ export const eggSystem: System = {
         primeiro ? `O primeiro ovo se abriu: ${name} saiu da casca` : `${name} saiu do ovo`,
         primeiro,
       );
+
+      announceRare(world, entity);
 
       // Quem foi chocado por você já começa gostando de você. É a primeira
       // memória da vida dela, e ela é sua.

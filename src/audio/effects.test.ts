@@ -24,6 +24,7 @@ const ALL: Record<Effect, true> = {
   burn: true,
   hug: true,
   key: true,
+  peck: true,
   robot: true,
   unlock: true,
   step: true,

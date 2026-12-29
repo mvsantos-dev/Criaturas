@@ -35,6 +35,8 @@ export type NoiseKind =
   | 'burn'
   // Entre elas
   | 'hug'
+  // Alguém batendo na casca
+  | 'peck'
   // O computador
   | 'key'
   | 'robot';

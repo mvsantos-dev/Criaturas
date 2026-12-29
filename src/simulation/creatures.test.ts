@@ -5,6 +5,7 @@ import { createUtilityBrain } from '@ai';
 import { Bio, Creature, Egg, Emotions, Memory, Mind, Needs, Personality } from '@creatures';
 import { createWorld, itemSystem, plantGrowthSystem, plantSpreadSystem, spawnFruit } from '@world';
 import { spawnCreatures } from './spawnCreatures';
+import { escapeTo } from './escape';
 import { foodIndexSystem } from './foodIndex';
 import { creatureIndexSystem } from './creatureIndex';
 import { emotionSystem } from './systems/emotionSystem';
@@ -216,6 +217,24 @@ describe('determinismo', () => {
   });
 });
 
+describe('briga', () => {
+  it('encurralada na borda, corre ao longo dela em vez de contra ela', () => {
+    for (const [x, y, wx, wy] of [
+      [2, 500, -138, 500],
+      [2, 2, -97, -97],
+      [1298, 1298, 1397, 1397],
+      [640, 3, 640, -137],
+    ] as const) {
+      const way = escapeTo(x, y, wx, wy, 1300, 1300);
+      expect(Math.min(way.x, way.y)).toBeGreaterThanOrEqual(0);
+      expect(Math.max(way.x, way.y)).toBeLessThanOrEqual(1300);
+      expect(Math.hypot(way.x - x, way.y - y), 'ficou no lugar').toBeGreaterThan(60);
+    }
+    // No meio do mundo, a fuga é a de sempre.
+    expect(escapeTo(600, 600, 740, 600, 1300, 1300)).toEqual({ x: 740, y: 600 });
+  });
+});
+
 describe('reprodução', () => {
   it('um casal fértil, alimentado e feliz, põe um ovo — e dele nasce alguém', () => {
     const world = makeWorld(21, 2);
@@ -255,13 +274,16 @@ describe('reprodução', () => {
     expect(world.store(Egg).size, 'não veio ovo nenhum').toBeGreaterThan(0);
     expect(world.store(Creature).size, 'nasceu direto, sem passar pelo ovo').toBe(2);
 
-    // Corre até a casca abrir, e para AÍ. Não é impaciência: neste mundo
-    // montado à mão o casal não vai atrás de comida, e passados uns noventa
-    // segundos parados eles morrem de fome — o teste passaria a medir a
-    // inanição em vez do nascimento.
+    // Corre até a casca abrir, e para AÍ. Neste mundo montado à mão o casal não vai
+    // atrás de comida, então quem espera aqui espera de barriga cheia: o teste mede o
+    // nascimento, e não a inanição.
     const scheduler = fullScheduler();
     let ticks = 0;
-    while (world.store(Egg).size > 0 && ticks < 20 * 90) {
+    while (world.store(Egg).size > 0 && ticks < 20 * 180) {
+      for (const id of ids) {
+        const needs = world.store(Needs).get(id);
+        if (needs) needs.hunger = needs.thirst = 0.1;
+      }
       scheduler.update(world, 1 / 20);
       ticks += 1;
     }

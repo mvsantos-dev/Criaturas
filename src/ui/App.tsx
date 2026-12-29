@@ -9,6 +9,7 @@ import { ToolBelt } from './components/ToolBelt';
 import { PowerBar } from './components/PowerBar';
 import { Pleas } from './components/Pleas';
 import { HandHint } from './components/HandHint';
+import { Nest } from './components/Nest';
 import { Moments } from './components/Moments';
 import { SpeechBox } from './components/SpeechBox';
 import { SoundButton } from './components/SoundButton';
@@ -47,6 +48,7 @@ export function App({ mountCanvas }: AppProps) {
       <SpeechBox />
       <Beginning />
       <Moments />
+      <Nest />
       <HandHint />
     </div>
   );

@@ -31,6 +31,7 @@ import {
   findNearestWater,
 } from '@world';
 import { solids } from '../solids';
+import { escapeTo } from '../escape';
 import { AT_DESK } from '../vocabulary';
 import { FoodIndexResource } from '../foodIndex';
 import { CreatureIndexResource } from '../creatureIndex';
@@ -639,6 +640,18 @@ export const decisionSystem: System = {
         } else {
           mind.targetX = decision.targetX;
           mind.targetY = decision.targetY;
+          if (mind.intent === 'flee') {
+            const way = escapeTo(
+              transform.x,
+              transform.y,
+              decision.targetX,
+              decision.targetY,
+              config.width,
+              config.height,
+            );
+            mind.targetX = way.x;
+            mind.targetY = way.y;
+          }
         }
       }
 

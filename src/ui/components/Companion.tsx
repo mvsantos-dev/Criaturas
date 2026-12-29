@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { BIOME_NAME, type Feel } from '@core';
+import { BIOME_NAME, RARE_FIRST, RARE_NAME, type Feel } from '@core';
 import {
   DEED_TEXT,
   KNOWS,
@@ -10,6 +10,8 @@ import {
 } from '@simulation';
 import { useUiStore } from '../store/simulationStore';
 import { LivePortrait, StillPortrait } from '../portrait/LivePortrait';
+import { Candle } from '../portrait/Candle';
+import { wait } from './Nest';
 import { FeelIcon, PixelIcon, type IconName } from './PixelIcon';
 
 /**
@@ -120,11 +122,7 @@ export function Companion() {
         {creature.voice.how === 'body' ? creature.voice.text : `“${creature.voice.text}”`}
       </p>
 
-      {egg && (
-        <div className="hatch" title="Segure a mão em cima dela para chocar mais rápido">
-          <div className="hatch__fill" style={{ width: `${Math.round(creature.egg * 100)}%` }} />
-        </div>
-      )}
+      {egg && <Waiting creature={creature} />}
 
       {creature.captive > 0 && (
         <p className="caged">
@@ -260,6 +258,27 @@ function Commands({ creature }: { creature: CreatureSnapshot }) {
       >
         falar com ela…
       </button>
+    </div>
+  );
+}
+
+/** Quem está na casca: o que se vê contra a luz, e quanto falta. */
+function Waiting({ creature }: { creature: CreatureSnapshot }) {
+  const brood = useUiStore((state) => state.broods.find((one) => one.id === creature.id));
+  if (!brood) return null;
+  return (
+    <div className="waiting">
+      <Candle look={brood.look} clarity={brood.clarity} progress={brood.progress} />
+      <div>
+        <p>{brood.hint}</p>
+        <div className="hatch" title="Quanto falta para sair da casca">
+          <div className="hatch__fill" style={{ width: `${Math.round(brood.progress * 100)}%` }} />
+        </div>
+        <p className="note">
+          <b>{wait(brood.left)}</b> ·{' '}
+          {brood.warmth > 0.15 ? 'quentinho com a sua mão' : 'com a mão em cima, vem antes'}
+        </p>
+      </div>
     </div>
   );
 }
@@ -424,6 +443,17 @@ function Body({ creature }: { creature: CreatureSnapshot }) {
       <p className="note">
         <b>Tem {creature.body}.</b>
       </p>
+      {creature.look.rare ? (
+        <p className="rare">
+          <b>{RARE_NAME[creature.look.rare]}</b> {RARE_FIRST[creature.look.rare]}
+        </p>
+      ) : (
+        creature.secret && (
+          <p className="note">
+            Carrega um segredo no sangue: não aparece nela, mas pode aparecer num filhote.
+          </p>
+        )
+      )}
       <h4>pelagem e clima</h4>
       <div className="coat">
         <span>pele nua</span>

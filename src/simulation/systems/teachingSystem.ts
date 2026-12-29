@@ -1,4 +1,4 @@
-import { KNOWN, WORD, WORD_COUNT, clamp01, subjects, type Lexicon } from '@core';
+import { RARE, KNOWN, WORD, WORD_COUNT, clamp01, subjects, type Lexicon } from '@core';
 import { Transform, defineComponent, defineResource, type System, type World } from '@engine';
 import { Bio, Creature, Emotions, Identity, Memory, Mind, Needs, Words } from '@creatures';
 import { type SceneryPiece } from '@world';
@@ -8,6 +8,7 @@ import { PlayerResource } from '../player';
 import { SpeechwaysResource } from '../speechways';
 import { isBaby } from '../age';
 import { moment } from '../moments';
+import { rarityOf } from '../rarity';
 import { wordText } from '../vocabulary';
 
 /**
@@ -260,7 +261,9 @@ export function teachWord(world: World, id: number, word: number, amount: number
 
   const bio = world.store(Bio).get(id);
   const focus = focusOf(emotions, bio ? isBaby(bio) : false);
-  const learned = lexicon.hear(word, amount * focus * familiarityOf(world, id, word));
+  // A quimera aprende por duas.
+  const heads = rarityOf(world, id) === RARE.chimera ? 1.7 : 1;
+  const learned = lexicon.hear(word, amount * focus * heads * familiarityOf(world, id, word));
   if (!learned) return false;
 
   // A palavra que acabou de entrar sai na hora pela boca. É o instante mais

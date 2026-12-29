@@ -1,5 +1,5 @@
 import { blend } from './color';
-import { ANCESTRAL_LOOK, COAT, CREST, EARS, PATTERN, TAIL, type Look } from './look';
+import { ANCESTRAL_LOOK, COAT, CREST, EARS, PATTERN, RARE, TAIL, type Look } from './look';
 import { FACES, type FaceId } from './faces';
 
 /**
@@ -82,6 +82,8 @@ interface Inks {
   bulb: number;
   wool: number;
   pupil: number;
+  /** A outra metade de quem é duas. */
+  other: number;
 }
 
 function inksOf(look: Look, stage: number): Inks {
@@ -94,6 +96,7 @@ function inksOf(look: Look, stage: number): Inks {
     cloth: look.cloth,
     bulb: look.bulb,
     wool: blend(skin, WHITE, 0.72),
+    other: blend(look.mark, look.bulb, 0.55),
     pupil: look.iris === ANCESTRAL_LOOK.iris ? DARK : blend(DARK, look.iris, 0.4),
   };
 }
@@ -379,6 +382,71 @@ function marked(look: Look, u: number, v: number): boolean {
   }
 }
 
+// --- AS RARAS -------------------------------------------------------------------
+
+const RAINBOW = [0xe8555f, 0xf2913d, 0xf5d04a, 0x74bf57, 0x4aa8dc, 0x5a6fd0, 0x9a62c8];
+/** Onde ficam as estrelas: na beira do rosto e no corpo, nunca em cima dos olhos. */
+const STARS = [
+  [1, 0],
+  [6, 0],
+  [10, 1],
+  [0, 3],
+  [5, 2],
+  [11, 4],
+  [1, 6],
+  [9, 6],
+  [6, 4],
+] as const;
+/** Por onde a brasa aparece, como rachadura em carvão. */
+const CRACKS = [
+  [2, 0],
+  [3, 0],
+  [8, 0],
+  [0, 2],
+  [11, 2],
+  [0, 3],
+  [11, 1],
+  [1, 5],
+  [10, 6],
+  [2, 6],
+  [9, 6],
+  [5, 0],
+] as const;
+
+const has = (spots: ReadonlyArray<readonly [number, number]>, u: number, v: number): boolean =>
+  spots.some((spot) => spot[0] === u && spot[1] === v);
+
+/**
+ * A cor da pele num ponto. Cor chapada, como em todo mundo: o que a raridade muda
+ * é ONDE cada cor fica, e não como se pinta.
+ */
+function skinAt(look: Look, u: number, v: number, frame: number, p: Inks): number {
+  switch (look.rare) {
+    case RARE.rainbow:
+      return RAINBOW[Math.max(0, Math.min(RAINBOW.length - 1, v))]!;
+    case RARE.chimera:
+      return u >= HEAD_W / 2 ? p.other : marked(look, u, v) ? p.mark : p.skin;
+    case RARE.starry:
+      // Duas a duas elas piscam, com o quadro da animação.
+      if (has(STARS, u, v)) return (u + v + frame) % 3 === 0 ? p.bulb : WHITE;
+      return p.skin;
+    case RARE.ember:
+      return has(CRACKS, u, v) ? ((u + frame) % 2 === 0 ? p.mark : p.bulb) : p.skin;
+    case RARE.crystal:
+      // Facetas: a luz entra em diagonal.
+      return (u + v * 2) % 7 < 2 ? WHITE : (u + v * 2) % 7 === 4 ? p.mark : p.skin;
+    case RARE.golden:
+      return (u === 1 + (frame % 2) && v === 0) || (u === 10 && v === 1 + (frame % 2))
+        ? WHITE
+        : // Uma faixa de luz atravessada, como em metal polido.
+          (u + v + 2) % 9 < 2
+          ? p.mark
+          : p.skin;
+    default:
+      return marked(look, u, v) ? p.mark : p.skin;
+  }
+}
+
 // --- A CARA --------------------------------------------------------------------
 
 export interface Glance {
@@ -446,7 +514,7 @@ export function drawFigure(put: Put, at: Stance, options: FigureOptions): void {
     const x = i % at.width;
     const y = Math.floor(i / at.width);
     const v = y - at.headY;
-    const skin = marked(look, x - at.headX, v) ? p.mark : p.skin;
+    const skin = skinAt(look, x - at.headX, v, frame, p);
     put(x, y, inkOfPart(part, v, skin, p, face !== null && !options.eyesOnly));
   }
   drawCoat(put, at, look, p);
@@ -471,7 +539,7 @@ export function drawFigure(put: Put, at: Stance, options: FigureOptions): void {
         const covered = v === 0 && look.coat === COAT.woolly;
         const eared = look.ears === EARS.floppy && u !== 2 && (u < 2 || u > 9);
         if (!covered && !eared && at.parts[y * at.width + x] !== PART.head) {
-          put(x, y, marked(look, u, v) ? p.mark : p.skin);
+          put(x, y, skinAt(look, u, v, frame, p));
         }
       } else put(x, y, faceInk(letter, p));
     }

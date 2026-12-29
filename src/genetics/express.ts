@@ -4,6 +4,7 @@ import {
   CREST,
   EARS,
   PATTERN,
+  RARE,
   TAIL,
   clamp,
   clamp01,
@@ -13,6 +14,7 @@ import {
   type Look,
 } from '@core';
 import { GENE, type Genome } from './genome';
+import { rareOf } from './rarity';
 import { SPECIES_COUNT, speciesAt, type Species } from './species';
 
 /** Traços de personalidade, todos 0..1. Influenciam a pontuação das decisões. */
@@ -93,6 +95,21 @@ const FORM_START = 0.13;
 const RARE_SHADE = 0.84;
 
 /**
+ * As tintas de cada raridade. O desenho delas — as estrelas, as faixas, a metade
+ * trocada — é de `@core/figure`; aqui ficam só as cores que o corpo passa a ter.
+ */
+const RARE_INK: Readonly<
+  Record<number, { body?: number; mark?: number; bulb?: number; glow?: number }>
+> = {
+  [RARE.ember]: { body: 0x9a4030, mark: 0xffb04a, bulb: 0xffc24a, glow: 0.7 },
+  [RARE.crystal]: { body: 0xbfeaf5, mark: 0x7cc7e8, bulb: 0xffffff, glow: 0.4 },
+  [RARE.shadow]: { body: 0x5c5380, mark: 0x7a6cab, bulb: 0xb79aff },
+  [RARE.starry]: { body: 0x3f4796, mark: 0x5f6bc4, bulb: 0xffe98a, glow: 1 },
+  [RARE.rainbow]: { body: 0xf58a6a, mark: 0xf5d04a, bulb: 0xffffff },
+  [RARE.golden]: { body: 0xdd9a12, mark: 0xffe88c, bulb: 0xfff2b0, glow: 0.5 },
+};
+
+/**
  * O CORPO, a partir do genoma.
  *
  * Já foi fixo: toda criatura nascia com as cores do Tintim, porque uma
@@ -142,44 +159,44 @@ export function expressLook(genome: Genome): Look {
       ? ANCESTRAL_LOOK.mark
       : oklch(clamp(light - 0.17, 0.3, 0.86), 0.13, markHue);
 
+  const rare = rareOf(genome);
+  const dressed = RARE_INK[rare];
+
   return {
-    body,
+    ...(rare ? { rare } : {}),
+    body: dressed?.body ?? body,
     cloth,
-    bulb,
+    bulb: dressed?.bulb ?? bulb,
     iris: Math.abs(bulbD) < 0.02 ? ANCESTRAL_LOOK.iris : oklch(0.42, 0.11, markHue),
-    mark,
-    ears: form(
-      gene(genome, GENE.ears),
-      [EARS.floppy, EARS.horns, EARS.antlers],
-      EARS.antennae,
-      [EARS.round, EARS.bunny, EARS.fennec],
-    ),
-    tail: form(
-      gene(genome, GENE.tail),
-      [TAIL.leaf, TAIL.fin],
-      TAIL.none,
-      [TAIL.puff, TAIL.cat, TAIL.bushy],
-    ),
-    crest: form(
-      gene(genome, GENE.crest),
-      [CREST.sprout, CREST.flower],
-      CREST.none,
-      [CREST.tuft, CREST.mane],
-    ),
-    pattern: form(
-      gene(genome, GENE.pattern),
-      [PATTERN.freckles, PATTERN.mask],
-      PATTERN.plain,
-      [PATTERN.spots, PATTERN.stripes],
-    ),
+    mark: dressed?.mark ?? mark,
+    ears: form(gene(genome, GENE.ears), [EARS.floppy, EARS.horns, EARS.antlers], EARS.antennae, [
+      EARS.round,
+      EARS.bunny,
+      EARS.fennec,
+    ]),
+    tail: form(gene(genome, GENE.tail), [TAIL.leaf, TAIL.fin], TAIL.none, [
+      TAIL.puff,
+      TAIL.cat,
+      TAIL.bushy,
+    ]),
+    crest: form(gene(genome, GENE.crest), [CREST.sprout, CREST.flower], CREST.none, [
+      CREST.tuft,
+      CREST.mane,
+    ]),
+    pattern: form(gene(genome, GENE.pattern), [PATTERN.freckles, PATTERN.mask], PATTERN.plain, [
+      PATTERN.spots,
+      PATTERN.stripes,
+    ]),
     coat: form(gene(genome, GENE.fur), [COAT.sleek], COAT.smooth, [COAT.fluffy, COAT.woolly]),
-    glow: clamp01((gene(genome, GENE.glow) - 0.66) / 0.24),
+    glow: Math.max(dressed?.glow ?? 0, clamp01((gene(genome, GENE.glow) - 0.66) / 0.24)),
   };
 }
 
 /** Mapeamento genótipo → fenótipo. Único ponto que conhece as faixas dos atributos. */
 export function express(genome: Genome): Phenotype {
-  const size = lerp(8, 15, gene(genome, GENE.size));
+  const giant = rareOf(genome) === RARE.giant;
+  // Maior que a maior das comuns, e não só grande: tem de se ver do outro lado do lago.
+  const size = giant ? 19 : lerp(8, 15, gene(genome, GENE.size));
   const species = speciesAt(Math.floor(gene(genome, GENE.species) * SPECIES_COUNT));
 
   // Traços = genes + viés da espécie. O viés inclina, mas não determina:
@@ -193,7 +210,7 @@ export function express(genome: Genome): Phenotype {
   return {
     speed: lerp(20, 52, gene(genome, GENE.speed)) * lerp(1.1, 0.85, gene(genome, GENE.size)),
     vision: lerp(70, 175, gene(genome, GENE.vision)),
-    strength: lerp(0.15, 0.9, (aggression + gene(genome, GENE.size)) / 2),
+    strength: giant ? 1 : lerp(0.15, 0.9, (aggression + gene(genome, GENE.size)) / 2),
     fertility: lerp(0.2, 1, gene(genome, GENE.fertility)),
     size,
     metabolism: lerp(0.7, 1.4, gene(genome, GENE.metabolism)),

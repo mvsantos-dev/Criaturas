@@ -58,6 +58,7 @@ import {
   teachingSystem,
   tongueSystem,
   wonderSystem,
+  giftSystem,
   stoneSystem,
   captivitySystem,
   dreadSystem,
@@ -163,6 +164,7 @@ export function createGarden(seed: number): Garden {
     .add(handReactionSystem)
     // Os milagres são sentidos ANTES de decidir: quem viu o fogo já corre.
     .add(wonderSystem)
+    .add(giftSystem)
     .add(dreadSystem)
     .add(stoneSystem)
     .add(carrySystem)

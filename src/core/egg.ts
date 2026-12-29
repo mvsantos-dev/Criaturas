@@ -65,6 +65,15 @@ export function drawEgg(put: Put, look: Look, frame: number): void {
     r: 0.9 + next() * 1.2,
   }));
 
+  // Quem vai nascer rara já brilha na casca. Só um pouco: é para desconfiar.
+  const glints = look.rare
+    ? [
+        [6, TOP + 4],
+        [12, TOP + 7],
+        [8, TOP + 12],
+      ]
+    : [];
+
   const open = frame === 5;
   const lifted = frame === 4 ? 2 : 0;
 
@@ -93,6 +102,7 @@ export function drawEgg(put: Put, look: Look, frame: number): void {
       if (row >= ROWS.length - 2 || i >= width - 2) rgb = shade;
       if (spots.some((s) => Math.hypot(x - s.x, y - s.y) < s.r)) rgb = spot;
       if ((row === 3 || row === 4) && i === 2) rgb = shine;
+      if (glints.some(([gx, gy]) => Math.abs(x - gx!) + Math.abs(y - gy!) <= 1)) rgb = 0xffffff;
       put(x, y - (above ? lifted : 0), rgb);
     }
   });

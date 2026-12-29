@@ -48,6 +48,7 @@ import {
   MomentsResource,
   STEPS,
   beginningOf,
+  broods,
   callAttention,
   did,
   endBeginning,
@@ -698,6 +699,7 @@ export function createApp(
       desk.refresh(STATS_INTERVAL_FRAMES / 60);
       pushBeginning();
       pushMoments();
+      pushBroods();
       emitAmbientSignals();
       showChosen();
       pushChronicle();
@@ -716,6 +718,12 @@ export function createApp(
     if (signature === beginningSignature) return;
     beginningSignature = signature;
     store.getState().setBeginning(view && { ...view, of: STEPS.length });
+  };
+
+  /** Quem está na casca. */
+  const pushBroods = (): void => {
+    const now = broods(world);
+    if (now.length > 0 || store.getState().broods.length > 0) store.getState().setBroods(now);
   };
 
   /** Os cartazes do que acabou de acontecer pela primeira vez. */

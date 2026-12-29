@@ -5,7 +5,7 @@ import { ROUTINE, ROUTINE_NAMES } from './routines';
 import { readCrafts, type CraftView } from './crafts';
 import { Transform, type World } from '@engine';
 import { biomeIn } from '@world';
-import { describePersonality, type PersonalityTraits } from '@genetics';
+import { describePersonality, hiddenRareOf, type PersonalityTraits } from '@genetics';
 import {
   Habits,
   Appearance,
@@ -136,6 +136,8 @@ export interface CreatureSnapshot {
 
   /** O corpo dela, para o retrato. */
   look: Look;
+  /** Carrega uma raridade que não se vê. Qual, só o laboratório diz. */
+  secret: boolean;
   /** 0 filhote, 1 adulta, 2 idosa. */
   stage: 0 | 1 | 2;
   dirt: number;
@@ -236,6 +238,7 @@ export function readCreatureSnapshot(world: World, id: number): CreatureSnapshot
     goalFor: world.store(Goal).get(id)?.elapsed ?? 0,
     memories: memory.episodes.slice(0, 8),
     look: appearance.look,
+    secret: hiddenRareOf(genome) > 0,
     stage: lifeStage(bio),
     dirt: needs.dirt,
     warmth: egg?.warmth ?? 0,

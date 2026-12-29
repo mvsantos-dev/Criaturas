@@ -48,7 +48,54 @@ export interface Look {
   coat: number;
   /** 0..1 — o quanto ela brilha no escuro. */
   glow: number;
+  /** A raridade: uma de `RARE`. Ausente em quem nasceu antes de elas existirem. */
+  rare?: number;
 }
+
+/**
+ * AS RARAS — o que quase ninguém nasce sendo.
+ *
+ * As formas acima são degraus: uma orelha mais longe da antena é mais rara, e só.
+ * Estas são outra coisa. Vêm de um gene em duas cópias (ver `rarity.ts`), pulam
+ * gerações, e aparecem no corpo inteiro de uma vez. O rosto, nunca: é o mesmo em
+ * todas, porque é por ele que se conhece alguém.
+ */
+export const RARE = {
+  none: 0,
+  giant: 1,
+  chimera: 2,
+  ember: 3,
+  crystal: 4,
+  shadow: 5,
+  starry: 6,
+  rainbow: 7,
+  golden: 8,
+} as const;
+export const RARE_COUNT = 9;
+
+export const RARE_NAME: readonly string[] = [
+  'comum',
+  'gigante',
+  'quimera',
+  'de brasa',
+  'de cristal',
+  'de sombra',
+  'estrelada',
+  'arco-íris',
+  'dourada',
+];
+/** O que cada uma faz pelo jardim — dito quando ela nasce. */
+export const RARE_FIRST: readonly string[] = [
+  '',
+  'É a maior de todas, e a mais forte.',
+  'Metade dela é de uma cor, metade de outra. Aprende por duas.',
+  'Nunca sente frio.',
+  'Nunca sente calor.',
+  'A fera não a enxerga.',
+  'De noite, perto dela, ninguém tem medo.',
+  'Quando chove, todo mundo quer brincar com ela.',
+  'Perto dela as outras ficam contentes.',
+];
 
 /** O corpo do primeiro de todos. As cores são as da folha desenhada à mão. */
 export const ANCESTRAL_LOOK: Look = {
@@ -78,6 +125,8 @@ export const lookKey = (look: Look): string =>
     look.crest,
     look.pattern,
     look.coat,
+    // Só quem tem: a chave de todas as outras continua a mesma de sempre.
+    ...(look.rare ? [look.rare] : []),
   ].join(',');
 
 /**

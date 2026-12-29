@@ -37,6 +37,8 @@ export type Effect =
   | 'hug'
   // O computador
   | 'key'
+  // Do lado de dentro da casca
+  | 'peck'
   | 'robot'
   // Uma coisa que nunca tinha acontecido
   | 'unlock'
@@ -367,6 +369,24 @@ export function playEffect(kind: Effect, { now: t, pipe, rush }: Toolkit): void 
         0.13,
         'triangle',
       );
+      break;
+    case 'peck':
+      // Um bico em porcelana: duas batidinhas ocas.
+      for (const [at, hz] of [
+        [0, 1180],
+        [0.09, 1320],
+      ] as const) {
+        rush(t + at, 0.02, 0.3, 'bandpass', 3200 * v, 2400, 2);
+        pipe(
+          t + at,
+          [
+            [0, hz * r(0.05)],
+            [0.045, hz * 0.8],
+          ],
+          0.2,
+          'sine',
+        );
+      }
       break;
     case 'key':
       // Uma tecla funda, de máquina velha, e o bipe que sai dela.

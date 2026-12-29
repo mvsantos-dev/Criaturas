@@ -1,4 +1,4 @@
-import { CreatureMemory, INTENT_COUNT, Lexicon } from '@core';
+import { CreatureMemory, INTENT_COUNT, Lexicon, clamp01 } from '@core';
 import { Transform, Velocity, World } from '@engine';
 import { express, randomGenome, type Genome } from '@genetics';
 import {
@@ -51,11 +51,17 @@ export interface SpawnOptions {
 /**
  * Quanto tempo um ovo leva para romper, sem ninguém esquentando.
  *
- * Perto de um minuto: tempo de o jogador reparar que há um ovo ali, chegar
- * perto e descobrir que a mão dele faz diferença. Menos que isso e o ovo é uma
- * animação de abertura; muito mais e vira uma tela de espera.
+ * Já foi menos de um minuto, e o ovo era uma animação de abertura: aparecia e
+ * abria. Agora há o que ver enquanto se espera — alguém crescendo contra a luz —, e
+ * a mão em cima apressa quem não aguenta.
  */
-export const EGG_SECONDS = 55;
+export const EGG_SECONDS = 80;
+/**
+ * Mas não o mesmo para todas: bicho grande demora, e quem vai nascer rara demora
+ * MUITO. Um ovo que já devia ter aberto e não abriu é a melhor propaganda dele.
+ */
+const incubation = (size: number, rare: boolean): number =>
+  EGG_SECONDS * (0.8 + clamp01((size - 8) / 7) * 0.4) * (rare ? 1.7 : 1);
 
 /** Registra os stores dos componentes de criatura (idempotente). */
 export function registerCreatureComponents(world: World): void {
@@ -103,7 +109,11 @@ export function spawnCreature(
   if (options.asEgg) {
     world
       .store(Egg)
-      .set(entity, { time: 0, duration: options.eggSeconds ?? EGG_SECONDS, warmth: 0 });
+      .set(entity, {
+        time: 0,
+        duration: options.eggSeconds ?? incubation(phenotype.size, !!phenotype.look.rare),
+        warmth: 0,
+      });
   } else {
     world.store(Creature).set(entity, true);
   }

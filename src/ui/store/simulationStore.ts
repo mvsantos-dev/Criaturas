@@ -3,6 +3,7 @@ import { MEANING, TOOL, isPower, type Look } from '@core';
 import type { ScoredOption } from '@ai';
 import type {
   BeginningView,
+  Brood,
   ChronicleEntry,
   ComputerView,
   CreatureSnapshot,
@@ -279,6 +280,8 @@ interface UiState {
   speech: SpeechCard;
   beginning: BeginningCard | null;
   moments: readonly MomentCard[];
+  /** Os ovos, do que falta menos ao que falta mais. */
+  broods: readonly Brood[];
   /**
    * O painel de dentro da cabeça dela, ligado ou desligado.
    *
@@ -339,6 +342,7 @@ interface UiState {
   setBeginning: (beginning: BeginningCard | null) => void;
   addMoments: (moments: readonly MomentCard[]) => void;
   nextMoment: () => void;
+  setBroods: (broods: readonly Brood[]) => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -364,6 +368,7 @@ export const useUiStore = create<UiState>((set) => ({
   speech: SILENT,
   beginning: null,
   moments: [],
+  broods: [],
   debug: false,
   thinking: null,
   bookOpen: false,
@@ -415,6 +420,7 @@ export const useUiStore = create<UiState>((set) => ({
   // Numa marcha rápida não se acumula uma hora de cartazes.
   addMoments: (moments) =>
     set((state) => ({ moments: [...state.moments, ...moments].slice(0, 5) })),
+  setBroods: (broods) => set({ broods }),
   nextMoment: () => set((state) => ({ moments: state.moments.slice(1) })),
   setSpeech: (speech) => set((state) => ({ speech: { ...state.speech, ...speech } })),
 }));

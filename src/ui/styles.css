@@ -1382,6 +1382,114 @@ body {
   cursor: pointer;
 }
 
+/* --- OS OVOS A CAMINHO ------------------------------------------------------ */
+.nest {
+  position: fixed;
+  right: calc(var(--map) * 1.72 + 28px);
+  bottom: 14px;
+  z-index: 9;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.nest__egg {
+  display: grid;
+  gap: 4px;
+  justify-items: center;
+  width: 46px;
+  padding: 5px 4px;
+  border: none;
+  background: var(--paper);
+  box-shadow: var(--frame);
+  cursor: pointer;
+}
+
+.nest__egg i {
+  width: 100%;
+  height: 5px;
+  background: #ddcda8;
+}
+
+.nest__egg b {
+  display: block;
+  height: 100%;
+  background: #f0b93a;
+}
+
+.nest__egg--soon {
+  animation: knock 0.7s infinite;
+}
+
+.nest__egg--soon b {
+  background: var(--leaf-deep);
+}
+
+.nest__more {
+  padding: 2px 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+@keyframes knock {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+  15%,
+  45% {
+    transform: rotate(-4deg);
+  }
+  30% {
+    transform: rotate(4deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nest__egg--soon {
+    animation: none;
+  }
+}
+
+.egglet {
+  width: 30px;
+  height: 36px;
+  image-rendering: pixelated;
+}
+
+.waiting {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.waiting p {
+  margin: 0 0 6px;
+}
+
+.candle {
+  width: 90px;
+  height: 102px;
+  image-rendering: pixelated;
+}
+
+.rare {
+  margin: 0 0 9px;
+  padding: 6px 9px;
+  background: #ffe9a8;
+  box-shadow: inset 0 0 0 2px #e0a92c;
+}
+
+.rare b {
+  display: block;
+  text-transform: capitalize;
+}
+
 /* --- O CARTAZ -------------------------------------------------------------- */
 .moment {
   position: fixed;
@@ -1874,6 +1982,19 @@ body {
     gap: 9px;
     transform: none;
     z-index: 17;
+  }
+
+  .nest {
+    top: calc(var(--map) + 22px + env(safe-area-inset-top, 0px));
+    right: 10px;
+    bottom: auto;
+    flex-direction: column;
+    align-items: flex-end;
+  }
+
+  .app:has(.pc) .nest,
+  .app:has(.companion) .nest {
+    display: none;
   }
 
   .first {

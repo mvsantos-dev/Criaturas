@@ -1,4 +1,4 @@
-import { MEANING, POSE, TAU, clamp, clamp01, subjects } from '@core';
+import { RARE, MEANING, POSE, TAU, clamp, clamp01, subjects } from '@core';
 import { Transform, defineResource, type System, type World } from '@engine';
 import {
   Behavior,
@@ -15,6 +15,7 @@ import {
 } from '@creatures';
 import { ForcesResource, TerrainResource, isWaterAt, makeNoise } from '@world';
 import { isBaby } from './age';
+import { rarityOf } from './rarity';
 import { inTheCage, isCaptive } from './captivity';
 import { chronicle } from './chronicle';
 import { dreadCard, terrify } from './dread';
@@ -357,6 +358,8 @@ function choose(world: World, beast: Beast): number {
     if (world.hasComponent(Carried) && world.store(Carried).has(id)) return;
     const away = Math.hypot(spot.x - beast.x, spot.y - beast.y);
     if (away > SMELLS) return;
+    // A de sombra passa por ela como se não estivesse ali.
+    if (rarityOf(world, id) === RARE.shadow) return;
     let want = 1 - away / SMELLS;
     if (id === beast.last) want *= 0.25;
     if (isBaby(bio)) want *= 1.15;

@@ -1,5 +1,14 @@
 import { clamp01, type Rng } from '@core';
-import { CORE_GENES, GENE, GENE_COUNT, bodyRng, type Genome } from './genome';
+import {
+  CORE_GENES,
+  FORM_GENES,
+  GENE,
+  GENE_COUNT,
+  INNER_GENES,
+  bodyRng,
+  type Genome,
+} from './genome';
+import { copyRarity, inheritRarity, mutateRarity } from './rarity';
 
 const MUTATION_CHANCE = 0.12;
 const MUTATION_STRENGTH = 0.14;
@@ -28,6 +37,52 @@ const BODY_MUTATION_CHANCE = 0.2;
 const BODY_MUTATION_STRENGTH = 0.2;
 
 /**
+ * O SALTO: de vez em quando uma forma não vem de ninguém.
+ *
+ * Com herança e passinhos, o olho treinado adivinha qualquer filhote — e aí o ovo
+ * não guarda nada. Uma em doze tem uma parte do corpo sorteada do zero: a orelha
+ * que ninguém na família teve, a cauda de uma bisavó que você nem conheceu.
+ */
+const LEAP_CHANCE = 0.08;
+const LEAPERS: readonly number[] = [
+  GENE.ears,
+  GENE.tail,
+  GENE.crest,
+  GENE.pattern,
+  GENE.hue,
+  GENE.glow,
+];
+function leap(child: Genome, rng: Rng): void {
+  if (!rng.chance(LEAP_CHANCE)) return;
+  // Longe do meio, para qualquer um dos lados: um salto que cai perto do ancestral
+  // não é um salto.
+  child[rng.pick(LEAPERS)] = rng.chance(0.5) ? rng.range(0, 0.28) : rng.range(0.72, 1);
+}
+
+/**
+ * SANGUE DISTANTE FAZ FILHOTE FORTE.
+ *
+ * Quem cruza sempre a mesma família paga: vida mais curta, saúde mais fraca. Quem
+ * traz alguém de longe ganha. É assim com todo bicho — e é o que dá motivo para o
+ * ovo de fora, para abrir a cerca, para não deixar um clã se fechar.
+ */
+const KIN = 0.2;
+export function vigorOf(a: Genome, b: Genome): number {
+  let far = 0;
+  for (let i = 0; i < CORE_GENES; i++) far += Math.abs((a[i] ?? 0.5) - (b[i] ?? 0.5));
+  return Math.max(-0.1, Math.min(0.1, (far / CORE_GENES - KIN) * 0.8));
+}
+
+/** Os genes de dentro: de um dos pais, com um empurrão às vezes. */
+function inheritInside(child: Genome, a: Genome, b: Genome, vigor: number, rng: Rng): void {
+  for (const index of INNER_GENES) {
+    let gene = (rng.chance(0.5) ? a[index] : b[index]) ?? 0.5;
+    if (rng.chance(BODY_MUTATION_CHANCE)) gene += rng.range(-0.2, 0.2);
+    child[index] = clamp01(gene + vigor * 0.6);
+  }
+}
+
+/**
  * Cruzamento uniforme: cada gene vem de um dos pais, com pequena chance de
  * mutação. Genes ocasionalmente "mesclam" (média dos pais), o que produz
  * variação contínua além do sorteio binário.
@@ -49,13 +104,19 @@ export function breed(parentA: Genome, parentB: Genome, rng: Rng): Genome {
   // de volta no meio em três gerações, e o meio é o corpo do ancestral: a
   // espécie passaria a vida inventando e desinventando a mesma orelha.
   const body = bodyRng(rng, child);
-  for (let i = CORE_GENES; i < GENE_COUNT; i++) {
+  for (let i = CORE_GENES; i < FORM_GENES; i++) {
     let gene = (body.chance(0.5) ? parentA[i] : parentB[i]) ?? 0.5;
     if (body.chance(BODY_MUTATION_CHANCE)) {
       gene += body.range(-BODY_MUTATION_STRENGTH, BODY_MUTATION_STRENGTH);
     }
     child[i] = clamp01(gene);
   }
+  const vigor = vigorOf(parentA, parentB);
+  child[GENE.longevity] = clamp01(child[GENE.longevity]! + vigor);
+  inheritInside(child, parentA, parentB, vigor, body);
+  leap(child, body);
+  inheritRarity(child, parentA, parentB, body);
+  mutateRarity(child, body);
   return child;
 }
 
@@ -88,12 +149,16 @@ export function mutate(parent: Genome, rng: Rng): Genome {
     child[i] = clamp01(gene);
   }
   const body = bodyRng(rng, child);
-  for (let i = CORE_GENES; i < GENE_COUNT; i++) {
+  for (let i = CORE_GENES; i < FORM_GENES; i++) {
     let gene = parent[i] ?? 0.5;
     if (body.chance(BUD_BODY_CHANCE)) {
       gene += body.range(-BUD_BODY_STRENGTH, BUD_BODY_STRENGTH);
     }
     child[i] = clamp01(gene);
   }
+  inheritInside(child, parent, parent, 0, body);
+  leap(child, body);
+  copyRarity(child, parent, body);
+  mutateRarity(child, body);
   return child;
 }

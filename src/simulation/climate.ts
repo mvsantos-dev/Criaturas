@@ -1,7 +1,8 @@
-import { clamp, clamp01 } from '@core';
+import { RARE, clamp, clamp01 } from '@core';
 import { Transform, type System, type World } from '@engine';
 import { Attributes, Bio, Creature, Emotions, Needs } from '@creatures';
 import { BiomeResource, warmthAt, DayNightResource, TerrainResource, isWaterAt } from '@world';
+import { rarityOf } from './rarity';
 
 /**
  * O CLIMA ESCOLHE — sem escolher ninguém.
@@ -51,7 +52,10 @@ export function chillAt(world: World, entity: number, x: number, y: number): num
     ? world.getResource(DayNightResource).darkness
     : 0;
   const air = warmthAt(world.getResource(BiomeResource), x, y) - night * NIGHT_CHILL;
+  const rare = rarityOf(world, entity);
   const off = air + body.insulation * COAT_REACH;
+  // A de brasa nunca sente frio; a de cristal, nunca calor.
+  if ((rare === RARE.ember && off < 0) || (rare === RARE.crystal && off > 0)) return 0;
   const excess = Math.abs(off) - TOLERANCE;
   if (excess <= 0) return 0;
   return off < 0 ? -excess : excess;

@@ -139,6 +139,10 @@ export {
   renameWord,
   wordText,
 } from './vocabulary';
+export { announceRare, giftSystem } from './gifts';
+export { rarityOf } from './rarity';
+export { broodOf, broods } from './brood';
+export type { Brood } from './brood';
 export { STRONG, feltBy } from './felt';
 export type { Felt } from './felt';
 export { MomentsResource, moment } from './moments';

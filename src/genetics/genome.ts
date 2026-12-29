@@ -1,4 +1,5 @@
 import { createRng, type Rng } from '@core';
+import { mutateRarity } from './rarity';
 
 /**
  * Genoma: vetor de genes normalizados em 0..1.
@@ -38,6 +39,15 @@ export const GENE = {
   pattern: 23,
   markHue: 24,
   glow: 25,
+  // --- AS DUAS CÓPIAS DA RARIDADE -----------------------------------------
+  // Não são uma medida, são um código: ver `rarity.ts`. Zero é nenhuma.
+  rareA: 26,
+  rareB: 27,
+  // --- O QUE SE TEM POR DENTRO --------------------------------------------
+  /** Defesa contra doença: 0 pega tudo, 1 quase nada. */
+  immunity: 28,
+  /** O quanto o estômago aguenta o que não devia ter comido. */
+  stomach: 29,
 } as const;
 
 /**
@@ -49,7 +59,12 @@ export const GENE = {
  * mesmos números de sempre; os do corpo saem de um gerador próprio.
  */
 export const CORE_GENES = 19;
-export const GENE_COUNT = 26;
+/** Onde acabam os genes que são uma medida em torno do ancestral. */
+export const FORM_GENES = 26;
+export const GENE_COUNT = 30;
+
+/** Os de dentro: não se veem, e se herdam como os do corpo. */
+export const INNER_GENES: readonly number[] = [GENE.immunity, GENE.stomach];
 
 export type Genome = Float32Array;
 
@@ -71,7 +86,8 @@ export function randomGenome(rng: Rng): Genome {
   const genes = new Float32Array(GENE_COUNT);
   for (let i = 0; i < CORE_GENES; i++) genes[i] = rng.next();
   const body = bodyRng(rng, genes);
-  for (let i = CORE_GENES; i < GENE_COUNT; i++) genes[i] = body.next();
+  for (let i = CORE_GENES; i < FORM_GENES; i++) genes[i] = body.next();
+  for (const index of INNER_GENES) genes[index] = body.next();
   return genes;
 }
 
@@ -87,7 +103,8 @@ export function randomGenome(rng: Rng): Genome {
 export function ancestralGenome(rng: Rng): Genome {
   const genes = randomGenome(rng);
   for (const index of [GENE.hue, GENE.features, GENE.accent, GENE.eyeHue]) genes[index] = 0.5;
-  for (let i = CORE_GENES; i < GENE_COUNT; i++) genes[i] = 0.5;
+  for (let i = CORE_GENES; i < FORM_GENES; i++) genes[i] = 0.5;
+  for (const index of INNER_GENES) genes[index] = 0.5;
   return genes;
 }
 
@@ -102,9 +119,12 @@ export function strangerGenome(rng: Rng): Genome {
   const genes = ancestralGenome(rng);
   const body = bodyRng(rng, genes);
   const visible: number[] = [GENE.hue, GENE.features, GENE.accent, GENE.eyeHue];
-  for (let i = CORE_GENES; i < GENE_COUNT; i++) visible.push(i);
+  for (let i = CORE_GENES; i < FORM_GENES; i++) visible.push(i);
   for (const index of visible) {
     if (body.chance(0.45)) genes[index] = 0.5 + body.range(-0.36, 0.36);
   }
+  for (const index of INNER_GENES) genes[index] = body.next();
+  // Sangue novo traz segredo de longe.
+  mutateRarity(genes, body, 2.5);
   return genes;
 }

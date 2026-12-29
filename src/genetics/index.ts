@@ -4,6 +4,7 @@ export { GENE, GENE_COUNT, ancestralGenome, randomGenome, strangerGenome } from 
 export type { Genome } from './genome';
 export { express, expressLook, describePersonality } from './express';
 export type { Phenotype, PersonalityTraits } from './express';
-export { breed, mutate } from './breed';
+export { breed, mutate, vigorOf } from './breed';
+export { hiddenRareOf, rareAlleles, rareOf, setRarity } from './rarity';
 export { SPECIES, SPECIES_COUNT, speciesAt } from './species';
 export type { Species } from './species';
