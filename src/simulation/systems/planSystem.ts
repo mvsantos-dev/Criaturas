@@ -11,6 +11,7 @@ import {
   type Beat,
 } from '../routines';
 import { ORDER, orderOf } from '../orders';
+import { PLEA, pleaOf } from '../pleas';
 
 /**
  * Executa as rotinas — a camada que transforma ações soltas em história.
@@ -174,7 +175,7 @@ export const planSystem: System = {
 
       // Com uma ordem sua para cumprir, a história dela espera — e a que estava
       // no meio termina ali. Sem isto as duas puxavam o mesmo corpo.
-      if (orderOf(world, self) !== ORDER.none) {
+      if (orderOf(world, self) !== ORDER.none || pleaOf(world, self) !== PLEA.none) {
         if (plan.routine !== ROUTINE.none) abandon(world, self, plan);
         return;
       }

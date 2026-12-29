@@ -5,6 +5,7 @@ import { Minimap } from './components/Minimap';
 import { HistoryBook } from './components/HistoryBook';
 import { ToolBelt } from './components/ToolBelt';
 import { PowerBar } from './components/PowerBar';
+import { Pleas } from './components/Pleas';
 import { HandHint } from './components/HandHint';
 import { SoundButton } from './components/SoundButton';
 import { TimeControl } from './components/TimeControl';
@@ -37,6 +38,7 @@ export function App({ mountCanvas }: AppProps) {
       <TimeControl />
       <SoundButton />
       <DebugPanel />
+      <Pleas />
       <HandHint />
     </div>
   );

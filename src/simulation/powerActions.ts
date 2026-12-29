@@ -49,6 +49,7 @@ import {
 import { chronicle } from './chronicle';
 import { formsFor } from './dictionary';
 import { DEVOUT, Faith, behold, faithOf, witness } from './faith';
+import { comeThank } from './pleas';
 import { ORDER, issueOrder, reluctance, type OrderReply, type Reluctance } from './orders';
 import { warmEgg } from './systems/eggSystem';
 import { tongueOf } from './systems/tongueSystem';
@@ -244,6 +245,7 @@ export function bless(world: World, id: number): BlessReply {
   witness(world, id, POWER.bless, 1);
   behold(world, POWER.bless, spot.x, spot.y, 0.35, 120);
   glimmer(world, spot.x, spot.y);
+  if (suffering > 0.45) comeThank(world, id);
   if (suffering > 0.6) {
     const name = world.store(Identity).get(id)?.name ?? '?';
     chronicle(world, `curou-${id}`, `Você curou ${name} quando ia mal`);

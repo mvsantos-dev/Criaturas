@@ -97,6 +97,20 @@ export interface HandHint {
   tone?: 'harm' | 'idle';
 }
 
+/** Alguém falando com você: o que diz, o que mostra, e quanto ainda espera. */
+export interface PleaCard {
+  id: number;
+  name: string;
+  look: Look;
+  stage: 0 | 1 | 2;
+  said: string;
+  means: string | null;
+  shows: string;
+  /** 1 = acabou de chegar, 0 = vai desistir. */
+  hope: number;
+  thanking: boolean;
+}
+
 /** Uma palavra da sua voz: em português, e na língua delas se você já a decifrou. */
 export interface VoiceWord {
   meaning: number;
@@ -182,6 +196,7 @@ interface UiState {
   voiceWord: number;
   voiceWords: readonly VoiceWord[];
   hint: HandHint | null;
+  pleas: PleaCard[];
   orders: readonly OrderButton[];
   /**
    * O painel de dentro da cabeça dela, ligado ou desligado.
@@ -235,6 +250,7 @@ interface UiState {
   setVoiceWord: (meaning: number) => void;
   setVoiceWords: (words: readonly VoiceWord[]) => void;
   setHint: (hint: HandHint | null) => void;
+  setPleas: (pleas: PleaCard[]) => void;
   setOrders: (orders: readonly OrderButton[]) => void;
 }
 
@@ -254,6 +270,7 @@ export const useUiStore = create<UiState>((set) => ({
   voiceWord: MEANING.look,
   voiceWords: [],
   hint: null,
+  pleas: [],
   orders: [],
   debug: false,
   thinking: null,
@@ -298,5 +315,6 @@ export const useUiStore = create<UiState>((set) => ({
   setVoiceWord: (voiceWord) => set({ voiceWord }),
   setVoiceWords: (voiceWords) => set({ voiceWords }),
   setHint: (hint) => set({ hint }),
+  setPleas: (pleas) => set({ pleas }),
   setOrders: (orders) => set({ orders }),
 }));

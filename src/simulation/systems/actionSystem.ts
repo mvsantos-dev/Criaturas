@@ -26,6 +26,16 @@ import { CreatureIndexResource } from '../creatureIndex';
 
 const EAT_RATE = 3.2;
 const NUTRITION = 0.21;
+/**
+ * UMA FRUTA INTEIRA, em mordidas.
+ *
+ * A fruta some de uma vez, e a conta era a de quem pasta: um vigésimo de segundo de
+ * mastigação. Comer uma maçã matava três por cento da fome — dar de comer, o gesto
+ * mais antigo do jogo, quase não alimentava ninguém. Agora ela vale uma refeição.
+ */
+const WHOLE_FRUIT = 1.65;
+/** O quanto uma refeição ensina (ou envenena), por maior que tenha sido. */
+const FULL_LESSON = 0.7;
 const PLANT_MIN_BIOMASS = 0.4;
 const TOXIN_DAMAGE = 0.22;
 const INTERACT_COOLDOWN = 2.5;
@@ -134,7 +144,10 @@ export const actionSystem: System = {
 
           const variant = plant ? plant.variant : item!.variant;
           const toxic = plant ? isToxicVariant(variant) : item!.toxic;
-          const bite = Math.min(EAT_RATE * dt, plant ? plant.biomass : 5 * item!.freshness);
+          const bite = plant
+            ? Math.min(EAT_RATE * dt, plant.biomass)
+            : WHOLE_FRUIT * (0.4 + item!.freshness * 0.6);
+          const lesson = Math.min(bite, FULL_LESSON);
           // COMENDO: a boca abre e fecha enquanto a mordida acontece. A pose é
           // reposta a cada tique e dura meio segundo além da última mordida —
           // assim a animação existe enquanto a refeição existe, sem que ninguém
@@ -150,10 +163,10 @@ export const actionSystem: System = {
 
           if (toxic) {
             // Consequência ruim → memória negativa forte daquele alimento.
-            needs.health = clamp01(needs.health - TOXIN_DAMAGE * bite);
-            emotions.stress = clamp01(emotions.stress + 0.35 * bite);
-            emotions.happiness = clamp01(emotions.happiness - 0.2 * bite);
-            memory.record(subjects.food(variant), -1, 0.5 * bite);
+            needs.health = clamp01(needs.health - TOXIN_DAMAGE * lesson);
+            emotions.stress = clamp01(emotions.stress + 0.35 * lesson);
+            emotions.happiness = clamp01(emotions.happiness - 0.2 * lesson);
+            memory.record(subjects.food(variant), -1, 0.5 * lesson);
             if (bite > 0.05) {
               memory.addEpisode({
                 text: `Comi ${nameOf(variant)} e passei mal`,
@@ -166,8 +179,8 @@ export const actionSystem: System = {
               });
             }
           } else {
-            memory.record(subjects.food(variant), 0.6, 0.25 * bite);
-            emotions.happiness = clamp01(emotions.happiness + 0.05 * bite);
+            memory.record(subjects.food(variant), 0.6, 0.25 * lesson);
+            emotions.happiness = clamp01(emotions.happiness + 0.05 * lesson);
           }
 
           // Uma fruta é consumida de uma vez; uma planta, aos poucos.

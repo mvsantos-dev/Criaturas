@@ -15,6 +15,7 @@ import {
 import { DayNightResource, WeatherResource, biomeIn } from '@world';
 import { isBaby, isElder } from './age';
 import { chillOf } from './climate';
+import { PLEA, pleaOf } from './pleas';
 
 /**
  * O QUE ELA QUER TE DIZER.
@@ -45,6 +46,65 @@ interface Thought {
   body: readonly string[];
   speech: readonly string[];
 }
+
+/** Quem está falando com você só pensa nisso. */
+const PLEADING: Readonly<Record<number, Thought>> = {
+  [PLEA.food]: {
+    word: WORD.food,
+    body: ['esfrega a barriga e olha para você', 'abre a boca e aponta para ela'],
+    speech: ['Você tem uma fruta aí?', 'Eu não achei nada para comer. Me ajuda?'],
+  },
+  [PLEA.water]: {
+    word: WORD.water,
+    body: ['passa a língua nos lábios secos', 'junta as mãos em concha'],
+    speech: ['Aqui não tem água em lugar nenhum.', 'Faz chover? Só um pouquinho.'],
+  },
+  [PLEA.warmth]: {
+    word: WORD.home,
+    body: ['treme e esfrega os braços', 'aponta para o céu e se abraça'],
+    speech: ['Traz o sol para cá?', 'Eu não paro de tremer.'],
+  },
+  [PLEA.shade]: {
+    word: WORD.water,
+    body: ['ofega e aponta para o céu limpo', 'se abana com as duas mãos'],
+    speech: ['Chama uma nuvem para mim?', 'Está quente demais.'],
+  },
+  [PLEA.heal]: {
+    word: WORD.friend,
+    body: ['puxa você na direção de alguém', 'olha para trás, para ver se você vem'],
+    speech: ['Ela não está bem. Vem ver.', 'Você consegue ajudar ela?'],
+  },
+  [PLEA.fire]: {
+    word: WORD.danger,
+    body: ['aponta para o fogo, aflita', 'corre até lá e volta'],
+    speech: ['Está queimando! Faz chover!', 'Apaga, apaga!'],
+  },
+  [PLEA.play]: {
+    word: WORD.friend,
+    body: ['dá pulinhos e olha para a sua mão', 'finge que joga uma bola'],
+    speech: ['Joga a bola?', 'Brinca comigo!'],
+  },
+  [PLEA.company]: {
+    word: WORD.player,
+    body: ['encosta a cabeça onde a sua mão estaria', 'fica na ponta dos pés'],
+    speech: ['Faz carinho?', 'Fica um pouco aqui comigo.'],
+  },
+  [PLEA.gift]: {
+    word: WORD.player,
+    body: ['estende uma coisa para você', 'empurra uma coisa na sua direção'],
+    speech: ['É para você.', 'Achei e lembrei de você.'],
+  },
+  [PLEA.egg]: {
+    word: WORD.baby,
+    body: ['quer que você veja uma coisa', 'anda até ali e olha para você'],
+    speech: ['Vem ver! Vem ver!', 'Olha o que eu fiz.'],
+  },
+  [PLEA.thanks]: {
+    word: WORD.player,
+    body: ['olha para cima e sorri', 'põe a mão no peito'],
+    speech: ['Foi você, não foi?', 'Eu não vou esquecer.'],
+  },
+};
 
 export function innerVoice(world: World, id: number): InnerVoice {
   if (world.hasComponent(Egg) && world.store(Egg).has(id)) return eggVoice(world, id);
@@ -90,6 +150,9 @@ function thinking(world: World, id: number): Thought {
     : 0;
   const friendId = world.store(Bond).get(id)?.friend ?? -1;
   const friend = friendId >= 0 ? (world.store(Identity).get(friendId)?.name ?? null) : null;
+
+  const plea = PLEADING[pleaOf(world, id)];
+  if (plea) return plea;
 
   if (feel.pain > 0.35 || needs.health < 0.35) {
     return {

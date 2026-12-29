@@ -478,6 +478,25 @@ Repintar a ilha inteira custa meio segundo. Cavar repinta só a caixa em volta d
 buraco, e um teste exige que o remendo seja idêntico, pixel por pixel, ao chão de
 quem já nasceu com o lago ali.
 
+### Elas tentam falar com você
+
+`simulation/pleas.ts`. A língua era delas, e você ouvia de fora. Um pedido é o
+contrário: alguém larga o que faz, vai até a sua mão e diz o que quer — na língua
+dela. Quem ainda não a decifrou tem o corpo: ela esfrega a barriga, treme de frio, e
+quando o assunto é outra pessoa ela LEVA você até lá e olha para trás.
+
+- **O pedido se atende no mundo.** Não há botão "dar comida". Ela pediu fruta, você
+  larga uma fruta; ela pediu chuva, você faz chover. O sistema só olha se a coisa
+  mudou — e se quem mudou foi o acaso, para ela foi você.
+- **Duas por vez, e silêncio depois.** Um pedido é um acontecimento.
+- **Ninguém morre esperando.** Fome de verdade cancela o pedido na hora.
+- **Ignorar custa pouco, atender vale muito,** e quem não estava no jardim não
+  ignorou ninguém. Se você nunca apareceu, ninguém pede: não há a quem.
+- A mesma frase sempre, para cada pedido. É a pedra de roseta do caderno.
+
+O que ela tem de seu também vai para a sua mão: a contente traz uma pena e espera
+você pegar, a mãe quer que você veja o ovo, a curada volta para agradecer.
+
 ### A linguagem, e por que ela não é enfeite
 
 Uma criatura que aprende a dizer "água" não ganhou um adorno de ficha: ganhou

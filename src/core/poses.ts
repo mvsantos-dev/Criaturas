@@ -66,11 +66,35 @@ export const POSE = {
    * onde caber, porque não existia recusa no mundo para elas desenharem.
    */
   refuse: 21,
+  // --- Falando COM VOCÊ -------------------------------------------------
+  // Da `ask` em diante, todas são de um pedido em curso (`simulation/pleas`).
+  /** Estende as mãos para você. */
+  ask: 22,
+  askFood: 23,
+  askWater: 24,
+  /** Aflita: é por outra pessoa, ou é grave. */
+  askHelp: 25,
+  /** Acena de longe: vem cá, vem ver. */
+  beckon: 26,
+  /** Põe uma coisa diante de você. */
+  offer: 27,
+  /** Olha para o céu e fala com ele. */
+  pray: 28,
+  thank: 29,
+  // --- Fazendo coisas com as coisas -------------------------------------
+  /** Enterra uma semente. */
+  plant: 30,
+  /** Puxa o galho com um graveto. */
+  pull: 31,
+  /** Vira e revira uma coisa nova. */
+  examine: 32,
+  /** Mostra o que conseguiu, de peito cheio. */
+  proud: 33,
 } as const;
 
 export type PoseId = (typeof POSE)[keyof typeof POSE];
 
-export const POSE_COUNT = 22;
+export const POSE_COUNT = 34;
 
 /** Quanto tempo cada pose dura, em segundos. */
 export const POSE_DURATION: readonly number[] = [
@@ -96,6 +120,18 @@ export const POSE_DURATION: readonly number[] = [
   0.5, // bathe — enquanto a esponja passa, e nem um segundo a mais
   0.8, // eat
   1.4, // refuse — vira a cara e mantém, tempo de o jogador entender
+  2, // ask
+  2, // askFood
+  2, // askWater
+  2, // askHelp
+  2, // beckon
+  2, // offer
+  2, // pray
+  2, // thank
+  2.6, // plant
+  1.8, // pull
+  2.4, // examine
+  1.8, // proud
 ];
 
 /** Nome legível — usado nos relatórios de observação, não na tela. */
@@ -122,14 +158,42 @@ export const POSE_NAMES: readonly string[] = [
   'tomando banho',
   'comendo',
   'recusando a comida',
+  'pedindo alguma coisa',
+  'pedindo comida',
+  'pedindo água',
+  'pedindo ajuda',
+  'chamando você',
+  'oferecendo um presente',
+  'olhando para o céu e falando',
+  'agradecendo',
+  'plantando',
+  'puxando um galho',
+  'examinando uma coisa',
+  'orgulhosa',
 ];
 
 /**
  * As poses que NÃO nascem do ócio.
  *
  * As outras são microcomportamento: a criatura escolhe, e o sistema de ócio as
- * sorteia quando não há nada acontecendo. Estas duas vêm do mundo — a esponja
- * na mão do jogador e a fruta na boca dela — e por isso o ócio não pode
- * sorteá-las nem interrompê-las.
+ * sorteia quando não há nada acontecendo. Estas vêm do mundo ou de uma decisão — a
+ * esponja na mão do jogador, a fruta na boca, um pedido a você — e por isso o ócio
+ * não pode sorteá-las nem interrompê-las.
  */
-export const FORCED_POSES: readonly number[] = [POSE.bathe, POSE.eat, POSE.refuse];
+export const FORCED_POSES: readonly number[] = [
+  POSE.bathe,
+  POSE.eat,
+  POSE.refuse,
+  POSE.ask,
+  POSE.askFood,
+  POSE.askWater,
+  POSE.askHelp,
+  POSE.beckon,
+  POSE.offer,
+  POSE.pray,
+  POSE.thank,
+  POSE.plant,
+  POSE.pull,
+  POSE.examine,
+  POSE.proud,
+];

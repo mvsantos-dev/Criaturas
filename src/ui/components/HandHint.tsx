@@ -23,7 +23,10 @@ export function HandHint() {
       element.dataset.show =
         event.pointerType === 'mouse' && over && event.buttons === 0 ? 'yes' : 'no';
       // Perto da borda direita a etiqueta passa para o outro lado da mão.
-      const flip = event.clientX > window.innerWidth - 240 ? ' translateX(calc(-100% - 44px))' : '';
+      const flip =
+        event.clientX > Math.max(280, window.innerWidth - 240)
+          ? ' translateX(calc(-100% - 44px))'
+          : '';
       element.style.transform = `translate(${event.clientX + 22}px, ${event.clientY + 20}px)${flip}`;
     };
     window.addEventListener('pointermove', place);

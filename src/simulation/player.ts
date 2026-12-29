@@ -8,6 +8,8 @@ export interface PlayerPresence {
   x: number;
   y: number;
   present: boolean;
+  /** O tempo está correndo depressa demais para uma conversa. */
+  hurried?: boolean;
 }
 
 export const PlayerResource = defineResource<PlayerPresence>('Player');

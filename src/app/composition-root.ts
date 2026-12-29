@@ -24,9 +24,10 @@ import {
   Item as ItemComponent,
   ForcesResource,
 } from '@world';
-import { Creature, Egg, Emotions, Identity, Memory, Mind } from '@creatures';
+import { Appearance, Bio, Creature, Egg, Emotions, Identity, Memory, Mind } from '@creatures';
 import {
   ICON_COUNT,
+  MEANING_TEXT,
   POWER,
   TOOL,
   TOOL_COUNT,
@@ -57,6 +58,9 @@ import {
   RELUCTANCE_TEXT,
   reluctance,
   judge,
+  readPleas,
+  lifeStage,
+  PlayerResource,
   ChronicleResource,
   chronicle,
   WatchedResource,
@@ -447,6 +451,7 @@ export function createApp(
   });
 
   const step = (dt: number): void => {
+    world.getResource(PlayerResource).hurried = store.getState().speed > 4;
     scheduler.update(world, dt);
     world.tick += 1;
 
@@ -516,6 +521,7 @@ export function createApp(
         rain: weather.intensity,
       });
       pushSelected();
+      pushPleas();
       emitAmbientSignals();
       pushChronicle();
       pushMap();
@@ -523,6 +529,27 @@ export function createApp(
       hearThePlace();
       if (state.tool === POWER.voice) pushVoice();
     }
+  };
+
+  /** Quem está te chamando. O sininho toca uma vez, quando ela começa. */
+  let calling: number[] = [];
+  const pushPleas = (): void => {
+    const views = readPleas(world, (meaning) => MEANING_TEXT[meaning] ?? '…');
+    if (views.length === 0 && calling.length === 0) return;
+    for (const view of views) {
+      const spot = world.store(Transform).get(view.id);
+      if (!calling.includes(view.id) && spot && store.getState().speed <= 4) {
+        soundAt('plea', spot.x, spot.y);
+      }
+    }
+    calling = views.map((view) => view.id);
+    store.getState().setPleas(
+      views.flatMap((view) => {
+        const body = world.store(Appearance).get(view.id);
+        const bio = world.store(Bio).get(view.id);
+        return body && bio ? [{ ...view, look: body.look, stage: lifeStage(bio) }] : [];
+      }),
+    );
   };
 
   /** Os pontinhos do mapa e o retângulo do que está na tela. */

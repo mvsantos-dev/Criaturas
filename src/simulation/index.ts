@@ -55,6 +55,17 @@ export {
 } from './powerActions';
 export type { BlessReply, Hearing } from './powerActions';
 export { judge, DEED_TEXT } from './training';
+export {
+  PLEA,
+  Plea,
+  PleasResource,
+  comeThank,
+  createPleas,
+  pleaOf,
+  pleaSystem,
+  readPleas,
+} from './pleas';
+export type { PleaKind, PleaView } from './pleas';
 export type { Lesson } from './training';
 export {
   eggSystem,

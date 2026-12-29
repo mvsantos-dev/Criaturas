@@ -140,6 +140,7 @@ export type StateName =
   | 'Bath'
   | 'Pet'
   | 'Refuse'
+  | 'Plea'
   | 'Eat'
   | 'Drink'
   | 'Sleep'
@@ -709,6 +710,18 @@ export const POSE_CLIP: Readonly<Record<number, string>> = {
   [POSE.hurt]: 'tremer',
 };
 
+/** E o que ela faz quando a conversa é com a sua mão. */
+export const PLEA_CLIP: Readonly<Record<number, string>> = {
+  [POSE.ask]: 'pedir',
+  [POSE.askFood]: 'pedirComida',
+  [POSE.askWater]: 'pedirAgua',
+  [POSE.askHelp]: 'pedirAjuda',
+  [POSE.beckon]: 'acenar',
+  [POSE.offer]: 'pedir',
+  [POSE.pray]: 'olharCima',
+  [POSE.thank]: 'agradecer',
+};
+
 /**
  * A TABELA. Lida de cima para baixo; a primeira regra que casar é o estado.
  */
@@ -824,6 +837,15 @@ export const STATES: readonly StateRule[] = [
     priority: PRIORITY.interaction,
     withProp: true,
     fillers: PET_FILLERS,
+  },
+  {
+    // FALANDO COM VOCÊ. As tiras de pedir estavam na folha desde o começo e não
+    // tinham cena: ninguém no jardim pedia nada a ninguém.
+    state: 'Plea',
+    when: (s) => !s.moving && PLEA_CLIP[s.pose] !== undefined,
+    clip: (s) => PLEA_CLIP[s.pose]!,
+    priority: PRIORITY.interaction,
+    withProp: true,
   },
   {
     // ANDANDO, QUEM MANDA É A CAMINHADA — e daqui para baixo é essa a regra.

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import {
   COURT_FILLERS_TEST,
   FILLER_SETS,
+  PLEA_CLIP,
   POSE_CLIP,
   STATES,
   type CreatureSignals,
@@ -129,6 +130,7 @@ function reachable(): Set<string> {
   for (let mood = 0; mood <= 12; mood++)
     for (const happiness of [0.05, 0.5, 0.95]) push({ ...base, mood, happiness });
   for (const pose of Object.keys(POSE_CLIP).map(Number)) push({ ...base, pose });
+  for (const pose of Object.keys(PLEA_CLIP).map(Number)) push({ ...base, pose });
   // A recusa não é um maneirismo do ócio: é uma pose que o mundo impõe, e não
   // está em POSE_CLIP. Sem estas duas linhas a varredura não chega às tiras de
   // virar a cara para a comida.

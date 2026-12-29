@@ -760,6 +760,110 @@ body {
   background: #ffd98a;
 }
 
+/* --- QUEM ESTÁ TE CHAMANDO ------------------------------------------------
+   Em cima, no meio: é de lá que se levanta a cabeça. A cor é a do balão de pedido
+   no jardim, para os dois serem a mesma fala. */
+.pleas {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.plea {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(420px, 60vw);
+  padding: 5px 12px 7px 6px;
+  border: none;
+  background: #fff1b8;
+  color: #4a2c08;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: left;
+  box-shadow:
+    0 -3px 0 0 #9a5b12,
+    0 3px 0 0 #9a5b12,
+    -3px 0 0 0 #9a5b12,
+    3px 0 0 0 #9a5b12;
+  cursor: pointer;
+  pointer-events: auto;
+  animation: plea-in 260ms steps(4);
+}
+
+.plea:hover {
+  background: #fff8d8;
+}
+
+.plea--thanks {
+  background: #e2f2cc;
+  color: #2f4d1c;
+  box-shadow:
+    0 -3px 0 0 #5f9a3e,
+    0 3px 0 0 #5f9a3e,
+    -3px 0 0 0 #5f9a3e,
+    3px 0 0 0 #5f9a3e;
+}
+
+.plea__face .still {
+  display: block;
+  width: 40px;
+  height: 40px;
+}
+
+.plea__text {
+  display: grid;
+  min-width: 0;
+}
+
+.plea__said {
+  font-size: 14px;
+}
+
+.plea__said i {
+  margin-left: 7px;
+  padding: 0 5px 1px;
+  background: rgba(154, 91, 18, 0.16);
+  font-style: normal;
+}
+
+.plea__shows {
+  opacity: 0.8;
+}
+
+.plea__hope {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: #e0922c;
+  transform-origin: left;
+  transition: transform 300ms linear;
+}
+
+@keyframes plea-in {
+  from {
+    transform: translateY(-24px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plea {
+    animation: none;
+  }
+}
+
 /* --- A ETIQUETA DA MÃO ---------------------------------------------------- */
 .handhint {
   position: fixed;
@@ -1512,6 +1616,20 @@ body {
     align-items: flex-start;
   }
 
+  /* No celular o alto da tela é do mapa e do cinto: o chamado fica embaixo do
+     mapa, à direita do cinto. */
+  .pleas {
+    top: calc(var(--map) + 26px + env(safe-area-inset-top, 0px));
+    left: 112px;
+    right: 12px;
+    transform: none;
+    align-items: flex-end;
+  }
+
+  .plea {
+    max-width: 100%;
+  }
+
   .powers__bar {
     display: grid;
     grid-template-columns: repeat(2, auto);
@@ -1522,14 +1640,18 @@ body {
   }
 
   .powers__tip {
-    max-width: 46vw;
+    max-width: calc(100vw - var(--map) * 1.72 - 136px);
     text-align: left;
   }
 
+  /* A palheta desce para baixo do mapa, e o chamado que houver fica acima dela. */
   .voice {
-    max-width: 52vw;
-    justify-content: flex-start;
-    order: -1;
+    position: fixed;
+    top: calc(var(--map) + 104px + env(safe-area-inset-top, 0px));
+    left: 112px;
+    right: 12px;
+    max-width: none;
+    justify-content: flex-end;
   }
 }
 
