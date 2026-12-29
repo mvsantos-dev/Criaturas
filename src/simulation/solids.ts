@@ -36,7 +36,11 @@ export class Solids {
   }
 
   blocked(terrain: Terrain, x: number, y: number): boolean {
-    if (isWaterAt(terrain, x, y)) return true;
+    return isWaterAt(terrain, x, y) || this.stony(x, y);
+  }
+
+  /** Só as pedras: para quem nada. */
+  stony(x: number, y: number): boolean {
     const reach2 = BLOCK_RADIUS * BLOCK_RADIUS;
     for (let i = 0; i < this.x.length; i++) {
       const dx = this.x[i]! - x;

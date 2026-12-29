@@ -2,7 +2,7 @@ import { MACHINE, machineInfo, type MachineId } from '@core';
 import { VARIANT, Item, SceneryResource, type ItemKind } from '@world';
 import { Identity } from '@creatures';
 import { Transform, type World } from '@engine';
-import { AT_DESK, Machine, ORDER, findComputer, type OrderKind } from '@simulation';
+import { AT_DESK, Machine, ORDER, Trasgo, findComputer, type OrderKind } from '@simulation';
 import type { UnderHand } from '@rendering';
 
 /**
@@ -61,7 +61,10 @@ export function itemName(world: World, id: number): string {
   const machine = machineOf(world, id);
   if (machine) return machineInfo(machine.kind as MachineId).the;
   const item = world.store(Item).get(id);
-  if (!item) return 'isto';
+  if (!item) {
+    const trasgo = world.hasComponent(Trasgo) ? world.store(Trasgo).get(id) : undefined;
+    return trasgo?.name ?? 'isto';
+  }
   if (item.kind === 'fruit' && item.toxic) return 'o cogumelo';
   return GIFT_NAMES[item.variant] ?? ITEM_NAMES[item.kind];
 }

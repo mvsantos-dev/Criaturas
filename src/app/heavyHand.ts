@@ -14,8 +14,11 @@ import {
   roar,
   slap,
   slapBeast,
+  Trasgo,
   beastOf,
   stoneAt,
+  slapTrasgo,
+  startleTrasgos,
   type StoneReply,
 } from '@simulation';
 import type { FeedbackKind, PowerPhase, Renderer, UnderHand } from '@rendering';
@@ -48,6 +51,8 @@ const BEAST_REACH = 30;
 /** Dois tapas no mesmo segundo são um tapa só. */
 const SLAP_REST = 0.32;
 const ROAR_REST = 1.1;
+/** Até onde um trasgo ouve. */
+const ROAR_CARRIES = 210;
 
 const WHY_NOT: Partial<Record<StoneReply, string>> = {
   water: 'na água ela afunda',
@@ -105,6 +110,13 @@ export function createHeavyHand(options: HeavyHandOptions): HeavyHand {
       slapBeast(world, x, y);
       return;
     }
+    if (target.kind === 'item') {
+      const reply = world.hasComponent(Trasgo) ? slapTrasgo(world, target.id, x, y) : null;
+      if (!reply) return;
+      slapReady = clock + SLAP_REST;
+      say(reply.lesson ? `não: ${reply.lesson}` : 'não entendeu por quê', x, y - 26);
+      return;
+    }
     if (target.kind !== 'creature' || isEgg(world, target.id)) return;
     slapReady = clock + SLAP_REST;
     const spot = world.store(Transform).get(target.id);
@@ -121,6 +133,7 @@ export function createHeavyHand(options: HeavyHandOptions): HeavyHand {
   const bellow = (x: number, y: number): void => {
     if (clock < roarReady) return;
     roarReady = clock + ROAR_REST;
+    startleTrasgos(world, x, y, ROAR_CARRIES);
     const { stood } = roar(world, x, y);
     if (stood >= 0)
       options.note(stood, `${world.store(Identity).get(stood)?.name ?? ''} não correu`);

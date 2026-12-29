@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { KNOWN, babble } from './language';
 import { createRng } from './rng';
+import { isRude } from './rude';
 import {
   MEANING,
   MEANING_COUNT,
@@ -14,6 +16,7 @@ import {
   mishear,
   settle,
   understand,
+  washMouth,
   type TongueState,
 } from './tongue';
 
@@ -86,9 +89,40 @@ describe('a língua que ninguém ensinou', () => {
       const sounds = freshSounds(rng);
       const word = coin(sounds, i % 3 === 0, rng);
       expect(word).toMatch(/^[a-z]{4,8}$/);
-      expect(word).not.toMatch(/kak|kok|put|pik|mer|fod|bos|ku/);
-      expect(mishear(word, sounds, rng)).toHaveLength(word.length);
+      expect(word).not.toMatch(/kak|kok|put|pik|mer|fod|bos|ku|nig|neg|mak/);
+      const heard = mishear(word, sounds, rng);
+      expect(heard).toHaveLength(word.length);
+      expect(isRude(heard)).toBe(false);
     }
+  });
+
+  it('o filtro ouve o som, e não a grafia; e não se assusta com palavra boa', () => {
+    for (const bad of ['niga', 'nigu', 'NEGA', 'Puta', 'cacá', 'piquí', 'fagi', 'kiki', 'macaco']) {
+      expect(isRude(bad), bad).toBe(true);
+    }
+    for (const good of ['reni', 'lala', 'bobo', 'mumu', 'nini', 'sola', 'dadu', 'vemo', 'luma']) {
+      expect(isRude(good), good).toBe(false);
+    }
+  });
+
+  it('a SUA palavra dita torta também não vira outra: "fruta" é o caso clássico', () => {
+    for (const word of ['fruta', 'puxar', 'bola', 'água', 'comer', 'correr', 'pegar', 'casa']) {
+      for (let roll = 0; roll < 1; roll += 0.003) {
+        const said = babble(word, KNOWN * 0.8, roll);
+        // Meia palavra com reticências é gagueira; o que não pode é a palavra inteira.
+        if (!said.endsWith('…')) expect(isRude(said), `${word} → ${said}`).toBe(false);
+      }
+    }
+  });
+
+  it('um jardim guardado antes do filtro esquece a palavra feia, e só ela', () => {
+    const tongue = createTongue({ open: 'nmgkt', vowels: 'aie', close: '' });
+    tongue.words[MEANING.danger] = [
+      { form: 'niga', weight: 0.9 },
+      { form: 'temi', weight: 0.3 },
+    ];
+    washMouth(tongue);
+    expect(tongue.words[MEANING.danger]).toEqual([{ form: 'temi', weight: 0.3 }]);
   });
 
   it('filhote dobra a sílaba quase sempre', () => {

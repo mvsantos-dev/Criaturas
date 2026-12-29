@@ -13,6 +13,7 @@ import { HandHint } from './components/HandHint';
 import { Nest } from './components/Nest';
 import { Pouch } from './components/Pouch';
 import { Return } from './components/Return';
+import { Rival } from './components/Rival';
 import { Moments } from './components/Moments';
 import { SpeechBox } from './components/SpeechBox';
 import { SoundButton } from './components/SoundButton';
@@ -55,6 +56,7 @@ export function App({ mountCanvas }: AppProps) {
       <Nest />
       <HandHint />
       <Pouch />
+      <Rival />
       <Return />
     </div>
   );

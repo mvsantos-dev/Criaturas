@@ -303,3 +303,29 @@ export {
 export type { HerbView, PickReply } from './herbs';
 export { giveRemedy, herbSystem } from './systems/herbSystem';
 export type { GiveReply } from './systems/herbSystem';
+export {
+  BurrowResource,
+  FRESH,
+  MOST_TRASGOS,
+  Trasgo,
+  VICE,
+  VICE_NAME,
+  burrowOf,
+  createBurrow,
+  dropTrasgo,
+  feedTrasgo,
+  grabTrasgo,
+  letGoOfTrasgos,
+  moveTrasgo,
+  petTrasgo,
+  readTrasgo,
+  readTrasgos,
+  slapTrasgo,
+  spawnTrasgo,
+  startleTrasgos,
+  trasgoAt,
+  trasgoSystem,
+  trasgosOf,
+} from './trasgos';
+export type { Burrow, TrasgoCard, TrasgoDoing, TrasgoView } from './trasgos';
+export { washGarden } from './wash';

@@ -22,6 +22,7 @@ import { dreadCard, terrify } from './dread';
 import { fireAt } from './machines';
 import { faithOf, runFrom } from './faith';
 import { comeThank } from './pleas';
+import { plod } from './plod';
 import { dropCarried } from './routines';
 import { solids } from './solids';
 import { utter } from './systems/tongueSystem';
@@ -310,7 +311,7 @@ function live(world: World, beast: Beast, dt: number): void {
         beast.toY = clamp(beast.y + Math.sin(angle) * 130, 8, world.config.height - 8);
         beast.stuck = 0;
       }
-      go(world, beast, beast.toX, beast.toY, PROWL, dt);
+      plod(world, beast, beast, beast.toX, beast.toY, PROWL, dt);
       return;
     }
     case 'chasing': {
@@ -332,7 +333,7 @@ function live(world: World, beast: Beast, dt: number): void {
         to(beast, 'biting');
         return;
       }
-      go(world, beast, spot.x, spot.y, CHASE, dt);
+      plod(world, beast, beast, spot.x, spot.y, CHASE, dt);
       if (Math.floor(beast.clock / 3.2) !== Math.floor((beast.clock - dt) / 3.2)) {
         makeNoise(world, 'growl', beast.x, beast.y, 0.6);
       }
@@ -343,7 +344,7 @@ function live(world: World, beast: Beast, dt: number): void {
       if (beast.clock > CHEWS) to(beast, 'prowling');
       return;
     case 'cowed':
-      go(world, beast, beast.toX, beast.toY, RUNS, dt);
+      plod(world, beast, beast, beast.toX, beast.toY, RUNS, dt);
       if (beast.clock > 3.4) to(beast, 'prowling');
       return;
     default:
@@ -378,30 +379,6 @@ function choose(world: World, beast: Beast): number {
     }
   });
   return best;
-}
-
-function go(world: World, beast: Beast, x: number, y: number, speed: number, dt: number): void {
-  const terrain = world.getResource(TerrainResource);
-  let angle = Math.atan2(y - beast.y, x - beast.x);
-  // Barrada, contorna: a mesma teimosia de lado que as criaturas têm.
-  if (beast.stuck > 0.2) angle += beast.side * Math.min(1.9, 0.9 + beast.stuck * 0.5);
-  const step = speed * dt;
-  const nx = clamp(beast.x + Math.cos(angle) * step, 4, world.config.width - 4);
-  const ny = clamp(beast.y + Math.sin(angle) * step, 4, world.config.height - 4);
-  const free = (px: number, py: number): boolean => !solids.blocked(terrain, px, py);
-  if (free(nx, ny) || !free(beast.x, beast.y)) {
-    beast.x = nx;
-    beast.y = ny;
-    beast.stuck = Math.max(0, beast.stuck - dt * 0.7);
-    return;
-  }
-  if (free(nx, beast.y)) beast.x = nx;
-  else if (free(beast.x, ny)) beast.y = ny;
-  beast.stuck += dt;
-  if (beast.stuck > 3.5) {
-    beast.side = -beast.side;
-    beast.stuck = 0.3;
-  }
 }
 
 function bite(world: World, beast: Beast): void {

@@ -52,6 +52,9 @@ export type Effect =
   | 'fever'
   | 'gulp'
   | 'pluck'
+  // Os trasgos
+  | 'snicker'
+  | 'grunt'
   // Uma coisa que nunca tinha acontecido
   | 'unlock'
   // O corpo delas
@@ -110,6 +113,8 @@ export const EFFECT_LEVEL: Partial<Record<Effect, number>> = {
   gulp: 1.7,
   pluck: 2.4,
   fever: 1.6,
+  snicker: 1.8,
+  grunt: 1.5,
 };
 
 /** Quanto tempo, no mínimo, entre dois iguais. */
@@ -479,6 +484,36 @@ export function playEffect(kind: Effect, { now: t, pipe, rush }: Toolkit): void 
         0.045,
         'sawtooth',
       );
+      break;
+    case 'snicker':
+      // Riso de nariz, para dentro: a mesma risada das criaturas, virada ao avesso.
+      for (let i = 0; i < 5; i++) {
+        const hz = 300 * v * (1 - i * 0.05 + (i % 2) * 0.16);
+        pipe(
+          t + i * 0.1,
+          [
+            [0, hz * 1.25],
+            [0.03, hz],
+            [0.07, hz * 0.8],
+          ],
+          0.13,
+          'sawtooth',
+        );
+        rush(t + i * 0.1, 0.04, 0.16, 'bandpass', 1500, 900, 1.4);
+      }
+      break;
+    case 'grunt':
+      pipe(
+        t,
+        [
+          [0, 190 * v],
+          [0.07, 250 * v],
+          [0.22, 105 * v],
+        ],
+        0.24,
+        'sawtooth',
+      );
+      rush(t, 0.14, 0.2, 'lowpass', 700, 260, 1);
       break;
     case 'sneeze':
       // "A… a… TCHIM": dois fôlegos, e o estouro.

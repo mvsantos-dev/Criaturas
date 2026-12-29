@@ -17,7 +17,7 @@ import {
   powerArt,
 } from '@core';
 
-const drawn = new Map<number, string>();
+const drawn = new Map<number | string, string>();
 
 /**
  * O desenho em letras de um poder ou de um gesto, virado imagem uma vez só.
@@ -50,7 +50,12 @@ export function letterIcon(tool: number): string {
 }
 
 /** Um desenho feito a `put`, virado imagem uma vez só. */
-function sketch(id: number, wide: number, tall: number, draw: (put: Put) => void): string {
+export function sketch(
+  id: number | string,
+  wide: number,
+  tall: number,
+  draw: (put: Put) => void,
+): string {
   const known = drawn.get(id);
   if (known !== undefined) return known;
   const canvas = document.createElement('canvas');

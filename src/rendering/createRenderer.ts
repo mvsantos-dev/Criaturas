@@ -4,6 +4,7 @@ import {
   BIOME,
   BUSH,
   HERB_H,
+  TRASGO_H,
   MACHINE_H,
   MACHINE_W,
   EGG_CRACK_AT,
@@ -47,8 +48,15 @@ import {
 } from './ground/paintGround';
 import { PowerFx, type Burst, type ForcesView } from './effects/powerFx';
 import { Mist } from './effects/mist';
-import { Standing, type BeastView, type HerbSprite, type MachineView } from './effects/standing';
+import {
+  Standing,
+  type BeastView,
+  type HerbSprite,
+  type TrasgoSprite,
+  type MachineView,
+} from './effects/standing';
 import { HERB_PIXEL, herbTextures } from './textures/herbs';
+import { TRASGO_PIXEL } from './textures/trasgo';
 import { MACHINE_PIXEL, machineTextures } from './textures/machines';
 import { bodyMotion } from './creature/motion';
 import { paintCloud, paintSkyBands } from './ground/paintSky';
@@ -98,6 +106,9 @@ export interface FrameInput {
   machines?: readonly MachineView[];
   /** Os pés de erva. */
   herbs?: readonly HerbSprite[];
+  /** O outro povo, e a toca dele. */
+  trasgos?: readonly TrasgoSprite[];
+  burrow?: { x: number; y: number; egg: boolean } | null;
   /** Por bioma, o quanto a névoa já saiu; sem isto não há névoa. */
   lifted?: readonly number[] | undefined;
   /** A palavra que o computador mostra, do jeito que se diz neste jardim. */
@@ -771,6 +782,7 @@ export function createRenderer(options: RendererOptions): Renderer {
   let mist: Mist | null = null;
   let lastMachines: readonly MachineView[] = [];
   let lastHerbs: readonly HerbSprite[] = [];
+  let lastTrasgos: readonly TrasgoSprite[] = [];
   const calm =
     typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   let powerG: Graphics | null = null;
@@ -1121,6 +1133,15 @@ export function createRenderer(options: RendererOptions): Renderer {
         best = one.id;
       }
     }
+    // O trasgo anda: a folga é a de um bicho, e ele ganha do que estiver no chão.
+    for (const one of lastTrasgos) {
+      if (!insideSprite(worldX, worldY, one.x, one.y, 11, TRASGO_H * TRASGO_PIXEL, 5)) continue;
+      const depth = isoDepth(one.x, one.y) + 20;
+      if (depth > bestDepth) {
+        bestDepth = depth;
+        best = one.id;
+      }
+    }
     // As máquinas se pegam do mesmo jeito; o desenho inteiro é alvo, e não só o pé.
     for (const one of lastMachines) {
       const wide = MACHINE_W * MACHINE_PIXEL * 0.42;
@@ -1339,7 +1360,8 @@ export function createRenderer(options: RendererOptions): Renderer {
     } else if (target.kind === 'item') {
       const machine =
         lastMachines.find((one) => one.id === target.id) ??
-        lastHerbs.find((one) => one.id === target.id);
+        lastHerbs.find((one) => one.id === target.id) ??
+        lastTrasgos.find((one) => one.id === target.id);
       const at = lastItemIds?.indexOf(target.id) ?? -1;
       if (machine) {
         x = machine.x;
@@ -2456,6 +2478,7 @@ export function createRenderer(options: RendererOptions): Renderer {
       lastItemIds = input.itemIds;
       lastMachines = input.machines ?? [];
       lastHerbs = input.herbs ?? [];
+      lastTrasgos = input.trasgos ?? [];
 
       const now = performance.now();
       const dt = lastTime === 0 ? 0 : Math.min((now - lastTime) / 1000, 0.1);
@@ -3066,6 +3089,8 @@ export function createRenderer(options: RendererOptions): Renderer {
       }
       standing?.forgetRiders();
       for (const one of lastHerbs) standing?.herb(one);
+      standing?.burrow(input.burrow, elapsed);
+      for (const one of lastTrasgos) standing?.trasgo(one, input.alpha, dt, elapsed);
       for (const one of lastMachines) standing?.machine(one, elapsed);
       mist?.update(input.lifted, input.creatures, input.darkness, dt, elapsed);
       standing?.beast(input.beast, input.alpha, dt, elapsed);

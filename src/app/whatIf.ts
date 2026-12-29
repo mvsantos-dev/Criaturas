@@ -27,6 +27,7 @@ import {
   DEED_TEXT,
   beastOf,
   Herb,
+  readTrasgo,
   helps,
   illnessOf,
   dreadOf,
@@ -219,6 +220,21 @@ const IN_THE_MIST: Hint = {
 /** O que se larga no chão. Na névoa, nada se larga. */
 const PLACES: ReadonlySet<number> = new Set([TOOL.ball, TOOL.gift, TOOL.egg]);
 
+/** O que a mão faria com ele agora — e se é hora de ensinar. */
+function trasgoHint(world: World, id: number, tool: number): Hint | null {
+  const card = readTrasgo(world, id);
+  if (!card) return null;
+  const { name, friend, fresh } = card;
+  const lesson = fresh ? { note: `acabou de ${fresh}` } : {};
+  if (tool === DEED.slap) return { text: `dar um tapa em ${name}`, tone: 'harm', ...lesson };
+  if (tool === TOOL.food) return { text: `dar comida a ${name}`, ...lesson };
+  if (tool === TOOL.heart) return { text: `fazer um agrado em ${name}`, ...lesson };
+  return {
+    text: friend ? `${name}, seu amigo` : `${name}, o trasgo`,
+    note: fresh ? `acabou de ${fresh}: um tapa agora ensina` : card.text,
+  };
+}
+
 function herbHint(world: World, id: number): Hint | null {
   const herb = world.hasComponent(Herb) ? world.store(Herb).get(id) : undefined;
   if (!herb) return null;
@@ -298,7 +314,7 @@ function toolHint(world: World, under: UnderHand, tool: number, who: number | nu
       if (egg) return { text: 'segure para aquecer o ovo' };
       return { text: `${name} · segure para afagar`, note: innerVoice(world, id).text };
     case 'item': {
-      const herb = herbHint(world, id);
+      const herb = herbHint(world, id) ?? trasgoHint(world, id, tool);
       if (herb) return herb;
       const machine = machineOf(world, id);
       if (machine) {
@@ -355,6 +371,10 @@ function deedHint(world: World, under: UnderHand, deed: number): Hint | null {
       if (kind === 'water') return { text: 'na água ela afunda', tone: 'idle' };
       return { text: 'cair uma pedra aqui', note: 'arraste para erguer um muro' };
     case DEED.slap:
+      if (kind === 'item') {
+        const trasgo = trasgoHint(world, id, deed);
+        if (trasgo) return trasgo;
+      }
       if (onBeast) return { text: 'bater na fera', note: 'três tapas e ela some' };
       if (!person) return { text: 'toque uma criatura', tone: 'idle' };
       return {

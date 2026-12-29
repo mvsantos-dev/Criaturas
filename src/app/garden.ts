@@ -80,6 +80,12 @@ import {
   captivitySystem,
   dreadSystem,
   beastSystem,
+  BurrowResource,
+  Trasgo,
+  createBurrow,
+  letGoOfTrasgos,
+  trasgoSystem,
+  washGarden,
   LairResource,
   createLair,
   SpeechwaysResource,
@@ -152,6 +158,7 @@ export function createGarden(seed: number): Garden {
   world.register(Blood);
   world.register(Herb);
   world.register(HerbTrip);
+  world.register(Trasgo);
   world.setResource(PlayerResource, { x: 0, y: 0, present: false });
   world.setResource(DeathsResource, []);
   world.setResource(SpeechResource, []);
@@ -172,6 +179,7 @@ export function createGarden(seed: number): Garden {
   world.setResource(DiscoveriesResource, createDiscoveries());
   world.setResource(RegionsResource, createRegions());
   world.setResource(PouchResource, createPouch());
+  world.setResource(BurrowResource, createBurrow());
   world.setResource(LineagesResource, createLineages());
   world.setResource(WatchedResource, createWatched());
   world.setResource(SpeciesResource, {
@@ -222,6 +230,8 @@ export function createGarden(seed: number): Garden {
     .add(captivitySystem)
     // E a fera manda mais que tudo.
     .add(beastSystem)
+    // E o outro povo, que mora aqui.
+    .add(trasgoSystem)
     .add(decisionSystem)
     .add(idleSystem)
     .add(movementSystem)
@@ -284,5 +294,7 @@ export function reopenGarden(record: GardenRecord): Garden {
   // A mão de quem jogava da outra vez não está mais ali.
   garden.world.setResource(PlayerResource, { x: 0, y: 0, present: false });
   letGoOfMachines(garden.world);
+  letGoOfTrasgos(garden.world);
+  washGarden(garden.world);
   return garden;
 }

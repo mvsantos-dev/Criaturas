@@ -51,7 +51,10 @@ export type NoiseKind =
   | 'queasy'
   | 'fever'
   | 'gulp'
-  | 'pluck';
+  | 'pluck'
+  // Os trasgos
+  | 'snicker'
+  | 'grunt';
 
 export interface Noise {
   kind: NoiseKind;

@@ -1,3 +1,5 @@
+import { isRude } from './rude';
+
 /**
  * A LINGUAGEM.
  *
@@ -151,12 +153,14 @@ export function babble(text: string, grasp: number, roll: number): string {
   const near = grasp / KNOWN;
   if (parts.length === 1) return near < 0.5 ? `${last.slice(0, 2)}…` : `${last}${last.slice(-1)}?`;
   if (near < 0.34) return `${last}…`;
-  if (near < 0.67) return `${last}-${last}`;
+  // Meia palavra e sílaba trocada também caem em palavrão: "fruta" que o diga.
+  const twice = isRude(last + last) ? `${last}…` : `${last}-${last}`;
+  if (near < 0.67) return twice;
   const swapped = [...parts];
   const at = Math.floor(roll * parts.length) % parts.length;
   swapped[at] = SOFT[Math.floor(roll * 97) % SOFT.length]!;
   const said = swapped.join('');
-  return said === text ? `${last}-${last}` : said;
+  return said === text || isRude(said) ? twice : said;
 }
 
 const SOFT = ['pu', 'ba', 'mi', 'lu', 'ta', 'ne'] as const;

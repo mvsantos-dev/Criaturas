@@ -46,6 +46,8 @@ const ALL: Record<Effect, true> = {
   fever: true,
   gulp: true,
   pluck: true,
+  snicker: true,
+  grunt: true,
 };
 
 interface Sounded {

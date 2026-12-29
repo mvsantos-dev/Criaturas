@@ -9,11 +9,15 @@ import {
   RARE_COUNT,
   RARE_FIRST,
   RARE_NAME,
+  REMEDIES,
+  remedyInfo,
+  subjects,
+  type RemedyId,
   TAIL_LABEL,
   type Look,
 } from '@core';
 import { Transform, defineResource, type System, type World } from '@engine';
-import { Appearance, Behavior, Bio, Creature, Identity, Words } from '@creatures';
+import { Appearance, Behavior, Bio, Creature, Identity, Memory, Words } from '@creatures';
 import { SPECIES } from '@genetics';
 import { AmbientResource } from '@world';
 import { inTheCage } from './captivity';
@@ -22,6 +26,7 @@ import { moment } from './moments';
 import { RegistryResource, personOf } from './registry';
 import { ROUTINE } from './routines';
 import { Plan } from './systems/planSystem';
+import { Trasgo, trasgoAt, trasgosOf } from './trasgos';
 
 /**
  * A ENCICLOPÉDIA — o que já se viu neste jardim.
@@ -106,6 +111,23 @@ const machine = (kind: number, name: string, text: string, hint: string): FindEn
   key: `machine:${kind}`,
 });
 
+/** Longe dos números dos bichinhos do mato. */
+const TRASGO = 100;
+const TAME = 101;
+
+const heal = (id: RemedyId): FindEntry => {
+  const { name, heals, grows } = remedyInfo(id);
+  return {
+    ...act(
+      '',
+      `se curar com ${name}`,
+      `Mastigou, fez careta e melhorou. Serve para ${heals}.`,
+      `uma erva que cresce ${grows}`,
+    ),
+    key: `heal:${id}`,
+  };
+};
+
 export const CATALOG: readonly FindEntry[] = [
   ...forms('ears', EARS_LABEL, [
     'O primeiro degrau depois da antena.',
@@ -167,6 +189,13 @@ export const CATALOG: readonly FindEntry[] = [
   wild(10, 'lagarto', 'Toma sol na pedra.', 'na areia'),
   wild(11, 'tartaruga', 'Tem mais idade que o jardim.', 'no brejo'),
   wild(12, 'esquilo', 'Guarda noz e esquece onde.', 'na mata'),
+  wild(
+    TRASGO,
+    'trasgo',
+    'Orelha comprida, um dente só. Mora no brejo, leva o que não é dele, e aprende.',
+    'alguém tem deixado pegadas no brejo',
+  ),
+  wild(TAME, 'trasgo manso', 'Não bate mais. Às vezes traz fruta.', 'paciência, e comida na mão'),
   act('word', 'dizer uma palavra', 'Saiu torto, e depois certo.', 'aquela máquina serve para isso'),
   act('tag', 'pega-pega', 'Uma corre, a outra pega, e a vez troca.', 'duas entediadas'),
   act(
@@ -224,6 +253,7 @@ export const CATALOG: readonly FindEntry[] = [
   machine(MACHINE.fire, 'se esquentar', 'Sentou e ficou olhando.', 'frio, e uma fogueira'),
   machine(MACHINE.fruiter, 'pedir uma fruta', 'Aperta, e cai.', 'fome, e uma máquina'),
   machine(MACHINE.door, 'atravessar o portal', 'Entrou aqui, saiu lá.', 'dois portais'),
+  ...REMEDIES.map(heal),
   act('caged', 'ficar presa', 'E esperar que alguém abra.', 'um cerco de pedras'),
 ];
 
@@ -339,6 +369,20 @@ export const discoverySystem: System = {
       const company = companyOf(world, id);
       if (company) discover(world, `act:${company.scene}`, id);
       if (inTheCage(world, id)) discover(world, 'act:caged', id);
+      const memory = world.store(Memory).get(id);
+      if (memory) {
+        for (const herb of REMEDIES) {
+          if (memory.valenceOf(subjects.thing(200 + herb)) > 0.3)
+            discover(world, `heal:${herb}`, id);
+        }
+      }
+      if (trasgosOf(world) > 0) {
+        const at = world.store(Transform).get(id);
+        const near = at ? trasgoAt(world, at.x, at.y, 60) : -1;
+        if (near >= 0) {
+          discover(world, `wild:${world.store(Trasgo).get(near)!.friend ? TAME : TRASGO}`, id);
+        }
+      }
     });
     meet(world);
   },

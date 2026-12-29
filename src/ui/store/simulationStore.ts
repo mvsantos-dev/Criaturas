@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { MEANING, TOOL, isPower, type Look } from '@core';
 import type { ScoredOption } from '@ai';
 import type {
+  TrasgoCard,
   BeginningView,
   Brood,
   ChronicleEntry,
@@ -321,6 +322,8 @@ interface UiState {
   beginning: BeginningCard | null;
   moments: readonly MomentCard[];
   comeback: ComebackCard | null;
+  /** O trasgo que você está olhando. */
+  rival: TrasgoCard | null;
   /** Os ovos, do que falta menos ao que falta mais. */
   broods: readonly Brood[];
   /**
@@ -402,6 +405,7 @@ interface UiState {
   nextMoment: () => void;
   setBroods: (broods: readonly Brood[]) => void;
   setComeback: (comeback: ComebackCard | null) => void;
+  setRival: (rival: TrasgoCard | null) => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -434,6 +438,7 @@ export const useUiStore = create<UiState>((set) => ({
   moments: [],
   broods: [],
   comeback: null,
+  rival: null,
   debug: false,
   thinking: null,
   bookOpen: false,
@@ -470,7 +475,13 @@ export const useUiStore = create<UiState>((set) => ({
   setRunning: (running) => set({ isRunning: running }),
   setSpeed: (speed) => set({ speed }),
   setStats: (stats) => set({ stats }),
-  setSelectedId: (id) => set({ selectedId: id, selectedIds: id === null ? [] : [id] }),
+  // Uma ficha por vez: a dela e a do trasgo moram no mesmo canto.
+  setSelectedId: (id) =>
+    set({
+      selectedId: id,
+      selectedIds: id === null ? [] : [id],
+      ...(id === null ? {} : { rival: null }),
+    }),
   dismissGroup: () => set({ selectedIds: [] }),
   setSelectedIds: (ids) => set({ selectedIds: ids, selectedId: ids[0] ?? null }),
   setFollowId: (id) => set({ followId: id }),
@@ -501,6 +512,7 @@ export const useUiStore = create<UiState>((set) => ({
     set((state) => ({ moments: [...state.moments, ...moments].slice(0, 5) })),
   setBroods: (broods) => set({ broods }),
   setComeback: (comeback) => set({ comeback }),
+  setRival: (rival) => set({ rival }),
   nextMoment: () => set((state) => ({ moments: state.moments.slice(1) })),
   setSpeech: (speech) => set((state) => ({ speech: { ...state.speech, ...speech } })),
 }));

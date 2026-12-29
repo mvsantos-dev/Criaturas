@@ -24,6 +24,7 @@ export * from './faces';
 export * from './figure';
 export * from './flora';
 export * from './noise';
+export { isRude } from './rude';
 export * from './egg';
 export { TOOL, TOOL_COUNT, TOOL_NAMES, TOOL_HINTS, ICON, ICON_COUNT } from './tools';
 export type { ToolId } from './tools';
@@ -61,3 +62,4 @@ export type { MemoryRecord, MemorySubject, MemoryTrace, Episode, EpisodeInput } 
 export { FEEL_ART, FEEL_INK, FEEL_NAMES } from './feels';
 export type { Feel } from './feels';
 export * from './chemistry';
+export * from './trasgo';

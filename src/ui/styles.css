@@ -932,6 +932,69 @@ body {
   color: var(--ink);
 }
 
+.flask__tube--danger b {
+  background: #c4452f;
+}
+
+.rival__face {
+  width: 140px;
+  height: 120px;
+  padding: 10px 6px 0;
+  background: linear-gradient(#9cc8c0 0 70%, #5f8a5a 70%);
+  image-rendering: pixelated;
+}
+
+.rival__name {
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.rival__bond {
+  color: var(--leaf-ink);
+  font-weight: 700;
+}
+
+.rival__doing {
+  margin: 0;
+  color: var(--ink-soft);
+  font-style: italic;
+  text-align: center;
+}
+
+.rival .caged {
+  margin: 0;
+}
+
+.rival h4 {
+  margin: 2px 0 -4px;
+}
+
+@media (max-width: 720px) {
+  .rival {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 14px;
+  }
+
+  .rival > header,
+  .rival > p {
+    grid-column: 1 / -1;
+  }
+
+  .rival h4 {
+    display: none;
+  }
+
+  .rival .flask {
+    font-size: 12px;
+  }
+
+  .rival__face {
+    width: 92px;
+    height: 78px;
+  }
+}
+
 /* --- A VOLTA --------------------------------------------------------------
    Um cartão no meio, e o jardim inteiro atrás, correndo para te alcançar. */
 .comeback {

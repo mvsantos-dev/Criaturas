@@ -129,6 +129,15 @@ import {
   giveRemedy,
   pickHerb,
   readHerbs,
+  Trasgo,
+  burrowOf,
+  dropTrasgo,
+  feedTrasgo,
+  grabTrasgo,
+  moveTrasgo,
+  petTrasgo,
+  readTrasgo,
+  readTrasgos,
   fondestOf,
   livedAlone,
   Machine,
@@ -353,6 +362,37 @@ export function createApp(
     sounds.effect('nope');
   }
 
+  /**
+   * O TRASGO, com a mão. Comida e agrado pela ferramenta; com a mão vazia, a ficha dele.
+   * Um agrado logo depois de uma travessura também ensina — a travessura.
+   */
+  const tapTrasgo = (id: number): boolean => {
+    const spot = world.store(Transform).get(id);
+    if (!spot || !world.store(Trasgo).has(id)) return false;
+    const { name } = world.store(Trasgo).get(id)!;
+    const tell = (text: string): void =>
+      activeRenderer?.say({ text, tone: 'god', life: 1.6 }, spot.x, spot.y - 30);
+    if (tool() === TOOL.food || tool() === TOOL.heart) {
+      const reply = tool() === TOOL.food ? feedTrasgo(world, id) : petTrasgo(world, id);
+      if (reply === 'refused') {
+        activeRenderer?.emit('anger', spot.x, spot.y - 16);
+        tell(`${name} não quer saber de você`);
+      } else if (reply === 'full') tell(`${name} está cheio`);
+      else {
+        activeRenderer?.emit(reply === 'wary' ? 'question' : 'heart', spot.x, spot.y - 16);
+        if (reply === 'wary') tell(`${name} deixou, desconfiado`);
+      }
+    }
+    clearSelection();
+    store.getState().setRival(readTrasgo(world, id));
+    return true;
+  };
+  /** A ficha dele anda junto com ele. */
+  const pushRival = (): void => {
+    const { rival, setRival } = store.getState();
+    if (rival) setRival(readTrasgo(world, rival.id));
+  };
+
   /** Colher. A mão, a folha, e o bolso; com o livro, ainda não há palavra para isso. */
   const tapHerb = (id: number): boolean => {
     const spot = world.store(Transform).get(id);
@@ -365,6 +405,7 @@ export function createApp(
       makeNoise(world, 'pluck', spot.x, spot.y);
       activeRenderer?.say({ text: `+1 ${name}`, tone: 'god', life: 1.3 }, spot.x, spot.y - 24);
       pushLeaves();
+      pushRival();
       return true;
     }
     const text =
@@ -802,6 +843,8 @@ export function createApp(
       beast: beastOf(world),
       machines: readMachines(world),
       herbs: readHerbs(world),
+      trasgos: readTrasgos(world),
+      burrow: burrowOf(world),
       lifted: world.getResource(RegionsResource).lifted,
       screenText: screenText(),
       clear: desk.seated ? (theMachine(world) ?? undefined) : undefined,
@@ -974,6 +1017,9 @@ export function createApp(
         color: creatureBuffer.look[i]?.body ?? 0xf5d010,
         egg: creatureBuffer.egg[i]! >= 0,
       });
+    }
+    for (const one of readTrasgos(world)) {
+      dots.push({ id: one.id, x: one.x, y: one.y, color: 0x5a2f6a, egg: false });
     }
     const view = activeRenderer.viewport();
     const [centerX, centerY] = miniature.toMap(...activeRenderer.center());
@@ -1258,10 +1304,11 @@ export function createApp(
         speakUp(id, feelingOf(world, id, true));
         pushSelected();
       },
-      onTapItem: (id) => tapHerb(id) || tapMachine(id),
+      onTapItem: (id) => tapTrasgo(id) || tapHerb(id) || tapMachine(id),
       onGrab: (itemId) => {
         // Arrancar com força é colher do mesmo jeito: o pé fica.
         if (tapHerb(itemId)) return;
+        if (grabTrasgo(world, itemId)) return;
         const spotted = world.store(Transform).get(itemId);
         if (spotted && grabMachine(world, itemId)) {
           machineHome = { x: spotted.x, y: spotted.y };
@@ -1279,11 +1326,19 @@ export function createApp(
       },
       onDragHeld: (itemId, x, y) => {
         if (world.store(Herb).has(itemId)) return;
+        if (world.store(Trasgo).has(itemId)) {
+          const was = world.store(Trasgo).get(itemId)!.doing;
+          if (was === 'held' && !moveTrasgo(world, itemId, x, y)) {
+            activeRenderer?.say({ text: 'ai! ele te mordeu', tone: 'god', life: 1.6 }, x, y - 26);
+          }
+          return;
+        }
         if (world.store(Machine).has(itemId)) moveMachine(world, itemId, x, y);
         else moveHeldItem(world, itemId, x, y);
       },
       onRelease: (itemId, x, y, vx, vy) => {
         if (world.store(Herb).has(itemId)) return;
+        if (world.store(Trasgo).has(itemId)) return dropTrasgo(world, itemId);
         if (world.store(Machine).has(itemId)) {
           const reply = dropMachine(world, itemId, machineHome);
           if (reply === 'placed') return;

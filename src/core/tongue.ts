@@ -1,5 +1,6 @@
 import { WORD_TEXT } from './language';
 import type { Rng } from './rng';
+import { isRude } from './rude';
 
 /**
  * A LÍNGUA DELAS.
@@ -174,16 +175,6 @@ export function createTongue(sounds: Sounds): TongueState {
   };
 }
 
-/**
- * O QUE UMA BOCA INVENTADA NÃO PODE INVENTAR.
- *
- * Sílabas sorteadas em português caem em palavrão com uma frequência
- * constrangedora, e o jogo é para qualquer idade. Os sons proibidos são poucos;
- * quem cai num deles sorteia de novo.
- */
-const RUDE =
-  /ku|kag|kak|kok|xix|xot|xan|xup|pik|pir|pin|pau|pip|pen|put|pei|bos|bun|bux|bix|mer|mij|fod|fud|tet|tez|rol|rab|gos|goz|seks|ses|naz|neg|vag|viad|vad|dro|kon|kor|tar|trans|est|bok|mak/;
-
 const vowelish = (letter: string): boolean => VOWELS.includes(letter);
 
 /**
@@ -202,9 +193,11 @@ export function coin(sounds: Sounds, baby: boolean, rng: Rng): string {
       for (let i = 0; i < more; i++) form += syllable();
     }
     if (sounds.close && rng.chance(0.4)) form += rng.pick([...sounds.close]);
-    if (!RUDE.test(form)) return form;
+    if (!isRude(form)) return form;
   }
-  return 'mumu';
+  // Uma família de sons infelizes demais: pede emprestado o que qualquer boca sabe.
+  const soft = (): string => rng.pick(['la', 'le', 'lo', 'ma', 'mo', 'na', 'no', 'nu', 'lu']);
+  return soft() + soft() + soft();
 }
 
 /**
@@ -221,7 +214,7 @@ export function mishear(form: string, sounds: Sounds, rng: Rng): string {
     const pool = [...(vowelish(letter) ? sounds.vowels : sounds.open)].filter((l) => l !== letter);
     if (pool.length === 0) continue;
     const changed = form.slice(0, at) + rng.pick(pool) + form.slice(at + 1);
-    if (!RUDE.test(changed)) return changed;
+    if (!isRude(changed)) return changed;
   }
   return form;
 }
@@ -330,6 +323,18 @@ export function listen(
   }
   keep(tongue, meaning, rng.chance(slip) ? mishear(form, tongue.sounds, rng) : form, HEARD);
   return false;
+}
+
+/**
+ * Esquece o que nunca devia ter sido dito: um jardim guardado antes de o filtro
+ * melhorar ainda sabe a palavra, e a ensinaria aos filhos.
+ */
+export function washMouth(tongue: TongueState): void {
+  for (const sayings of tongue.words) {
+    for (let i = sayings.length - 1; i >= 0; i--) {
+      if (isRude(sayings[i]!.form)) sayings.splice(i, 1);
+    }
+  }
 }
 
 /** De quantas coisas ela já sabe falar. */
