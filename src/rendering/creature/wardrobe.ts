@@ -3,7 +3,7 @@ import { Rectangle, Texture } from 'pixi.js';
 import type { ClipCatalog } from '../anim/clipCatalog';
 import { CLIP_FACE } from './clipFaces';
 import { paintEgg } from './eggPainter';
-import { CELL_W, readPose, type Pose, type Raster } from './pose';
+import { readPose, type Pose, type Raster } from './pose';
 import { CELL_OUT_H, CELL_OUT_W, PAD_TOP, PAD_X, paintStrip } from './stripPainter';
 
 /**
@@ -109,7 +109,6 @@ export class Wardrobe {
         stage,
         ...(scene === undefined ? {} : { scene }),
         mood: worn,
-        cut: clip.cut ?? CELL_W,
       });
       outfit = { frames: toFrames(image, clip.frameCount, CELL_OUT_W), used: this.now };
       this.outfits.set(key, outfit);

@@ -107,7 +107,8 @@ function reachable(): Set<string> {
         const enter = rule.enter?.(s, from);
         if (enter) keys.add(enter);
       }
-      for (const filler of rule.fillers ?? []) keys.add(filler);
+      const fillers = typeof rule.fillers === 'function' ? rule.fillers(s) : rule.fillers;
+      for (const filler of fillers ?? []) keys.add(filler);
       break;
     }
   };

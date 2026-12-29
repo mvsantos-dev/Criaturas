@@ -113,6 +113,16 @@ const SPEAK_RANGE = 70;
  */
 const SPEAK_EVERY = 18;
 /** Acima disto ela tem problema próprio e não está aprendendo nada. */
+/**
+ * CONVERSANDO, ELA ENSINA MAIS.
+ *
+ * Enquanto a conversa durava meio segundo não havia diferença entre conversar e
+ * passar na frente, e a palavra corria pela sorte de duas se cruzarem. Agora que
+ * uma conversa dura o que uma conversa dura, é nela que se aprende: quem parou
+ * para falar com alguém fala mais, e quem escuta presta atenção.
+ */
+const TALKING_GIFT = 1.8;
+const TALKING_PACE = 0.5;
 const BUSY_HUNGER = 0.6;
 const BUSY_THIRST = 0.6;
 const BUSY_FEAR = 0.4;
@@ -442,9 +452,11 @@ export const teachingSystem: System = {
         const word = lexicon.somethingToTeach(theirWords);
         if (word >= 0) {
           const before = theirWords.graspOf(word);
-          teachWord(world, listener, word, SPREAD_GIFT);
+          const talking =
+            mind.intent === 'socialize' || minds.get(listener)?.intent === 'socialize';
+          teachWord(world, listener, word, SPREAD_GIFT * (talking ? TALKING_GIFT : 1));
           say(world, speaker, word, listener);
-          chatter.cooldown = SPEAK_EVERY;
+          chatter.cooldown = SPEAK_EVERY * (talking ? TALKING_PACE : 1);
           if (theirWords.graspOf(word) >= KNOWN && before < KNOWN) {
             const teacher = world.store(Identity).get(speaker)?.name ?? '?';
             const pupil = world.store(Identity).get(listener)?.name ?? '?';

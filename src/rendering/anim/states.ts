@@ -1,4 +1,6 @@
 import { COMPANY, MOOD, POSE, type Intent } from '@core';
+import { DEFAULT_FPS } from './Animator';
+import type { Cleaning } from './cleanStrip';
 
 /**
  * As historinhas, por número.
@@ -84,6 +86,8 @@ export interface CreatureSignals {
   speed: number;
   /** Carregando alguma coisa na boca? */
   carrying: boolean;
+  /** E o que ela leva não é comida: uma pena, uma concha, um presente seu. */
+  treasure?: boolean;
   /**
    * A brincadeira dela é com uma bola QUE EXISTE no jardim?
    *
@@ -214,7 +218,7 @@ export interface StateRule {
    * As tiras daqui passam pela mesma medida de tinta das outras: microanimação
    * também não pode trazer objeto que não existe.
    */
-  fillers?: readonly string[];
+  fillers?: readonly string[] | ((s: CreatureSignals) => readonly string[]);
 }
 
 /**
@@ -235,17 +239,32 @@ export interface StateRule {
  */
 export const IDLE_FILLERS: readonly string[] = [
   'piscar',
-  'ansioso',
-  'estressado',
-  'orgulhoso',
   'olharLados',
   'olharCima',
   'olharBaixo',
   'bocejar',
   'espreguicar',
   'farejar',
-  'entediado',
 ];
+
+/**
+ * E AS QUE DEPENDEM DE COMO ELA ESTÁ.
+ *
+ * Orgulho, estresse e tédio saíam do mesmo sorteio: uma criatura FELIZ
+ * estufava o peito, três segundos depois arregalava os olhos de pânico, três
+ * segundos depois morria de tédio. Cada uma é um bom desenho; em sequência são
+ * um bicho sem cabeça. Agora o humor escolhe a gaveta antes do sorteio.
+ */
+const CONTENT_FILLERS: readonly string[] = [...IDLE_FILLERS, 'orgulhoso'];
+const TENSE_FILLERS: readonly string[] = [...IDLE_FILLERS, 'ansioso', 'estressado'];
+const BORED_FILLERS: readonly string[] = [...IDLE_FILLERS, 'entediado'];
+
+const moodFillers = (s: CreatureSignals): readonly string[] =>
+  s.fear > 0.3 || s.happiness < 0.32
+    ? TENSE_FILLERS
+    : s.happiness > 0.65
+      ? CONTENT_FILLERS
+      : BORED_FILLERS;
 
 /**
  * O REPERTÓRIO DE QUEM ESTÁ REPARANDO EM ALGUMA COISA.
@@ -264,49 +283,152 @@ const THOUGHT_FILLERS: readonly string[] = [
 ];
 
 /**
- * TIRAS QUE PERDEM O OBJETO DESENHADO, PORQUE ELE EXISTE DE VERDADE.
+ * O QUE CADA TIRA PERDE ANTES DE IR PARA A TELA (ver `cleanStrip`).
  *
- * Terceira volta do mesmo defeito, e desta vez do outro lado. Antes o problema
- * era usar uma cena onde o objeto NÃO existia — a bola que ninguém deu. Aqui é o
- * contrário: a bola existe, está ali quicando, com física e sombra, desenhada
- * pelo mundo — e a tira desenha OUTRA por cima. O jogador vê duas e não entende
- * de onde saiu a segunda.
+ * Começou com a bola: o jardim já desenha a dele, com física e sombra, e a tira
+ * desenhava outra por cima. Depois foi o companheiro pálido, que nas cenas de
+ * convívio fazia uma conversa de dois ter quatro bichos.
  *
- * A saída não é jogar fora a pose que o artista desenhou: é recortar o objeto
- * dela. No quadro, o corpo fica à esquerda e o objeto à direita, separados por
- * uma coluna vazia — o carregador acha essa coluna medindo o alfa e corta ali.
- * Fica a criatura brincando, e a bola que rola é a bola de verdade, a que o
- * jogador pode pegar.
+ * E a terceira volta foi a pior. As tiras de APRENDER e as microanimações dela
+ * mostram livro, maçã, pena, flor, balão com coração — e o jogador, olhando uma
+ * criatura PARADA na frente do computador, escreveu: *"ele trocando entre várias
+ * tarefas o tempo todo não parece vivo"*. Ele não estava errado: era o que a
+ * tela mostrava. O que ela está aprendendo aparece no computador, que existe; o
+ * que ela diz aparece no balão, que tem a palavra certa dentro.
  *
- * Só entram aqui tiras cujo objeto se separa do corpo em TODOS os quadros. É
- * medido, não prometido: `clips.test.ts` reprova quem não tiver corte limpo, e o
- * carregador reclama alto em vez de serrar a criatura ao meio.
+ *  - `companion` tira só o boneco e deixa o coração e a exclamação;
+ *  - `everything` deixa o corpo sozinho.
  */
-export const PROP_IN_THE_WORLD: ReadonlySet<string> = new Set([
-  'buscarBola',
-  'filhoteBrinca',
-  // O COMPANHEIRO FANTASMA — a mesma história da bola, do outro lado.
-  //
-  // Todas estas tiras de convívio trazem uma SEGUNDA criatura desenhada, pálida,
-  // ao lado da primeira. Era por isso que treze das dezenove tiras de convívio
-  // nunca entraram no jogo: com as duas criaturas de verdade uma diante da
-  // outra, cada uma desenhando a sua sombra, apareceriam quatro bichos numa
-  // conversa de dois.
-  //
-  // A saída é a mesma da bola: recortar. O outro está no jardim, com corpo, cor
-  // e genoma próprios — não precisa de retrato. Medido tira a tira: em todas
-  // estas há uma coluna limpa entre o corpo e o fantasma. As que não têm ficam
-  // de fora e continuam guardadas.
-  'brincarJunto',
-  'discutir',
-  'dormirJunto',
-  'empurrarOutro',
-  'ignorar',
-  'desculpas',
-  'reclamar',
-  'rejeitar',
-  'limparFilhote',
+export const PROP_IN_THE_WORLD: ReadonlyMap<string, Cleaning> = new Map([
+  // A bola e os brinquedos: os de verdade estão no chão.
+  ...(
+    [
+      'buscarBola',
+      'filhoteBrinca',
+      'pegarBola',
+      'chutarBola',
+      'jogarBola',
+      'devolverBola',
+      'girarBrinquedo',
+      'sacudirBrinquedo',
+      'largarBrinquedo',
+      'brincarSozinho',
+      // Aprender e falar: a lição está na tela do computador, a palavra no balão.
+      'aprender',
+      'ouvirPalavra',
+      'associarObjeto',
+      'lembrar',
+      'descobrir',
+      'falar',
+      'esquecer',
+      'observar',
+      'reclamar',
+      'desculpas',
+      // Procurar comida é não ter achado: a maçã da última imagem era spoiler.
+      'procurarComida',
+      // A mão só está na cena quando é a SUA.
+      'pedirColo',
+      'agradecer',
+    ] as const
+  ).map((key): [string, Cleaning] => [key, 'everything']),
+  // O outro bicho está ali do lado, com corpo, cor e genoma próprios.
+  ...(
+    [
+      'conversar',
+      'acenar',
+      'cumprimentar',
+      'olharOutro',
+      'aproximar',
+      'abracarAmigo',
+      'amizade',
+      'seguirAmigo',
+      'seguirMae',
+      'copiarOutro',
+      'carinhoso',
+      'cortejar',
+      'interesse',
+      'aceitar',
+      'rejeitar',
+      'brincarJunto',
+      'discutir',
+      'dormirJunto',
+      'empurrarOutro',
+      'ignorar',
+      'limparFilhote',
+    ] as const
+  ).map((key): [string, Cleaning] => [key, 'companion']),
 ]);
+
+/**
+ * O ANDAMENTO DE CADA TIRA, em quadros por segundo.
+ *
+ * Toda tira tem cinco quadros e tocava a oito por segundo: seis décimos de
+ * segundo por volta, com a boca abrindo e fechando e o olho mudando em cada
+ * quadro. Correndo, é o certo. Parada, é um bicho com tique — quase cem caretas
+ * por minuto num corpo que não está fazendo nada.
+ *
+ * O corpo tem dois tempos. Gesto é rápido; ESTAR é lento. Quem descansa respira,
+ * quem olha demora o olhar, quem está triste pesa. O que não está nesta lista
+ * continua no tempo da folha.
+ */
+const CLIP_FPS: Readonly<Record<string, number>> = {
+  // Estar
+  idle: 3.5,
+  feliz: 4.5,
+  muitoFeliz: 6,
+  carinhoso: 3,
+  descansar: 2.5,
+  triste: 2.5,
+  solitario: 2.5,
+  chorando: 4,
+  entediado: 3,
+  doente: 3,
+  pedirAgua: 3.5,
+  pedirComida: 3,
+  pedir: 2,
+  bravo: 5,
+  // Reparar
+  olharLados: 2.5,
+  olharCima: 2.5,
+  olharBaixo: 2.5,
+  olharOutro: 2.5,
+  curioso: 4,
+  pensar: 2.5,
+  farejar: 5,
+  procurarComida: 4,
+  // Conviver
+  conversar: 3.5,
+  ignorar: 2.5,
+  brincarJunto: 6,
+  comemorar: 6,
+  cortejar: 4.5,
+  seguirAmigo: 5,
+  // Aprender e falar
+  aprender: 2.2,
+  falar: 5,
+  ouvirPalavra: 3.5,
+  repetirPalavra: 5,
+  associarObjeto: 3.5,
+  lembrar: 3,
+  copiarOutro: 5,
+  esquecer: 3.5,
+  observar: 3,
+  // Dormir
+  dormir: 2.6,
+  dormirJunto: 2.6,
+  filhoteDorme: 2.6,
+  roncar: 3.2,
+  acordar: 4,
+  bocejar: 5,
+  espreguicar: 5,
+  // Comer e beber
+  mastigar: 6,
+  beber: 5,
+  segurarComida: 3,
+};
+
+/** O andamento desta tira. */
+export const clipFps = (key: string): number => CLIP_FPS[key] ?? DEFAULT_FPS;
 
 /**
  * O REPERTÓRIO DE QUEM ESTÁ COM MEDO.
@@ -489,6 +611,8 @@ const CARRY_FILLERS: readonly string[] = [
   'guardarComida',
   'jogarComida',
 ];
+/** Quem leva um tesouro olha para ele, cheira, e se acha. */
+const TREASURE_FILLERS: readonly string[] = ['olharBaixo', 'farejar', 'orgulhoso', 'piscar'];
 
 /**
  * O REPERTÓRIO DE QUEM ESTÁ COM ALGUÉM.
@@ -884,7 +1008,9 @@ export const STATES: readonly StateRule[] = [
     // não o acontecimento. O laço é ela DE OLHO nele; limpar, acariciar e
     // cheirar entram por cima, de vez em quando, que é como cuidado acontece.
     state: 'Tending',
-    when: (s) => !s.moving && !s.isBaby && s.company === COMPANY.baby,
+    // ESTUDANDO, ELA ESTUDA. Com um filhote ao pé, a aula inteira era desenhada
+    // como ela de olho nele, e o computador ficava falando sozinho.
+    when: (s) => !s.moving && !s.isBaby && s.company === COMPANY.baby && s.intent !== 'study',
     // DOIS LAÇOS, e não um. Com `olharOutro` sozinho a tira chegou a 39% da
     // vida da criatura na medida de vivacidade — e ela ainda é filler do estado
     // social, então aparecia por dois caminhos ao mesmo tempo. Quem está
@@ -938,10 +1064,12 @@ export const STATES: readonly StateRule[] = [
     // desenha o que está na boca dela é o objeto, que existe no jardim.
     state: 'Carry',
     when: (s) => s.carrying && !s.moving,
-    clip: () => 'segurarComida',
+    // Com uma PENA na boca ela aparecia segurando uma maçã. Quem desenha a pena é
+    // a pena, que existe; o corpo só precisa estar de braço estendido.
+    clip: (s) => (s.treasure ? 'seguirAmigo' : 'segurarComida'),
     priority: PRIORITY.gesture,
     withProp: true,
-    fillers: CARRY_FILLERS,
+    fillers: (s) => (s.treasure ? TREASURE_FILLERS : CARRY_FILLERS),
   },
   {
     // Farejar é de nariz no chão, parada. Ir até o lugar é caminhada.
@@ -978,7 +1106,7 @@ export const STATES: readonly StateRule[] = [
     clip: () => 'descansar',
     enter: (_s, from) => (from === 'Sit' ? null : 'sentar'),
     priority: PRIORITY.gesture,
-    fillers: IDLE_FILLERS,
+    fillers: moodFillers,
   },
   {
     // O MANEIRISMO — uma regra só para os dezesseis gestos da tabela acima.
@@ -1049,7 +1177,7 @@ export const STATES: readonly StateRule[] = [
                   : s.mood === MOOD.surprised
                     ? 'surpreso'
                     : s.mood === MOOD.hungry
-                      ? 'pedir'
+                      ? 'pedirComida'
                       : s.mood === MOOD.thirsty
                         ? 'pedirAgua'
                         : s.mood === MOOD.playful
@@ -1064,7 +1192,7 @@ export const STATES: readonly StateRule[] = [
                             'idle',
     enter: (_s, from) => (from === 'Run' ? 'frear' : null),
     priority: PRIORITY.idle,
-    fillers: IDLE_FILLERS,
+    fillers: moodFillers,
     rate: () => 1,
   },
 ];
@@ -1084,6 +1212,9 @@ export function stateFor(signals: CreatureSignals): StateRule {
  */
 export const FILLER_SETS: readonly (readonly string[])[] = [
   IDLE_FILLERS,
+  CONTENT_FILLERS,
+  TENSE_FILLERS,
+  BORED_FILLERS,
   THOUGHT_FILLERS,
   FEAR_FILLERS,
   SCAR_FILLERS,
@@ -1092,6 +1223,7 @@ export const FILLER_SETS: readonly (readonly string[])[] = [
   DRINK_FILLERS,
   HELD_FILLERS,
   CARRY_FILLERS,
+  TREASURE_FILLERS,
   EAT_FILLERS,
   BATH_FILLERS,
   SLEEP_FILLERS,
@@ -1108,4 +1240,4 @@ export const FILLER_SETS: readonly (readonly string[])[] = [
 export const COURT_FILLERS_TEST = COURT_FILLERS;
 
 /** Segundos entre duas microanimações — sorteado dentro desta faixa. */
-export const FILLER_GAP: readonly [number, number] = [2.5, 9];
+export const FILLER_GAP: readonly [number, number] = [3.5, 9.5];

@@ -1,6 +1,6 @@
 import { subjects } from '@core';
 import { Transform, defineComponent, type System, type World } from '@engine';
-import { Creature, Emotions, Memory, Mind, Needs } from '@creatures';
+import { Creature, Emotions, Memory, Mind, Needs, Nest } from '@creatures';
 import { Item } from '@world';
 import {
   ROUTINE,
@@ -33,6 +33,10 @@ export interface Plan {
   other: number;
   /** O objeto envolvido, ou -1. */
   item: number;
+  /** Quantas vezes ela já deu com a cara num obstáculo nesta cena. */
+  snags?: number;
+  /** Segundos de sossego até a próxima historinha. Opcional: jardim antigo não tem. */
+  rest?: number;
 }
 export const Plan = defineComponent<Plan>('Plan');
 
@@ -79,12 +83,71 @@ const PANIC_THIRST = 0.75;
 const PANIC_FEAR = 0.5;
 const PANIC_PAIN = 0.25;
 
+/**
+ * UMA HISTORINHA NÃO ATROPELA A VIDA DELA.
+ *
+ * A cada dois segundos e meio este sistema procurava uma cena para começar e, se
+ * achasse, começava — estivesse a criatura dormindo, estudando ou no meio de uma
+ * brincadeira. Depois a cena morria (a fruta sumiu, a amiga saiu andando) e ela
+ * voltava ao que fazia. Visto de fora: um bicho que muda de ideia sem parar.
+ *
+ * Agora a cena só começa na FOLGA: de quem está à toa, ou ao lado de alguém, há
+ * pelo menos uns segundos. E uma cena, dando certo ou não, pede um intervalo —
+ * história boa é a que tem silêncio dos dois lados.
+ */
+const AT_LEISURE: ReadonlySet<string> = new Set([
+  'wander',
+  'watch',
+  'sunbathe',
+  'socialize',
+  'follow',
+  'approachPlayer',
+  'share',
+]);
+/**
+ * O QUE SE LARGA POR UM BOM MOTIVO — e só por um: um presente SEU no chão, ou uma
+ * fruta na boca de outra quando a barriga reclama. Presente é raro e tem dono;
+ * deixá-lo no mato porque ela estava estudando seria a pior das impressões.
+ */
+const DROPPABLE: ReadonlySet<string> = new Set(['study', 'play', 'search', 'shelter']);
+const TEMPTED_HUNGER = 0.45;
+/** O quanto ela está disponível: nada, só para o que chama alto, ou à toa. */
+const BUSY = 0;
+const TEMPTED = 1;
+const FREE = 2;
+/** Quanto tempo na mesma coisa antes de ela topar largar por uma história. */
+const SETTLED = 3;
+/** Sossego depois de uma cena que terminou, e de uma que não vingou. */
+const REST_AFTER = 24;
+const REST_AFTER_FAIL = 12;
+/** Obstáculos na mesma cena até ela concluir que por ali não dá. */
+const TOO_MANY_SNAGS = 3;
+/** Colecionar é capricho, não profissão: um tesouro por vez, e bem de vez em quando. */
+const REST_AFTER_TREASURE = 140;
+/**
+ * O que está a esta distância do ninho JÁ ESTÁ GUARDADO.
+ *
+ * Sem isto a coleção se comia: ela levava a pena para o ninho, largava, olhava
+ * em volta, via uma pena no chão — a dela — e guardava de novo. Medido num
+ * jardim pequeno: oitenta e oito vezes em doze minutos.
+ */
+const ALREADY_HOME = 44;
+
 /** Intervalo entre tentativas de começar uma rotina. */
 const LOOK_FOR_STORY = 2.5;
 /** Nota mínima para valer a pena começar. */
 const WORTH_IT = 0.55;
+/** E com fome se olha em volta mais vezes: uma fruta na boca alheia não espera. */
+const LOOK_HUNGRY = 1.2;
 /** Alcance para reparar em oportunidades. */
 const NOTICE = 150;
+/**
+ * O presente que saiu da SUA mão se vê de mais longe que uma pena no mato.
+ *
+ * Você o largou para alguém. Um bicho que passa por ele sem notar, a cento e
+ * sessenta passos, é a diferença entre dar e jogar fora.
+ */
+const NOTICE_GIFT = 260;
 
 const beat: Beat = { world: null as unknown as World, self: -1, other: -1, item: -1, elapsed: 0 };
 
@@ -125,17 +188,32 @@ export const planSystem: System = {
 
       // Sem plano: de tempos em tempos, procura uma história para começar.
       plan.elapsed += dt;
-      if (plan.elapsed < LOOK_FOR_STORY || panicking) return;
+      plan.rest = Math.max(0, (plan.rest ?? 0) - dt);
+      const patience = needs.hunger > TEMPTED_HUNGER ? LOOK_HUNGRY : LOOK_FOR_STORY;
+      if (plan.elapsed < patience || panicking) return;
       plan.elapsed = 0;
       if (!transforms.get(self)) return;
-      begin(world, self, plan);
+      const openness = availability(mind, plan);
+      if (openness > BUSY) begin(world, self, plan, openness);
     });
   },
 };
 
+/** Dá para começar uma história agora? */
+function availability(mind: Mind, plan: Plan): number {
+  // Com fome e atrás de comida, ver uma fruta na boca da outra não interrompe
+  // nada: é a mesma tarefa com outro endereço.
+  if (mind.intent === 'seekFood' || DROPPABLE.has(mind.intent)) return TEMPTED;
+  if (!AT_LEISURE.has(mind.intent)) return BUSY;
+  const settled = mind.intent === 'wander' || (mind.since ?? 0) >= SETTLED;
+  return settled && (plan.rest ?? 0) <= 0 ? FREE : TEMPTED;
+}
+
 /** Larga tudo: a rotina não sobrevive a uma urgência. */
 function abandon(world: World, self: number, plan: Plan): void {
   dropCarried(world, self);
+  plan.rest = plan.routine === ROUTINE.keepGift ? REST_AFTER_TREASURE : REST_AFTER_FAIL;
+  plan.snags = 0;
   plan.routine = ROUTINE.none;
   plan.step = 0;
   plan.elapsed = 0;
@@ -163,6 +241,20 @@ function advance(world: World, self: number, plan: Plan, mind: Mind, dt: number)
   }
 
   plan.elapsed += dt;
+
+  // DANDO A VOLTA, ELA DÁ A VOLTA.
+  //
+  // A desistência durava um quadro: o corpo batia na pedra, a decisão mandava
+  // contornar, e no tique seguinte a cena o puxava de volta para a mesma pedra.
+  // Medido: dezoito segundos vibrando no lugar, até o passo vencer. Agora a cena
+  // espera o desvio — e na terceira pedra, entende que por ali não dá.
+  if ((mind.detour ?? 0) > 0) {
+    if (plan.snags === undefined || plan.snags < 0) plan.snags = 0;
+    if (mind.intent === 'wander' && (mind.since ?? 0) === 0) plan.snags += 1;
+    if (plan.snags >= TOO_MANY_SNAGS || plan.elapsed > step.limit) abandon(world, self, plan);
+    return;
+  }
+
   beat.world = world;
   beat.self = self;
   beat.other = plan.other;
@@ -189,6 +281,8 @@ function advance(world: World, self: number, plan: Plan, mind: Mind, dt: number)
     if (plan.step >= steps.length) {
       const finished = plan.routine;
       const other = plan.other;
+      plan.rest = finished === ROUTINE.keepGift ? REST_AFTER_TREASURE : REST_AFTER;
+      plan.snags = 0;
       plan.routine = ROUTINE.none;
       plan.step = 0;
       plan.other = -1;
@@ -226,8 +320,14 @@ function react(world: World, self: number, other: number, finished: number): voi
   }
 }
 
-/** Procura uma oportunidade de história por perto. */
-function begin(world: World, self: number, plan: Plan): void {
+/**
+ * Procura uma oportunidade de história por perto.
+ *
+ * Sem folga (`TEMPTED`), só servem as duas coisas que chamam alto.
+ */
+function begin(world: World, self: number, plan: Plan, openness: number): void {
+  const free = openness === FREE;
+  const hungry = (world.store(Needs).get(self)?.hunger ?? 0) > TEMPTED_HUNGER;
   const transforms = world.store(Transform);
   const here = transforms.get(self)!;
   const memory = world.store(Memory).get(self);
@@ -248,10 +348,11 @@ function begin(world: World, self: number, plan: Plan): void {
 
     // ---- Roubar: aquela ali está carregando alguma coisa ------------------
     const loot = carriedBy(world, other);
-    if (loot >= 0) {
+    if (loot >= 0 && (free || hungry)) {
       const score = appetiteFor(ROUTINE.steal, world, self, other) * closeness;
       if (score > best.score) best = { routine: ROUTINE.steal, score, other, item: loot };
     }
+    if (!free) return;
 
     // ---- Levar comida: tem fruta no chão e alguém de quem eu gosto --------
     const theirNeeds = world.store(Needs).get(other);
@@ -293,16 +394,20 @@ function begin(world: World, self: number, plan: Plan): void {
   // jardim pela próxima; uma que nunca viu decide por curiosidade. É o que faz
   // duas criaturas do mesmo jardim colecionarem coisas diferentes.
   {
+    const nest = world.store(Nest).get(self);
     const wish = appetiteFor(ROUTINE.keepGift, world, self, -1);
     if (wish > 0) {
       let treasure = -1;
       let bestScore = 0;
       items.forEach((item, entity) => {
         if (!TREASURE.has(item.kind) || item.held || item.carriedBy >= 0) return;
+        if (!free && item.kind !== 'gift') return;
         const spot = transforms.get(entity);
         if (!spot) return;
         const distance = Math.hypot(spot.x - here.x, spot.y - here.y);
-        if (distance > NOTICE) return;
+        const notice = item.kind === 'gift' ? NOTICE_GIFT : NOTICE;
+        if (distance > notice) return;
+        if (nest && Math.hypot(spot.x - nest.x, spot.y - nest.y) < ALREADY_HOME) return;
         const taste = memory?.valenceOf(subjects.thing(item.variant)) ?? 0;
         // UMA PENA NO CHÃO NÃO É UM PRESENTE, e a diferença tinha de estar
         // aqui. Abrindo a rotina para as bugigangas do mundo sem pesar nada, o
@@ -317,7 +422,7 @@ function begin(world: World, self: number, plan: Plan): void {
         // capricho de vez em quando — o bastante para deixar um gosto, e não
         // para virar profissão.
         const worth = item.kind === 'gift' ? 1 : TRINKET_WORTH;
-        const score = wish * worth * (0.45 + (1 - distance / NOTICE) * 0.55) * (1 + taste);
+        const score = wish * worth * (0.45 + (1 - distance / notice) * 0.55) * (1 + taste);
         if (score > bestScore) {
           bestScore = score;
           treasure = entity;

@@ -263,7 +263,9 @@ export class AnimationController {
       // menor o pedido era recusado e a criatura nunca piscava, que foi
       // exatamente o que o teste pegou.
       if (rule.fillers && !signals.moving) {
-        const filler = this.pickFiller(rule.fillers);
+        const filler = this.pickFiller(
+          typeof rule.fillers === 'function' ? rule.fillers(signals) : rule.fillers,
+        );
         if (filler) {
           // Ela entra como HÓSPEDE, igual a um gesto: é de uma vez só, e tem
           // direito de terminar antes de o laço do ocioso voltar. Quando acaba,

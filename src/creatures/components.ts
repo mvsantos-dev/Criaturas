@@ -268,6 +268,34 @@ export interface Mind {
    * encostada nela. Passado um tempo, desiste e tenta por outro lado.
    */
   blocked: number;
+  /**
+   * O FÔLEGO — há quantos segundos ela está nesta mesma coisa.
+   *
+   * O jogador olhou e disse: *"ele trocando entre várias tarefas o tempo todo
+   * não parece vivo"*. Medido, estava certo: oito trocas por minuto, sono de
+   * quatro segundos, conversa de meio. O cérebro escolhia de novo a cada dois
+   * ou três segundos sem saber que tinha acabado de começar.
+   *
+   * Agora ele sabe. Recém-começada, uma atividade se defende; velha, ela cansa.
+   * `was` é a última intenção vista pelo relógio — quem muda a intenção são meia
+   * dúzia de sistemas, e assim nenhum deles precisa lembrar de zerá-lo.
+   *
+   * Opcionais porque jardim salvo antes disto não os tem.
+   */
+  since?: number;
+  was?: Intent;
+  /**
+   * A HESITAÇÃO: segundos parada entre terminar uma coisa e ir para a outra.
+   *
+   * Bicho nenhum emenda uma tarefa na seguinte. Ele acaba, olha em volta, e só
+   * então vai. É menos de um segundo, e é o que separa decidir de ser movido.
+   */
+  pause?: number;
+  /**
+   * Segundos restantes dando a volta num obstáculo. Enquanto dura, nem a
+   * historinha em curso puxa o corpo de volta para a pedra em que ele bateu.
+   */
+  detour?: number;
 }
 export const Mind = defineComponent<Mind>('Mind');
 

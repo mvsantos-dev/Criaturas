@@ -5,8 +5,16 @@ import { TerrainResource, WeatherResource, findNearestWater } from '@world';
 import { DeathsResource } from './socialSystem';
 import { growthScale, isBaby } from '../age';
 
-const HUNGER_RATE = 0.011;
-const THIRST_RATE = 0.015;
+/**
+ * A FOME DEIXA A VIDA ACONTECER ENTRE UMA REFEIÇÃO E OUTRA.
+ *
+ * Eram 0,011 e 0,015: uma refeição a cada quarenta segundos e um gole no meio.
+ * Não sobrava vida entre as duas — toda brincadeira, conversa e lição era
+ * interrompida pela barriga, e era metade da impressão de que ela "troca de
+ * tarefa o tempo todo". Três quartos disso ainda matam quem não se cuida.
+ */
+const HUNGER_RATE = 0.0082;
+const THIRST_RATE = 0.0112;
 const DRINK_RATE = 0.3;
 const MOVE_DRAIN = 0.012;
 const REST_RECOVER = 0.03;
@@ -15,7 +23,7 @@ const DIRT_RATE = 0.0011;
 /** E o quanto sai quando ela se cata, ou quando chove em cima dela. */
 const GROOM_WASH = 0.035;
 const RAIN_WASH = 0.02;
-const SLEEP_RECOVER = 0.09;
+const SLEEP_RECOVER = 0.05;
 const HEALTH_DRAIN = 0.05;
 const HEALTH_REGEN = 0.02;
 const DRINK_REACH = 24;
@@ -23,6 +31,11 @@ const DRINK_REACH = 24;
 const PLAY_RATE = 0.0022;
 /** Abaixo desta sede ela larga a água e vai viver a vida. */
 const SATED = 0.12;
+/** Com a energia aqui e o sono ali, a noite acabou. */
+const RESTED = 0.95;
+const WIDE_AWAKE = 0.08;
+/** Fome ou sede acima disto tiram qualquer um da cama. */
+const WAKES_HUNGRY = 0.8;
 
 const deaths: number[] = [];
 
@@ -94,6 +107,23 @@ export const metabolismSystem: System = {
       const velocity = velocities.get(entity);
       const moving = velocity ? velocity.x !== 0 || velocity.y !== 0 : false;
       const sleeping = mind.intent === 'sleep';
+      // DORME ATÉ DESCANSAR — a mesma regra da água, logo acima.
+      //
+      // O sono era uma decisão de quatro segundos, refeita a cada quatro
+      // segundos, e a primeira borboleta que passasse ganhava. Agora quem
+      // encerra é o corpo: energia de volta e sono embora. O que ainda acorda é
+      // o que acorda qualquer um — fome de verdade, sede de verdade, medo — e
+      // qualquer sistema que zere o compromisso, como a sua mão.
+      if (
+        sleeping &&
+        !moving &&
+        mind.commitment > 0 &&
+        (needs.energy < RESTED || emotions.sleepiness > WIDE_AWAKE) &&
+        needs.hunger < WAKES_HUNGRY &&
+        needs.thirst < WAKES_HUNGRY
+      ) {
+        mind.commitment = Math.max(mind.commitment, 0.5);
+      }
       const energyDelta = sleeping ? SLEEP_RECOVER : moving ? -MOVE_DRAIN : REST_RECOVER;
       needs.energy = clamp01(needs.energy + energyDelta * dt);
 

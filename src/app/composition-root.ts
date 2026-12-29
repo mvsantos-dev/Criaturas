@@ -338,6 +338,12 @@ export function createApp(
     }
   };
 
+  /** Você dizendo o nome de uma coisa, com o balão em cima dela. */
+  const pronounce = (word: number, x: number, y: number): void => {
+    const text = WORD_TEXT[word];
+    if (text) activeRenderer?.say({ text, tone: 'god' }, x, y);
+  };
+
   const step = (dt: number): void => {
     scheduler.update(world, dt);
     world.tick += 1;
@@ -350,7 +356,8 @@ export function createApp(
       for (const utterance of said) {
         const where = transforms.get(utterance.speaker);
         if (where) {
-          activeRenderer?.say(utterance.word, where.x, where.y);
+          const text = WORD_TEXT[utterance.word];
+          if (text) activeRenderer?.say({ text }, where.x, where.y, utterance.speaker);
           // Uma sílaba por sílaba: “fruta” tem duas, e dá para ouvir.
           const beats = (WORD_TEXT[utterance.word]?.match(/[aeiouáéíóúâêô]+/g) ?? [1]).length;
           speakUp(utterance.speaker, 'word', 0.6, beats);
@@ -639,7 +646,7 @@ export function createApp(
         if (tool() === TOOL.book && !isEgg(world, id)) {
           nameThing(world, ...creaturePoint(id), WORD.friend);
           const spot = world.store(Transform).get(id);
-          if (spot) activeRenderer?.say(WORD.friend, spot.x, spot.y - 24);
+          if (spot) pronounce(WORD.friend, spot.x - 14, spot.y - 14);
           return;
         }
 
@@ -789,7 +796,7 @@ export function createApp(
           const named = wordForSpot(world, piece.x, piece.y, false);
           if (named) {
             const heard = nameThing(world, named.x, named.y, named.word);
-            activeRenderer?.say(named.word, piece.x, piece.y - 26);
+            pronounce(named.word, piece.x, piece.y - 26);
             if (heard === 0) activeRenderer?.emit('question', piece.x, piece.y - 20);
           }
           return;
@@ -846,7 +853,7 @@ export function createApp(
           const named = wordForSpot(world, x, y, false);
           if (named) {
             nameThing(world, named.x, named.y, named.word);
-            activeRenderer?.say(named.word, named.x, named.y - 20);
+            pronounce(named.word, named.x, named.y - 20);
           }
           return;
         }
@@ -907,7 +914,7 @@ export function createApp(
           const named = wordForSpot(world, x, y, true);
           if (named) {
             nameThing(world, named.x, named.y, named.word);
-            activeRenderer?.say(named.word, x, y - 12);
+            pronounce(named.word, x, y - 12);
           }
           return;
         }

@@ -28,8 +28,6 @@ export interface StripStyle {
   scene?: FaceId;
   /** A cara do humor, para os quadros em que a folha deixou o rosto neutro. */
   mood?: FaceId;
-  /** Depois desta coluna mora um objeto que JÁ existe no jardim (`bodyCut`). */
-  cut?: number;
 }
 
 /** Pinta um quadro em `out`, na posição `column`. */
@@ -41,7 +39,7 @@ export function paintFrame(
   pose: Pose | null,
   style: StripStyle,
 ): void {
-  const { look, stage = STAGE.adult, scene, mood = FACE.calm, cut = CELL_W } = style;
+  const { look, stage = STAGE.adult, scene, mood = FACE.calm } = style;
   const originX = column * CELL_OUT_W;
   const blit = (x: number, y: number, rgb: number, alpha: number): void => {
     const px = x + PAD_X;
@@ -81,7 +79,7 @@ export function paintFrame(
   // Por último o que não é ela: a bola na mão, o coração, o “z” do sono. Na
   // tira eles já estavam na frente do corpo.
   for (let y = 0; y < CELL_H; y++) {
-    for (let x = 0; x < cut; x++) if (pose.parts[y * CELL_W + x] === PART.thing) source(x, y);
+    for (let x = 0; x < CELL_W; x++) if (pose.parts[y * CELL_W + x] === PART.thing) source(x, y);
   }
 }
 

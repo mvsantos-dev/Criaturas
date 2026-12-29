@@ -2,8 +2,9 @@ import { describe, it, expect } from 'vitest';
 import { MOOD } from '@core';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { BODY_INK_WIDTH, alphaReader, widestInk } from './inkWidth';
-import { FRAME_H, FRAME_W, bodyCut } from './clipCatalog';
+import { BODY_INK_WIDTH, readRaster, widestInk } from './inkWidth';
+import { ART_SCALE, FRAME_W } from './clipCatalog';
+import { cleanStrip } from './cleanStrip';
 import {
   IDLE_FILLERS,
   POSE_CLIP,
@@ -48,6 +49,7 @@ const MARKS_ONLY = new Set([
   'pensar', // balão de pensamento
   'pedir', // balão de pedido
   'pedirAgua', // idem
+  'pedirComida', // balão de pedido, com a fruta que ela quer: é o que ela está dizendo
   'dormir', // os "Z"
   'filhoteDorme', // idem
   'medo', // riscos de tremor
@@ -193,7 +195,11 @@ function soloClips(): Set<string> {
   // microanimações (a aula diante da máquina é a máquina que está ali).
   for (const rule of STATES) {
     if (rule.withProp) continue;
-    for (const key of rule.fillers ?? []) keys.add(key);
+    const sets =
+      typeof rule.fillers === 'function'
+        ? variations.map((s) => (rule.fillers as (s: CreatureSignals) => readonly string[])(s))
+        : [rule.fillers ?? []];
+    for (const set of sets) for (const key of set) keys.add(key);
   }
   return keys;
 }
@@ -247,56 +253,73 @@ describe('o desenho não inventa objetos', () => {
   });
 
   /**
-   * O RECORTE QUE TIRA O OBJETO DA TIRA.
+   * A LIMPEZA DA TIRA, medida nos arquivos de verdade.
    *
-   * As tiras de brincar trazem uma bola desenhada, e o jardim já desenha a bola
-   * dele — com física, sombra e quique. O jogador largou uma bola e viu duas.
-   * Agora essas tiras são recortadas na abertura, e este teste roda a MESMA
-   * conta de corte que o jogo roda — a função é a mesma, o que muda é de onde
-   * vem o alfa (do arquivo aqui, de um canvas lá). Ele cobra três coisas:
-   *
-   *  - existe corte limpo, isto é, o objeto se separa do corpo em TODO quadro;
-   *  - o que fica antes do corte é só a criatura, e ela inteira;
-   *  - existe mesmo um objeto depois do corte — senão a tira não tinha o que
-   *    perder e não devia estar nesta lista.
+   * O jogo roda esta mesma função sobre estes mesmos pixels. Ela cobra as duas
+   * metades da promessa: o que não é ela SAI, e o que é ela não muda em um pixel
+   * sequer — nem o olho, nem a boca, nem a bochecha.
    */
-  it('as tiras de objeto real perdem o objeto sem perder a criatura', () => {
-    // O corpo mede 48 px, e alguns quadros esticam uma pata ou a cauda.
-    const CORPO_MAX = BODY_INK_WIDTH + 8;
-    for (const key of PROP_IN_THE_WORLD) {
+  it('as tiras perdem o que o jardim não tem, e a criatura não perde nada', () => {
+    const CELL = 38;
+    const STEP = 42;
+    // As cores de que o rosto e a roupa são feitos.
+    // O creme dos balões e do "!" fica de fora, e o azul da lágrima também: são
+    // marcas, não são ela.
+    const CORPO = new Set([0xffffff, 0xf5d010, 0x241a12, 0xe07aa0, 0xc2402f, 0x2a3a6a]);
+    const GHOST = 0xfff6e0;
+    for (const [key, how] of PROP_IN_THE_WORLD) {
       const path = paths.get(key);
       expect(path, `a tira ${key} não existe na pasta`).toBeTruthy();
-      const alpha = alphaReader(path!);
-      const quadros = 5;
-      const corte = bodyCut(alpha, quadros);
-      expect(corte, `${key}: o objeto encosta no corpo, não há corte limpo`).not.toBeNull();
-
-      let objetoCortado = 0;
-      for (let f = 0; f < quadros; f++) {
-        const x0 = f * (FRAME_W + GUTTER);
-        for (let x = corte!; x < FRAME_W; x++) {
-          for (let y = 0; y < FRAME_H; y++) if (alpha(x0 + x, y) > 8) objetoCortado += 1;
-        }
-
-        // O que FICA tem de ser a criatura, e ela inteira.
-        let minX = Infinity;
-        let maxX = -1;
-        for (let x = 0; x < corte!; x++) {
-          for (let y = 0; y < FRAME_H; y++) {
-            if (alpha(x0 + x, y) > 8) {
-              if (x < minX) minX = x;
-              if (x > maxX) maxX = x;
-              break;
+      const before = readRaster(path!, ART_SCALE);
+      const after = cleanStrip(before, 5, how);
+      let gone = 0;
+      let ghost = 0;
+      for (let f = 0; f < 5; f++) {
+        // O rosto mora sempre na mesma faixa do quadro: da borda até a coluna 14.
+        for (let y = 0; y < before.height; y++) {
+          for (let x = 0; x < CELL; x++) {
+            const i = (y * before.width + f * STEP + x) * 4;
+            const rgb = (before.data[i]! << 16) | (before.data[i + 1]! << 8) | before.data[i + 2]!;
+            const was = before.data[i + 3]! > 8;
+            const is = after.data[i + 3]! > 8;
+            if (was && !is) {
+              gone += 1;
+              expect(
+                CORPO.has(rgb) && x < 14 && rgb !== 0x241a12,
+                `${key} q${f}: apagou um pixel do corpo em ${x},${y}`,
+              ).toBe(false);
             }
+            if (is && rgb === GHOST && x > 17) ghost += 1;
+            if (is) expect(after.data[i], `${key} q${f}: mudou de cor`).toBe(before.data[i]);
           }
         }
-        const largura = maxX - minX + 1;
-        expect(largura, `${key} q${f}: sobrou objeto junto com a criatura`).toBeLessThanOrEqual(
-          CORPO_MAX,
-        );
-        expect(largura, `${key} q${f}: o corte comeu a criatura`).toBeGreaterThan(30);
       }
-      expect(objetoCortado, `${key}: não havia objeto nenhum para cortar`).toBeGreaterThan(0);
+      expect(gone, `${key}: não havia nada para tirar — saia da lista`).toBeGreaterThan(0);
+      expect(ghost, `${key}: o boneco pálido continua na cena`).toBeLessThan(8);
+    }
+  });
+
+  it('e aprender não mostra livro, maçã nem coração', () => {
+    // A queixa que trouxe isto: parada diante do computador, ela parecia trocar
+    // de tarefa sem parar. Sobra um corpo, da largura de um corpo.
+    for (const key of ['aprender', 'falar', 'ouvirPalavra', 'conversar', 'associarObjeto']) {
+      const clean = cleanStrip(
+        readRaster(paths.get(key)!, ART_SCALE),
+        5,
+        PROP_IN_THE_WORLD.get(key)!,
+      );
+      for (let f = 0; f < 5; f++) {
+        let min = 99;
+        let max = -1;
+        for (let y = 0; y < clean.height; y++) {
+          for (let x = 0; x < 38; x++) {
+            if (clean.data[(y * clean.width + f * 42 + x) * 4 + 3]! <= 8) continue;
+            min = Math.min(min, x);
+            max = Math.max(max, x);
+          }
+        }
+        expect(max - min + 1, `${key} q${f}`).toBeLessThanOrEqual(BODY_INK_WIDTH / ART_SCALE + 2);
+      }
     }
   });
 

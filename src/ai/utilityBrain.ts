@@ -67,6 +67,99 @@ const NOISE_BASE = 0.02;
 const NOISE_CURIOUS = 0.05;
 
 /**
+ * O FÔLEGO de cada atividade, em segundos: quanto tempo ela se sustenta antes
+ * de a criatura começar a olhar para os lados.
+ *
+ * *"Ele trocando entre várias tarefas o tempo todo não parece vivo."* A inércia
+ * de doze por cento, sozinha, não bastava: medido, num grupo de três amigas a
+ * conversa durava seis DÉCIMOS de segundo na mediana, porque a cada escolha uma
+ * amiga estava dois passos mais perto que a outra. Uma nota que muda a cada
+ * passo, decidida a cada dois segundos, dá um bicho que nunca faz nada.
+ *
+ * Um bicho de verdade COMEÇA uma coisa. E o começo é a parte mais firme: quem
+ * acabou de sentar diante da tela não levanta por uma borboleta. Com o tempo
+ * aquilo enche, e a borboleta ganha. É por isso que o fôlego não é um cadeado
+ * (que travaria a criatura numa bobagem com o lobo chegando) nem um número fixo
+ * (que não acaba nunca): é uma força que nasce grande e envelhece.
+ */
+const SPAN: Partial<Record<Intent, number>> = {
+  wander: 16,
+  watch: 10,
+  search: 12,
+  follow: 14,
+  approachPlayer: 14,
+  sunbathe: 16,
+  socialize: 20,
+  play: 24,
+  study: 28,
+  shelter: 30,
+  mate: 12,
+  seekFood: 14,
+  seekWater: 14,
+  sleep: 40,
+};
+const SPAN_DEFAULT = 6;
+/** Recém-começada, uma atividade vale isto a mais que qualquer outra ideia. */
+const FRESH = 0.7;
+/** E, passado o dobro do fôlego, vale isto a menos: encheu. */
+const WEARY = 0.45;
+/** Trocar de companhia no meio da conversa também é trocar de tarefa. */
+const SAME_COMPANY = 0.45;
+/**
+ * O QUE NÃO ENJOA: o corpo. Ninguém larga o lago pela metade por tédio, nem
+ * acorda por ter dormido demais — quem encerra isso é o corpo satisfeito.
+ */
+const NEVER_WEARY: ReadonlySet<Intent> = new Set<Intent>([
+  'seekFood',
+  'seekWater',
+  'sleep',
+  'flee',
+  'shelter',
+]);
+
+/** Daqui para cima a necessidade grita, e grito não espera o fim da brincadeira. */
+const CRYING_NEED = 0.7;
+
+function momentum(doing: Intent, since: number): number {
+  const span = SPAN[doing] ?? SPAN_DEFAULT;
+  const age = since / span;
+  if (age < 1) return 1 + PERSISTENCE + FRESH * (1 - age);
+  if (NEVER_WEARY.has(doing)) return 1 + PERSISTENCE;
+  return 1 + PERSISTENCE - WEARY * Math.min(1, age - 1);
+}
+
+/** Isto é urgente o bastante para furar a fila? */
+function pressing(intent: Intent, needs: Perception['self']['needs']): boolean {
+  switch (intent) {
+    case 'flee':
+      return true;
+    case 'seekFood':
+      return needs.hunger > CRYING_NEED;
+    case 'seekWater':
+      return needs.thirst > CRYING_NEED;
+    case 'sleep':
+      return needs.energy < 1 - CRYING_NEED - 0.15;
+    default:
+      return false;
+  }
+}
+
+/**
+ * SÓ DORME QUEM TEM SONO.
+ *
+ * A nota do sono nunca chegava a zero, então na falta de coisa melhor ela
+ * dormia — quatro segundos, com a energia CHEIA, e levantava. Medido: de um
+ * minuto em um minuto, a vida inteira. Agora existe um degrau: abaixo dele não
+ * há sono, há descanso, e descansar é tomar sol, sentar, olhar em volta.
+ */
+const DROWSY = 0.5;
+/** Curiosidade com que ela começa a olhar alguma coisa com vontade plena. */
+const NEW_LOOK = 0.6;
+/** A mesa posta: quem está comendo e tem mais ali do lado, continua. */
+const STILL_HUNGRY = 0.18;
+const NEXT_BITE = 60;
+
+/**
  * A INÉRCIA — o quanto ela puxa para continuar o que já estava fazendo.
  *
  * Sem isto, o ruído destrói qualquer objetivo que leve tempo, e a medida foi
@@ -127,10 +220,12 @@ export function createUtilityBrain(): Brain {
       // amigas se aproximam sozinhos.
       const home = perception.home;
       const bed = home && home.attachment > 0.15 ? home : null;
+      const tired = Math.max(emotions.sleepiness, 1 - needs.energy);
       options.push(
         option(
           'sleep',
-          (urgency(emotions.sleepiness) * 1.3 + urgency(1 - needs.energy)) *
+          (tired < DROWSY && self.doing !== 'sleep' ? 0.15 : 1) *
+            (urgency(emotions.sleepiness) * 1.3 + urgency(1 - needs.energy)) *
             (1.25 - traits.activity * 0.5) *
             (1 - emotions.fear * 0.8),
           bed ? bed.x : self.x,
@@ -208,7 +303,11 @@ export function createUtilityBrain(): Brain {
       let bestFood: { score: number; x: number; y: number; id: number } | null = null;
       for (const food of perception.food) {
         const proximity = 1 - clamp01(food.distance / attributes.vision);
-        const appetite = urgency(needs.hunger);
+        // Largar a planta na terceira mordida porque a fome "já caiu" era metade
+        // da impressão de um bicho que não termina nada.
+        const seated =
+          self.doing === 'seekFood' && needs.hunger > STILL_HUNGRY && food.distance < NEXT_BITE;
+        const appetite = seated ? Math.max(0.4, urgency(needs.hunger)) : urgency(needs.hunger);
         // Comida com má fama só é considerada em fome extrema.
         const opinionFactor =
           food.opinion < 0 ? 1 + food.opinion * (1.6 - needs.hunger) : 1 + food.opinion * 0.5;
@@ -506,18 +605,23 @@ export function createUtilityBrain(): Brain {
       // Curiosas param para acompanhar o que passa voando.
       if (perception.ambient) {
         const proximity = 1 - clamp01(perception.ambient.distance / attributes.vision);
+        // PARA COMEÇAR a olhar é preciso mais curiosidade do que para continuar.
+        // Olhar gasta curiosidade e ela volta em segundos: sem este degrau, a
+        // criatura largava uma borboleta e corria para a seguinte, o dia todo.
+        const itch = self.doing === 'watch' ? 1 : clamp01(emotions.curiosity / NEW_LOOK);
         options.push(
           option(
             'watch',
-            // A CURIOSIDADE MULTIPLICA, não soma.
-            //
-            // Ela era uma parcela entre três: com a curiosidade gasta, o
-            // temperamento e o bônus de filhote sozinhos ainda ganhavam de tudo,
-            // e a criatura voltava a olhar a borboleta no quadro seguinte. Foi
-            // medido: quarenta por cento da vida dela, um minuto seguido sem se
-            // mexer. Quem sacia tem de mandar na conta — é a mesma forma da
-            // vontade de brincar, que multiplica o gosto pela bola.
-            (0.15 + emotions.curiosity) *
+            itch *
+              // A CURIOSIDADE MULTIPLICA, não soma.
+              //
+              // Ela era uma parcela entre três: com a curiosidade gasta, o
+              // temperamento e o bônus de filhote sozinhos ainda ganhavam de tudo,
+              // e a criatura voltava a olhar a borboleta no quadro seguinte. Foi
+              // medido: quarenta por cento da vida dela, um minuto seguido sem se
+              // mexer. Quem sacia tem de mandar na conta — é a mesma forma da
+              // vontade de brincar, que multiplica o gosto pela bola.
+              (0.15 + emotions.curiosity) *
               (traits.curiosity * 0.9 + (self.isBaby ? 0.5 : 0.15)) *
               proximity *
               (1 - emotions.fear) *
@@ -610,10 +714,18 @@ export function createUtilityBrain(): Brain {
       // honesta de curiosidade: aceitar de vez em quando a segunda melhor
       // ideia. O ruído é pequeno de propósito: ele desempata, não sorteia.
       const inquieta = NOISE_BASE + traits.curiosity * NOISE_CURIOUS;
+      const hold = momentum(self.doing, self.since ?? 0);
+      const company = self.target ?? NO_TARGET;
       for (const o of options) {
         const i = INTENT[o.intent];
         o.score *= EXPERIENCE_FLOOR + (self.habits[i] ?? 0.5) * EXPERIENCE_RANGE;
-        if (o.intent === self.doing) o.score *= 1 + PERSISTENCE;
+        if (o.intent === self.doing) {
+          // Mesma coisa com OUTRA pessoa é meia continuação.
+          const same = company < 0 || o.targetEntity < 0 || o.targetEntity === company;
+          o.score *= same ? hold : 1 + (hold - 1) * SAME_COMPANY;
+        } else if (hold > 1 && pressing(o.intent, needs)) {
+          o.score *= hold;
+        }
         o.score *= 1 + whimFor(self.whim, i) * inquieta;
       }
 

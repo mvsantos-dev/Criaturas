@@ -242,6 +242,11 @@ describe('a origem da espécie', () => {
     // fêmeas, que é exatamente o beco sem saída que se está fechando.
     world.destroyEntity(vivos[6] as number);
     expect(world.store(Creature).size).toBe(6);
+    // E ninguém põe um ovo JUSTO neste tique: seis vivas e uma casca são sete, e
+    // com sete a regra é outra. Sem isto o teste dependia de um casal não se
+    // encontrar num vigésimo de segundo — e um dia se encontrou.
+    world.store(Egg).forEach((_egg, entity) => world.destroyEntity(entity));
+    for (const entity of vivos.slice(0, 6)) world.store(Bio).get(entity)!.matingCooldown = 5;
 
     run.update(world, DT);
     world.tick += 1;

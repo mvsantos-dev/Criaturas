@@ -1,4 +1,4 @@
-import { COMPANY, INTENT, MOOD } from '@core';
+import { COMPANY, INTENT, MOOD, POSE } from '@core';
 import { CreatureRenderBuffer, Transform, Velocity, type World } from '@engine';
 import { Ball, Item } from '@world';
 import {
@@ -22,7 +22,8 @@ import { Plan } from './systems/planSystem';
 /** Vizinhos ao alcance do braço — reaproveitado a cada criatura. */
 const neighbours: number[] = [];
 
-const carrying = new Set<number>();
+/** O que cada uma leva na boca: 1 é comida, 2 é qualquer outra coisa. */
+const carrying = new Map<number, number>();
 /** Quem está no colo do jogador — reaproveitado a cada tique, como o de cima. */
 const inHand = new Set<number>();
 
@@ -132,7 +133,7 @@ export function writeCreatureBuffer(world: World, buffer: CreatureRenderBuffer):
   // em vez de uma busca por criatura — são poucos objetos e muitas criaturas.
   carrying.clear();
   world.store(Item).forEach((item) => {
-    if (item.carriedBy >= 0) carrying.add(item.carriedBy);
+    if (item.carriedBy >= 0) carrying.set(item.carriedBy, item.kind === 'fruit' ? 1 : 2);
   });
 
   buffer.clear();
@@ -171,10 +172,13 @@ export function writeCreatureBuffer(world: World, buffer: CreatureRenderBuffer):
       moving: moving ? 1 : 0,
       pose,
       poseTime,
-      carrying: carrying.has(entity) ? 1 : 0,
+      carrying: carrying.get(entity) ?? 0,
       egg: NOT_AN_EGG,
       ball: playsWithBall(world, mind),
-      intent: INTENT[mind.intent],
+      // HESITANDO, ELA AINDA NÃO ESTÁ FAZENDO NADA. A intenção já é a próxima,
+      // e com ela o desenho saía na frente do corpo: parada no meio do mato, a
+      // criatura aparecia BEBENDO porque tinha acabado de resolver ir ao lago.
+      intent: (mind.pause ?? 0) > 0 && pose !== POSE.eat ? INTENT.wander : INTENT[mind.intent],
       carried: inHand.has(entity) ? 1 : 0,
       lift: hands?.get(entity)?.z ?? falls?.get(entity)?.z ?? 0,
       prevLift: hands?.get(entity)?.prevZ ?? falls?.get(entity)?.prevZ ?? 0,

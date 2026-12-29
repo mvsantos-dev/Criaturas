@@ -27,7 +27,8 @@ import { AnimationController } from './anim/AnimationController';
 import { loadClipCatalog, type ClipCatalog } from './anim/clipCatalog';
 import { faceOfMood } from './creature/clipFaces';
 import { DRESSED_ANCHOR_X, DRESSED_ANCHOR_Y, EGG_ANCHOR_Y, Wardrobe } from './creature/wardrobe';
-import { PRIORITY, PROP_IN_THE_WORLD, type CreatureSignals } from './anim/states';
+import { SpeechBubbles, type Speech } from './speechBubbles';
+import { PRIORITY, PROP_IN_THE_WORLD, clipFps, type CreatureSignals } from './anim/states';
 import { loadTerrainArt } from './textures/terrainSheet';
 import { makeDustTexture, makeResourceTextures, makeSceneryTextures } from './textures/world';
 import { GROUND_PIXEL, paintGround } from './ground/paintGround';
@@ -158,7 +159,7 @@ export interface Renderer {
   /** Sinal visual acima de uma criatura (coração, gota, estrela...). */
   emit(kind: FeedbackKind, worldX: number, worldY: number): void;
   /** Alguém disse uma palavra: aparece uma bolha com ela por cima da cabeça. */
-  say(word: number, worldX: number, worldY: number): void;
+  say(speech: Speech, worldX: number, worldY: number, speaker?: number): void;
   /**
    * Aponta a câmera para um ponto do mundo, uma vez.
    *
@@ -210,6 +211,10 @@ export interface PropView {
 
 /** A quantos tamanhos do chão fica a plaquinha: acima das orelhas, não na testa. */
 const NAME_LIFT = 3.4;
+/** O alto da cabeça, antenas inclusive, em tamanhos de corpo. */
+const HEAD_TOP = 3.3;
+/** A altura da plaquinha do nome, em pixels de tela. */
+const NAMEPLATE = 30;
 /** O quanto uma árvore some quando está na frente de quem você acompanha. */
 const VEIL_ALPHA = 0.32;
 
@@ -453,6 +458,8 @@ interface CreatureSlot {
   lastX: number;
   lastY: number;
   /** Defasagem própria do relógio de respiração. */
+  /** O tamanho do corpo agora — para saber onde fica a cabeça. */
+  size: number;
   phase: number;
   /**
    * O rumo em que ela está virada. Guardado entre quadros porque ele sobrevive
@@ -606,12 +613,8 @@ export function createRenderer(options: RendererOptions): Renderer {
    * em silêncio — o jogador precisa VER a palavra que a criatura está olhando.
    */
   let screenLabel: { text: Text; piece: ScenerySpot; width: number; showing: number } | null = null;
-  /** Palavras ditas em voz alta, subindo e sumindo. */
-  const bubbles: Array<{ text: Text; life: number }> = [];
-  /** Quanto tempo uma palavra dita fica na tela, em segundos de relógio. */
-  const BUBBLE_LIFE = 4;
-  /** E em quanto tempo ela some, no fim disso. */
-  const BUBBLE_FADE = 0.9;
+  /** O que está sendo dito em voz alta. */
+  let bubbles: SpeechBubbles | null = null;
   const ripples: Array<{ x: number; y: number; life: number }> = [];
   let groundPropLayer: Container | null = null;
   let tileCursorG: Graphics | null = null;
@@ -685,12 +688,6 @@ export function createRenderer(options: RendererOptions): Renderer {
     priority: number = PRIORITY.interaction,
   ): boolean {
     return creatureSlots.get(creatureId)?.anim.trigger(key, { priority }) ?? false;
-  }
-
-  /** A mesma coisa, mas para quem só sabe ONDE a coisa aconteceu. */
-  function gestureAt(worldX: number, worldY: number, key: string): void {
-    const id = pickCreature(worldX, worldY);
-    if (id !== null) gestureOn(id, key);
   }
 
   /** Pequena nuvem de poeira ao pisar. */
@@ -1494,6 +1491,7 @@ export function createRenderer(options: RendererOptions): Renderer {
       const creatures = new Container();
       creatures.sortableChildren = true;
       const particles = new Container();
+      const voices = new Container();
       const hand = new Sprite(handTextures.open);
       hand.anchor.set(0.25, 0.15);
       // O QUE A MÃO SEGURA — um desenho à parte, e não a mão trocada por ele.
@@ -1530,6 +1528,8 @@ export function createRenderer(options: RendererOptions): Renderer {
         tint,
         glow,
         rainbow,
+        // Acima da noite: o que elas dizem tem de se ler no escuro também.
+        voices,
         held,
         hand,
       );
@@ -1574,6 +1574,7 @@ export function createRenderer(options: RendererOptions): Renderer {
       marqueeG = marqueeRect;
       creatureLayer = creatures;
       particleLayer = particles;
+      bubbles = new SpeechBubbles(voices);
 
       container.appendChild(instance.canvas);
       attachInput(instance.canvas);
@@ -1989,51 +1990,12 @@ export function createRenderer(options: RendererOptions): Renderer {
       camera.isoY = isoY(worldX, worldY);
     },
 
-    say(word: number, worldX: number, worldY: number): void {
-      if (!particleLayer || bubbles.length > 16) return;
-      const text = WORD_TEXT[word];
-      if (!text) return;
-      // QUEM FALA, FALA COM O CORPO. A bolha por si só é uma legenda flutuando
-      // no ar; com a animação junto, é a criatura dizendo.
-      gestureAt(worldX, worldY, 'falar');
-      // A MESMA PALAVRA NÃO SE EMPILHA.
-      //
-      // Uma bolha sobe devagar e fica dois segundos no ar; dizer a mesma coisa
-      // outra vez antes disso montava uma coluna de palavras iguais sobre a
-      // cabeça da criatura — que é o desenho de um jogo travado, não o de
-      // alguém falando. Enquanto a primeira ainda está no ar, a repetição não
-      // vira bolha nova.
-      const spotX = isoX(worldX, worldY);
-      const spotY = isoY(worldX, worldY) - 16;
-      // E DUAS PALAVRAS NÃO SE ATROPELAM. Numa roda de amigas todas falam ao
-      // mesmo tempo, e sete palavras umas por cima das outras não são conversa,
-      // são borrão. Quem chegou primeiro é lida até o fim.
-      for (const alive of bubbles) {
-        const awayX = Math.abs(alive.text.position.x - spotX);
-        const awayY = Math.abs(alive.text.position.y - spotY);
-        if (alive.text.text === text ? awayX < 40 && awayY < 60 : awayX < 46 && awayY < 16) return;
-      }
-      const bubble = new Text({
-        text,
-        style: {
-          fontFamily: 'monospace',
-          fontSize: 20,
-          fontWeight: 'bold',
-          fill: 0xfdfbf0,
-          stroke: { color: 0x2a2f26, width: 5, join: 'round' },
-        },
-      });
-      bubble.anchor.set(0.5, 1);
-      // Metade do tamanho: o texto é desenhado grande e reduzido, senão fica
-      // serrilhado quando a câmera se aproxima.
-      bubble.scale.set(0.5);
-      bubble.position.set(spotX, spotY);
-      particleLayer.addChild(bubble);
-      // QUATRO SEGUNDOS, e não dois. Uma palavra existe para ser LIDA, e dois
-      // segundos é o tempo de reparar que algo apareceu — não o de ler. O
-      // desvanecimento também começa mais tarde: a palavra fica inteira quase
-      // até o fim, em vez de passar metade da vida sumindo.
-      bubbles.push({ text: bubble, life: BUBBLE_LIFE });
+    say(speech: Speech, worldX: number, worldY: number, speaker = -1): void {
+      if (!bubbles) return;
+      // QUEM FALA, FALA COM O CORPO. O balão por si só é uma legenda; com a
+      // animação junto, é a criatura dizendo.
+      if (speaker >= 0) gestureOn(speaker, 'falar');
+      bubbles.say(speaker, isoX(worldX, worldY), isoY(worldX, worldY), speech);
     },
 
     frame(input: FrameInput): void {
@@ -2232,12 +2194,14 @@ export function createRenderer(options: RendererOptions): Renderer {
             anim: new AnimationController({
               has: (key) => clips.has(key),
               frameCount: (key) => clips.get(key)?.frameCount ?? 1,
+              fps: clipFps,
               onEvent: (emit) => playFrameEvent(emit, emitAt.x, emitAt.y, emitAt.size),
             }),
             isEgg: false,
             facing: 1,
             seen: frameId,
             phase: (id % 17) * 0.41,
+            size,
             lastX: cx,
             lastY: cy,
             heading: { facing: FACING.s, mirror: false },
@@ -2260,6 +2224,7 @@ export function createRenderer(options: RendererOptions): Renderer {
         const wentY = cy - slot.lastY;
         slot.lastX = cx;
         slot.lastY = cy;
+        slot.size = size;
         const speed = movedNow / Math.max(dt, 1 / 240);
 
         // O OVO viaja pelo mesmo buffer: o canal diz o quanto falta para
@@ -2337,7 +2302,8 @@ export function createRenderer(options: RendererOptions): Renderer {
         signals.mood = mood;
         signals.moving = moving;
         signals.speed = speed;
-        signals.carrying = creatures.carrying[i] === 1;
+        signals.carrying = creatures.carrying[i]! > 0;
+        signals.treasure = creatures.carrying[i] === 2;
         signals.ball = creatures.ball[i] === 1;
         signals.scar = creatures.scar[i]!;
         signals.fear = creatures.fear[i]!;
@@ -2681,20 +2647,21 @@ export function createRenderer(options: RendererOptions): Renderer {
         signal.sprite.scale.set(0.8 + t * 0.4);
       }
 
-      // Palavras ditas: sobem devagar e somem. Sobem devagar de propósito —
-      // uma palavra precisa ficar tempo suficiente para ser LIDA.
-      for (let i = bubbles.length - 1; i >= 0; i--) {
-        const bubble = bubbles[i]!;
-        bubble.life -= dt;
-        if (bubble.life <= 0) {
-          particleLayer.removeChild(bubble.text);
-          bubble.text.destroy();
-          bubbles.splice(i, 1);
-          continue;
-        }
-        bubble.text.position.y -= 6 * dt;
-        bubble.text.alpha = Math.min(1, bubble.life / BUBBLE_FADE);
-      }
+      // As falas, presas na cabeça de quem fala.
+      bubbles?.update(dt, camera.zoom, (speaker) => {
+        const slot = creatureSlots.get(speaker);
+        if (!slot || slot.seen !== frameId) return null;
+        // A plaquinha do nome mora logo acima da cabeça de quem está selecionada:
+        // a fala sobe mais um andar.
+        const chosen = speaker === input.selectedId;
+        return {
+          x: slot.container.position.x,
+          y:
+            slot.container.position.y -
+            slot.size * (chosen ? NAME_LIFT : HEAD_TOP) -
+            (chosen ? NAMEPLATE / camera.zoom : 0),
+        };
+      });
 
       // A tela do computador. Ela só acende quando alguém está aprendendo:
       // uma máquina que fica piscando sozinha no meio do mato é enfeite; uma
@@ -3078,6 +3045,7 @@ export function createRenderer(options: RendererOptions): Renderer {
         selectionG = null;
         creatureLayer = null;
         particleLayer = null;
+        bubbles = null;
         ambientLayer = null;
         glowLayer = null;
         rainLayer = null;

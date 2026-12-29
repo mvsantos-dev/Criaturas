@@ -10,6 +10,7 @@ import {
   type Intent,
   type Mood,
 } from '@creatures';
+import { DayNightResource } from '@world';
 import { CreatureIndexResource } from '../creatureIndex';
 
 /**
@@ -50,8 +51,20 @@ const TRAUMA_CALM = 0.0006;
 /** A dor sara sozinha: some por volta de dois minutos. */
 const PAIN_HEAL = 0.009;
 
-const SLEEP_RATE = 0.012;
-const WAKE_RATE = 0.16;
+/**
+ * O SONO TEM TAMANHO DE SONO.
+ *
+ * Eram 0,012 por segundo para encher e 0,16 para esvaziar: quarenta segundos de
+ * pé e quatro deitada, o dia todo. Não era dormir, era piscar. Agora ela passa
+ * uns dois minutos acordada e uns vinte e poucos segundos dormindo — e a NOITE
+ * entra na conta: no escuro o sono chega mais depressa e custa mais a ir
+ * embora, então o jardim inteiro sossega junto sem ninguém ter mandado.
+ */
+const SLEEP_RATE = 0.0065;
+const WAKE_RATE = 0.045;
+/** O quanto o escuro apressa o sono, e o quanto ele segura quem já dorme. */
+const NIGHT_DROWSE = 0.9;
+const NIGHT_HOLDS = 0.5;
 const LONELINESS_RATE = 0.02;
 
 /**
@@ -134,6 +147,9 @@ export const emotionSystem: System = {
     const traitsStore = world.store(Personality);
     const minds = world.store(Mind);
     const memories = world.store(Memory);
+    const dark = world.hasResource(DayNightResource)
+      ? world.getResource(DayNightResource).darkness
+      : 0;
 
     creatures.forEach((_tag, entity) => {
       const emotions = emotionsStore.get(entity);
@@ -218,7 +234,10 @@ export const emotionSystem: System = {
       const restQuality = 1 - emotions.trauma * 0.5;
       emotions.sleepiness = clamp01(
         emotions.sleepiness +
-          (sleeping ? -WAKE_RATE * restQuality : SLEEP_RATE * (1.3 - traits.activity * 0.6)) * dt,
+          (sleeping
+            ? -WAKE_RATE * (1 - dark * NIGHT_HOLDS) * restQuality
+            : SLEEP_RATE * (1 + dark * NIGHT_DROWSE) * (1.3 - traits.activity * 0.6)) *
+            dt,
       );
 
       // A SOLIDÃO CEDE COM COMPANHIA — e não só com um ato de socializar.

@@ -29,6 +29,8 @@ const NUTRITION = 0.21;
 const PLANT_MIN_BIOMASS = 0.4;
 const TOXIN_DAMAGE = 0.22;
 const INTERACT_COOLDOWN = 2.5;
+/** Quanto dura mastigar uma fruta inteira, em segundos. */
+const CHEWING = 2.4;
 /**
  * Quanto de vontade de brincar sai a cada brincadeira.
  *
@@ -172,6 +174,11 @@ export const actionSystem: System = {
           if (item || (plant && plant.biomass <= PLANT_MIN_BIOMASS)) {
             eaten.push(foodId);
             mind.commitment = 0;
+            // E DEPOIS ELA MASTIGA. A fruta some numa mordida, e sumia junto a
+            // refeição: num quadro ela comia, no outro já estava indo estudar.
+            // A boca ainda está cheia — ela fica ali o tempo de engolir.
+            mind.pause = CHEWING;
+            if (behavior) behavior.duration = CHEWING;
           }
           break;
         }

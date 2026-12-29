@@ -559,6 +559,30 @@ O jardim é sorteado, mas não pode sortear um mundo inviável. A geração
   encostado numa árvore ele viraria parede, e ainda por cima uma parede onde as
   criaturas precisam parar para ler.
 
+### Terminar o que se começa
+
+Um bicho que troca de ideia a cada dois segundos não parece indeciso, parece
+quebrado. Era o que acontecia, e a causa não estava num lugar só: eram quatro
+sistemas honestos, cada um puxando o mesmo corpo. O sono acabava no instante em que
+a energia enchia, a cena de guardar uma pena recomeçava em cima da pena guardada, a
+conversa largava quem desse um passo, e o desvio de uma pedra durava um quadro.
+
+Quatro regras ficaram:
+
+- **O embalo é proporcional à tarefa.** Cada intenção tem um tempo típico (`SPAN`,
+  em `utilityBrain`). No começo ela se defende bem; depois a vontade cansa e as
+  outras voltam a ter vez. Fome e sede de verdade furam a fila.
+- **Entre uma coisa e outra há uma respirada** (`Mind.pause`). Só quem foge, ataca
+  ou se abriga sai sem pensar.
+- **Uma cena não interrompe quem está ocupado.** `planSystem.availability` diz se
+  ela está à toa, tentada ou ocupada; ocupada, só um presente seu a chama. E depois
+  de uma cena vem o sossego.
+- **O desenho não inventa objetos.** Metade das tiras foi desenhada com livro, maçã
+  e uma boneca de companhia que o jardim não tem; piscando ao lado dela, pareciam
+  tarefas novas. `cleanStrip` apaga o objeto e não encosta na criatura.
+
+`app/ritmo.test.ts` mede as durações num jardim inteiro e trava o resultado.
+
 ### A sede precisa de memória, não só de vista
 
 Um achado que vale ficar registrado, porque quase não aparecia. A criatura só

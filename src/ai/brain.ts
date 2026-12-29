@@ -48,6 +48,10 @@ export interface Perception {
     matingCooldown: number;
     /** O que ela já estava fazendo — para não largar tudo no meio a cada escolha. */
     doing: Intent;
+    /** Há quantos segundos está nisso. Sem relógio, conta como recém-começada. */
+    since?: number;
+    /** Com quem ou com o quê (−1 = ninguém): continuar é continuar com o MESMO. */
+    target?: number;
     /**
      * O CAPRICHO DO MOMENTO: a semente do ruído da decisão.
      *

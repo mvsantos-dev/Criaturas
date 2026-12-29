@@ -151,9 +151,38 @@ const BALL_SIGHT = 1.6;
 const GIVE_UP_AFTER = 1.6;
 /** A que distância ela vai dar a volta ao desistir. */
 const DETOUR = 70;
+/** E por quanto tempo. */
+const DETOUR_TIME = 1.5;
+/** A esta distância do destino, o passeio chegou. */
+const ARRIVED_STROLL = 18;
 /** Perto o bastante da cama para se deitar. */
 const SLEEP_REACH = 14;
 const NO_TARGET = -1;
+
+/**
+ * A FOLGA DE QUEM ACOMPANHA ALGUÉM.
+ *
+ * Parar a treze pixels da amiga e voltar a andar a catorze é um corpo que
+ * arranca e freia a cada passo dela — medido, a caminhada durava um segundo na
+ * mediana. Quem está ao lado de alguém só se levanta quando o outro se afasta DE
+ * VERDADE. É a mesma razão de um termostato não ligar e desligar no mesmo grau.
+ */
+const LEASH = 1.8;
+const COMPANY_KEEPING: ReadonlySet<string> = new Set([
+  'socialize',
+  'follow',
+  'approachPlayer',
+  'play',
+  'watch',
+  'study',
+]);
+/** A hesitação entre uma coisa e outra, da mais agitada à mais preguiçosa. */
+const PAUSE_MIN = 0.4;
+const PAUSE_LAZY = 0.9;
+/** Acima deste medo ninguém hesita. */
+const NO_TIME = 0.4;
+/** Urgências que não esperam a criatura olhar em volta. */
+const AT_ONCE: ReadonlySet<string> = new Set(['flee', 'attack', 'shelter']);
 
 /** O ponto suspeito mais próximo, dentro do alcance da visão. */
 function nearestHunch(x: number, y: number, vision: number): typeof hunch | null {
@@ -226,6 +255,18 @@ export const decisionSystem: System = {
       const mind = minds.get(entity);
       if (!mind) return;
 
+      // O relógio do fôlego. Quem troca a intenção são vários sistemas — a ordem
+      // do jogador, a historinha, a colisão —, então ele compara em vez de pedir
+      // que cada um o zere.
+      if (mind.intent !== mind.was) {
+        mind.was = mind.intent;
+        mind.since = 0;
+      } else {
+        mind.since = (mind.since ?? 0) + dt;
+      }
+      mind.pause = Math.max(0, (mind.pause ?? 0) - dt);
+      mind.detour = Math.max(0, (mind.detour ?? 0) - dt);
+
       mind.commitment -= dt;
       mind.actionCooldown = Math.max(0, mind.actionCooldown - dt);
 
@@ -245,7 +286,8 @@ export const decisionSystem: System = {
           const away = rng.range(0, Math.PI * 2);
           mind.targetX = clamp(transform.x + Math.cos(away) * DETOUR, 4, config.width - 4);
           mind.targetY = clamp(transform.y + Math.sin(away) * DETOUR, 4, config.height - 4);
-          mind.commitment = 1.5;
+          mind.commitment = DETOUR_TIME;
+          mind.detour = DETOUR_TIME;
         }
       }
 
@@ -268,6 +310,17 @@ export const decisionSystem: System = {
         !memory
       ) {
         return;
+      }
+
+      // Mastigando, ou olhando em volta antes de ir: o corpo fica, e a cabeça
+      // também. Só o medo encurta isso.
+      if (mind.pause > 0) {
+        if (emotions.fear > NO_TIME) mind.pause = 0;
+        else {
+          velocity.x = 0;
+          velocity.y = 0;
+          return;
+        }
       }
 
       // Reavalia só quando o compromisso expira — evita indecisão a cada tick.
@@ -409,6 +462,8 @@ export const decisionSystem: System = {
             // 0,5 de "não sei ainda", que é exatamente o certo.
             habits: habitsStore?.get(entity)?.value ?? VAZIO,
             doing: mind.intent,
+            since: mind.since ?? 0,
+            target: mind.targetEntity,
             whim: habitsStore?.get(entity)?.whim ?? 0.5,
             memory,
             matingCooldown: bio.matingCooldown,
@@ -445,6 +500,24 @@ export const decisionSystem: System = {
         if (watched && watched.id === entity && decision.options) {
           watched.options = decision.options;
           watched.tick = world.tick;
+        }
+        // QUEM JÁ ESTÁ INDO, CHEGA. O passeio dura três segundos por escolha e o
+        // destino fica a seis: ela trocava de rumo no meio de todo caminho, e
+        // passear era tremer. Continuando a passear, o destino é o mesmo.
+        const strolling =
+          decision.intent === 'wander' &&
+          mind.intent === 'wander' &&
+          (mind.since ?? 0) > 0 &&
+          Math.hypot(mind.targetX - transform.x, mind.targetY - transform.y) > ARRIVED_STROLL;
+
+        // ACABOU UMA COISA, VAI COMEÇAR OUTRA: um instante parada entre as duas.
+        if (
+          decision.intent !== mind.intent &&
+          !AT_ONCE.has(decision.intent) &&
+          mind.intent !== 'flee' &&
+          emotions.fear < NO_TIME
+        ) {
+          mind.pause = PAUSE_MIN + (1 - traits.activity) * PAUSE_LAZY;
         }
         mind.intent = decision.intent;
         mind.targetEntity = decision.targetEntity;
@@ -483,8 +556,10 @@ export const decisionSystem: System = {
           const spread = pull ? MEMORY_SPREAD : 1;
           const fromX = pull ? pull.x : transform.x;
           const fromY = pull ? pull.y : transform.y;
-          mind.targetX = clamp(fromX + driftX * spread, 4, config.width - 4);
-          mind.targetY = clamp(fromY + driftY * spread, 4, config.height - 4);
+          if (!strolling) {
+            mind.targetX = clamp(fromX + driftX * spread, 4, config.width - 4);
+            mind.targetY = clamp(fromY + driftY * spread, 4, config.height - 4);
+          }
         } else {
           mind.targetX = decision.targetX;
           mind.targetY = decision.targetY;
@@ -540,7 +615,8 @@ export const decisionSystem: System = {
                   ? attributes.size * 2.2
                   : attributes.size;
 
-      if (distance < stopAt) {
+      const resting = velocity.x === 0 && velocity.y === 0 && COMPANY_KEEPING.has(mind.intent);
+      if (distance < (resting ? stopAt * LEASH : stopAt)) {
         velocity.x = 0;
         velocity.y = 0;
         return;

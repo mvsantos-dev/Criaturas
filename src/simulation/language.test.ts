@@ -220,6 +220,12 @@ describe('a linguagem', () => {
     // para medir era a sorte de duas se encontrarem vivas. Mantendo todas
     // alimentadas, o que resta na medida é exatamente o que ela promete
     // medir: se a palavra passa de uma cabeça para outra.
+    //
+    // E quem aprendeu e morreu depois APRENDEU. Contando só as vivas do último
+    // minuto, um jardim em que duas alunas dominaram a palavra e envelheceram
+    // antes do fim aparecia como "ninguém ouviu nada".
+    const alunos = new Set<number>();
+    const cientes = new Set<number>();
     for (let minuto = 0; minuto < 20; minuto++) {
       for (const id of ids) {
         const needs = world.store(Needs).get(id);
@@ -228,25 +234,25 @@ describe('a linguagem', () => {
         needs.thirst = Math.min(needs.thirst, 0.2);
       }
       live(world, run, 1);
+      for (const id of ids) {
+        if (sages.includes(id) || (world.store(Words).get(id)?.size ?? 0) === 0) continue;
+        alunos.add(id);
+        const opinion = world.store(Memory).get(id)?.valenceOf(subjects.food(2)) ?? 0;
+        if (opinion < -0.1) cientes.add(id);
+      }
     }
 
     const vivas = sages.filter((id) => world.store(Creature).has(id)).length;
-    const alunos = ids.filter(
-      (id) => !sages.includes(id) && (world.store(Words).get(id)?.size ?? 0) > 0,
-    );
-    const cientes = alunos.filter(
-      (id) => (world.store(Memory).get(id)?.valenceOf(subjects.food(2)) ?? 0) < -0.1,
-    );
     console.log(
-      `${alunos.length} de ${ids.length - sages.length} aprenderam alguma palavra ouvindo · ` +
-        `${cientes.length} souberam da fruta ruim sem nunca terem provado · ` +
+      `${alunos.size} de ${ids.length - sages.length} aprenderam alguma palavra ouvindo · ` +
+        `${cientes.size} souberam da fruta ruim sem nunca terem provado · ` +
         `${vivas} das ${sages.length} sabedoras originais ainda viviam`,
     );
 
-    expect(alunos.length, 'a palavra não passou de uma cabeça para outra').toBeGreaterThan(0);
+    expect(alunos.size, 'a palavra não passou de uma cabeça para outra').toBeGreaterThan(0);
     // O ponto inteiro da linguagem: o aviso viajou com a palavra. Nenhuma
     // dessas criaturas comeu a fruta — elas SOUBERAM.
-    expect(cientes.length, 'a palavra passou mas o conhecimento não').toBeGreaterThan(0);
+    expect(cientes.size, 'a palavra passou mas o conhecimento não').toBeGreaterThan(0);
   });
 
   it('você só ensina quem está prestando atenção', () => {
