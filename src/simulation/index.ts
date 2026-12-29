@@ -71,6 +71,7 @@ export {
   CRAFT_TEXT,
   Crafts,
   KNOWS,
+  craftOf,
   craftSystem,
   craftsOf,
   knowOf,
@@ -159,7 +160,7 @@ export {
   attractBirds,
 } from './worldActions';
 export type { PokeResult } from './worldActions';
-export { dropScenery, plantSeed, removeScenery } from './sceneryActions';
+export { canPlantAt, dropScenery, plantSeed, removeScenery } from './sceneryActions';
 export type { SceneryDrop, SceneryDropKind } from './sceneryActions';
 export { isBaby, isElder, lifeStage, growthScale } from './age';
 export { climateSystem, chillOf, chillAt, refugeFrom, TOO_HARSH } from './climate';

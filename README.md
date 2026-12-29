@@ -13,6 +13,15 @@ onde vivem vai mudando o corpo delas.
   quem descende de quem.
 - **Gente, não números**: dê um nome, faça carinho, ensine palavras. Cada uma tem
   rosto, voz, diário, família e opinião sobre você.
+- **Você é um deus, e elas têm opinião**: chova, abra o sol, cave um lago, faça
+  brotar, cure, jogue um raio, fale do alto. Mande quem quiser fazer o que quiser:
+  conforme gostem, temam ou se espantem com você, elas obedecem ou recusam.
+- **Uma língua inventada por elas**: as palavras nascem, correm e mudam de família
+  para família. O caderno guarda as que você já decifrou.
+- **Elas tentam falar com você**: vêm até a sua mão pedir comida, chuva, ajuda para
+  uma amiga. Quem ainda não entende as palavras entende o corpo.
+- **Ofícios**: elas descobrem para que serve um graveto ou uma semente, e ensinam
+  umas às outras. Também aprendem olhando você.
 - **O jardim espera**: ele se guarda sozinho neste navegador e fica parado
   enquanto você está fora.
 
@@ -21,9 +30,14 @@ onde vivem vai mudando o corpo delas.
 | tocar numa criatura                | abre o painel dela                         |
 | com o coração, passar devagar nela | carinho (ou calor, se for um ovo)          |
 | `1` a `8`                          | escolhe o que está na sua mão              |
+| `Q` a `P`                          | escolhe um poder                           |
+| botão direito                      | manda quem está escolhida fazer algo ali   |
+| arrastar um objeto                 | plantar, esconder, dar na mão, arremessar  |
 | arrastar no chão                   | escolhe um grupo; tocar no chão manda ir   |
 | setas, ou tocar no mapinha         | passeia pela ilha                          |
 | `F`                                | acompanha quem está no painel              |
+| `N`                                | visita a próxima criatura                  |
+| `esc`                              | larga o que está na mão, depois a seleção  |
 | `H`                                | o livro: história, árvore da vida, jardins |
 | `espaço`, `+`, `-`                 | pausa, acelera, desacelera                 |
 | `M`                                | som                                        |

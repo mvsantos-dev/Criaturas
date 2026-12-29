@@ -478,6 +478,15 @@ Repintar a ilha inteira custa meio segundo. Cavar repinta só a caixa em volta d
 buraco, e um teste exige que o remendo seja idêntico, pixel por pixel, ao chão de
 quem já nasceu com o lago ali.
 
+### A etiqueta e o realce da mão
+
+`app/whatIf.ts` responde a duas perguntas, e a tela só as mostra: *o que acontece se eu
+clicar?* e, com um objeto na mão, *e se eu soltar aqui?* A resposta vem do mundo, não de
+uma tabela de textos: a semente só promete árvore onde `canPlantAt` deixa, e a fruta
+lembra o que ela acha daquela fruta. Quem acende os quatro cantos no chão é o renderer
+(`highlight`), e só onde o clique alcança alguma coisa. Texto errado aqui é pior que
+silêncio: `etiqueta.test.ts` confere a promessa contra a regra.
+
 ### Elas tentam falar com você
 
 `simulation/pleas.ts`. A língua era delas, e você ouvia de fora. Um pedido é o

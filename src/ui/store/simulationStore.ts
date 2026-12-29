@@ -95,6 +95,10 @@ export interface HandHint {
   /** O que o botão direito mandaria quem está escolhida fazer. */
   order?: string;
   tone?: 'harm' | 'idle';
+  /** Para que a coisa serve, ou o que ela está pensando. */
+  note?: string;
+  /** Há um objeto na mão: a etiqueta aparece com o botão apertado. */
+  drag?: boolean;
 }
 
 /** Alguém falando com você: o que diz, o que mostra, e quanto ainda espera. */

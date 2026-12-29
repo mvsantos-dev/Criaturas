@@ -8,11 +8,16 @@ import { useUiStore } from '../store/simulationStore';
  * precisa dizer — antes, e não depois — o que o seu dedo vai fazer.
  *
  * Só existe com o mouse: num toque a etiqueta estaria embaixo do dedo. E some
- * enquanto o botão está apertado, porque aí você já está fazendo, não perguntando.
+ * enquanto o botão está apertado, porque aí você já está fazendo, não perguntando —
+ * a não ser que haja um objeto na mão: aí ela diz o que soltar faria.
  */
 export function HandHint() {
   const hint = useUiStore((state) => state.hint);
   const ref = useRef<HTMLDivElement>(null);
+  // Com um objeto na mão a pergunta é outra — e se eu soltar? —, e ela vale justo
+  // enquanto o botão está apertado.
+  const holding = useRef(false);
+  holding.current = hint?.drag === true;
 
   // Segue o mouse sem passar pelo React: só mexe no transform.
   useEffect(() => {
@@ -21,7 +26,9 @@ export function HandHint() {
       if (!element) return;
       const over = event.target instanceof HTMLCanvasElement;
       element.dataset.show =
-        event.pointerType === 'mouse' && over && event.buttons === 0 ? 'yes' : 'no';
+        event.pointerType === 'mouse' && over && (event.buttons === 0 || holding.current)
+          ? 'yes'
+          : 'no';
       // Perto da borda direita a etiqueta passa para o outro lado da mão.
       const flip =
         event.clientX > Math.max(280, window.innerWidth - 240)
@@ -46,6 +53,7 @@ export function HandHint() {
           {hint.text}
         </span>
       )}
+      {hint?.note && <span className="handhint__note">{hint.note}</span>}
       {hint?.order && (
         <span className="handhint__order">
           <i /> {hint.order}

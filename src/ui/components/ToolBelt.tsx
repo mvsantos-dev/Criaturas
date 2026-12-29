@@ -90,7 +90,9 @@ export function ToolBelt() {
         onClick={() => setTool(tool === i ? TOOL.hand : i)}
         title={`${TOOL_NAMES[i]} — ${TOOL_HINTS[i]}`}
         aria-label={TOOL_NAMES[i]}
-      />,
+      >
+        <kbd>{i + 1}</kbd>
+      </button>,
     );
   }
 

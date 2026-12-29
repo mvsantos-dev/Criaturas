@@ -1,7 +1,17 @@
-import { MEANING_TEXT, POWER, TOOL, WORD, WORD_TEXT, isPower } from '@core';
+import { MEANING_TEXT, POWER, TOOL, WORD, WORD_TEXT, isPower, subjects } from '@core';
 import type { World } from '@engine';
-import { SceneryResource } from '@world';
-import { formsFor, isEgg, wordForSpot } from '@simulation';
+import { Memory } from '@creatures';
+import { Item, SceneryResource, VARIANT, type ItemKind } from '@world';
+import {
+  CRAFT_TEXT,
+  canPlantAt,
+  craftOf,
+  formsFor,
+  innerVoice,
+  isEgg,
+  knows,
+  wordForSpot,
+} from '@simulation';
 import type { UnderHand } from '@rendering';
 import { creatureName, errandAt, itemName } from './errands';
 
@@ -20,6 +30,10 @@ export interface Hint {
   order?: string;
   /** Isto machuca, ou não vai dar. */
   tone?: 'harm' | 'idle';
+  /** Uma linha a mais: para que a coisa serve, ou o que ela está pensando. */
+  note?: string;
+  /** Você está com um objeto na mão, e isto é o que soltar faria. */
+  drag?: boolean;
 }
 
 export interface HandState {
@@ -35,7 +49,7 @@ export function whatIf(world: World, under: UnderHand, hand: HandState): Hint | 
   if (under.kind === 'nothing') return null;
   const main = isPower(hand.tool)
     ? powerHint(world, under, hand)
-    : toolHint(world, under, hand.tool);
+    : toolHint(world, under, hand.tool, hand.selected);
   const errand = hand.selected === null ? null : errandAt(world, under, hand.selected);
   const who = hand.selected === null ? '' : creatureName(world, hand.selected);
   const order = errand ? `${who}: ${errand.text}` : undefined;
@@ -46,7 +60,89 @@ export function whatIf(world: World, under: UnderHand, hand: HandState): Hint | 
   return order ? { ...main, order } : main;
 }
 
-function toolHint(world: World, under: UnderHand, tool: number): Hint | null {
+/**
+ * PARA QUE SERVE, em meia linha.
+ *
+ * Um graveto no chão não diz a ninguém que derruba fruta. As criaturas descobrem
+ * mexendo; você também pode, mas não deveria precisar de um manual.
+ */
+const LORE: Partial<Record<ItemKind, string>> = {
+  stick: 'quem descobre, derruba fruta com ele',
+  seed: 'pouse na terra e vira árvore',
+  feather: 'elas guardam, e dão de presente',
+  shell: 'elas guardam, e dão de presente',
+  stone: 'elas guardam, e dão de presente',
+  ball: 'jogue longe: alguém vai atrás',
+  boulder: 'ninguém atravessa: serve de parede',
+  gift: 'um presente seu: ela leva para casa',
+};
+const GIFT_LORE: Readonly<Record<number, string>> = {
+  [VARIANT.bear]: 'para abraçar quando o mundo pesa',
+  [VARIANT.pillow]: 'perto da cama, o sono rende mais',
+};
+
+function loreOf(world: World, id: number, who: number | null): string | undefined {
+  const item = world.store(Item).get(id);
+  if (!item) return undefined;
+  if (item.kind === 'fruit') return item.toxic ? 'faz mal a quem come' : undefined;
+  const craft = craftOf(item.variant);
+  if (who !== null && craft !== undefined && knows(world, who, craft)) {
+    return `${creatureName(world, who)} sabe ${CRAFT_TEXT[craft]}`;
+  }
+  return GIFT_LORE[item.variant] ?? LORE[item.kind];
+}
+
+/** Soltar depressa é arremessar; isto é o que acontece soltando com calma. */
+const NEAR_COVER = 15;
+
+/**
+ * E SE EU SOLTAR AQUI?
+ *
+ * Arrastar era a hora em que o jogo mais podia fazer — plantar, esconder, dar na mão —
+ * e a única em que ele não dizia nada.
+ */
+export function whatIfDropped(world: World, itemId: number, under: UnderHand): Hint | null {
+  const item = world.store(Item).get(itemId);
+  if (!item || under.kind === 'nothing') return null;
+  const drag = true;
+  const name = itemName(world, itemId);
+  if (under.kind === 'creature') {
+    if (isEgg(world, under.id)) return { text: 'soltar aqui', drag };
+    const who = creatureName(world, under.id);
+    if (item.kind === 'boulder') return { text: 'cuidado com ela', tone: 'harm', drag };
+    const memory = world.store(Memory).get(under.id);
+    if (item.kind === 'fruit') {
+      const taste = memory?.valenceOf(subjects.food(item.variant)) ?? 0;
+      const note =
+        taste > 0.3 ? 'ela adora isto' : taste < -0.2 ? 'ela já passou mal com isto' : undefined;
+      return { text: `dar ${name} para ${who}`, drag, ...(note ? { note } : {}) };
+    }
+    const liking = memory?.valenceOf(subjects.thing(item.variant)) ?? 0;
+    return {
+      text: `mostrar ${name} para ${who}`,
+      drag,
+      ...(liking > 0.3 ? { note: 'ela gosta destas' } : {}),
+    };
+  }
+  if (item.kind === 'boulder') return { text: 'largar a pedra aqui', drag };
+  if (item.kind === 'seed') {
+    return canPlantAt(world, under.x, under.y)
+      ? { text: 'pousar: nasce uma árvore', note: 'quem estiver vendo aprende', drag }
+      : { text: 'aqui não pega', tone: 'idle', drag };
+  }
+  const cover = world
+    .getResource(SceneryResource)
+    .some(
+      (piece) =>
+        piece.kind !== 'tree' && Math.hypot(piece.x - under.x, piece.y - under.y) < NEAR_COVER,
+    );
+  if (cover) return { text: `esconder ${name} aqui`, note: 'uma curiosa vai achar', drag };
+  return item.kind === 'ball'
+    ? { text: 'solte no embalo para jogar', drag }
+    : { text: `soltar ${name}`, note: 'no embalo, arremessa', drag };
+}
+
+function toolHint(world: World, under: UnderHand, tool: number, who: number | null): Hint | null {
   const { kind, id } = under;
   const egg = kind === 'creature' && isEgg(world, id);
   const name = kind === 'creature' ? creatureName(world, id) : '';
@@ -89,9 +185,12 @@ function toolHint(world: World, under: UnderHand, tool: number): Hint | null {
   }
   switch (kind) {
     case 'creature':
-      return { text: egg ? 'segure para aquecer o ovo' : `${name} · segure para afagar` };
-    case 'item':
-      return { text: `pegar ${itemName(world, id)}` };
+      if (egg) return { text: 'segure para aquecer o ovo' };
+      return { text: `${name} · segure para afagar`, note: innerVoice(world, id).text };
+    case 'item': {
+      const note = loreOf(world, id, who);
+      return { text: `pegar ${itemName(world, id)}`, ...(note ? { note } : {}) };
+    }
     case 'tree':
       return { text: 'sacudir · segure para arrancar' };
     case 'rock':

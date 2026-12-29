@@ -129,6 +129,12 @@ export interface Renderer {
   syncProps(props: readonly PropView[]): void;
   /** O que está debaixo da mão agora. */
   underHand(): UnderHand;
+  /** O objeto que está na mão agora, ou nada. */
+  holding(): number | null;
+  /** O que está debaixo da mão SEM contar objetos: é onde o da mão cairia. */
+  underDrop(): UnderHand;
+  /** Acende o que o clique alcançaria. `null` apaga. */
+  highlight(target: UnderHand | null, color?: number): void;
   /** Quem responde se há um PODER na mão, e o alcance dele. */
   setPowerTest(test: () => PowerAim | null): void;
   /**
@@ -268,6 +274,8 @@ const VEIL_ALPHA = 0.32;
 
 const BACKGROUND_COLOR = 0x8cc3ed;
 const SELECTION_COLOR = 0x9be0b4;
+/** O que a mão alcança agora. Mais claro e mais fino que a seleção: é só um convite. */
+const HALO_COLOR = 0xfff2c4;
 /**
  * Raios, em fração do tamanho da criatura, medidos NO MUNDO.
  *
@@ -580,6 +588,8 @@ export function createRenderer(options: RendererOptions): Renderer {
   let reflectionLayer: Container | null = null;
   let shadowG: Graphics | null = null;
   let selectionG: Graphics | null = null;
+  let halo: UnderHand | null = null;
+  let haloColor = HALO_COLOR;
   let marqueeG: Graphics | null = null;
   let creatureLayer: Container | null = null;
   let particleLayer: Container | null = null;
@@ -1203,6 +1213,53 @@ export function createRenderer(options: RendererOptions): Renderer {
     return { kind: waterProbe?.(x, y) ? 'water' : 'ground', id: -1, x, y };
   }
 
+  /**
+   * O REALCE: quatro cantos no chão, em volta do que a mão alcança.
+   *
+   * Cantos, e não um anel: o anel já quer dizer "escolhida". Fica no chão, atrás do
+   * corpo, para nunca passar por cima da cara de ninguém.
+   */
+  function drawHalo(g: Graphics, target: UnderHand, color: number): void {
+    let x = target.x;
+    let y = target.y;
+    let r = 9;
+    if (target.kind === 'creature') {
+      const all = lastCreatures;
+      if (!all) return;
+      let i = 0;
+      while (i < all.count && all.id[i] !== target.id) i++;
+      if (i >= all.count) return;
+      r = all.size[i]! * 1.15;
+      const foot = all.size[i]! * GROUND_CONTACT * ISO_SQUASH;
+      x = all.x[i]! + foot;
+      y = all.y[i]! + foot;
+    } else if (target.kind === 'item') {
+      const at = lastItemIds?.indexOf(target.id) ?? -1;
+      if (!lastItems || at < 0 || at >= lastItems.count) return;
+      x = lastItems.x[at]!;
+      y = lastItems.y[at]!;
+      r = Math.max(8, lastItems.radius[at]! * 1.3);
+    } else if (target.id >= 0) {
+      const piece = sceneryList[target.id];
+      if (!piece) return;
+      x = piece.x;
+      y = piece.y;
+      r = 15;
+    }
+    r += Math.sin(elapsed * 5) * 0.8;
+    const arm = r * 0.55;
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        const cx = x + sx * r;
+        const cy = y + sy * r;
+        g.moveTo(cx - sx * arm, cy)
+          .lineTo(cx, cy)
+          .lineTo(cx, cy - sy * arm);
+      }
+    }
+    g.stroke({ width: 1.6, color, alpha: 0.85 });
+  }
+
   /** Um detalhe do chão vira sprite. */
   function placeProp(prop: PropView): void {
     const variants = propArt[prop.kind];
@@ -1821,6 +1878,26 @@ export function createRenderer(options: RendererOptions): Renderer {
           map.drawImage(canvas, x, y, width, height, x, y, width, height);
         }
       }
+    },
+
+    holding(): number | null {
+      return gestures?.carrying ?? null;
+    },
+
+    underDrop(): UnderHand {
+      const { x, y } = handWorld;
+      if (!handWorld.inside) return { kind: 'nothing', id: -1, x, y };
+      const creature = pickCreature(x, y);
+      if (creature !== null) return { kind: 'creature', id: creature, x, y };
+      if (x < 0 || y < 0 || x > options.worldWidth || y > options.worldHeight) {
+        return { kind: 'nothing', id: -1, x, y };
+      }
+      return { kind: waterProbe?.(x, y) ? 'water' : 'ground', id: -1, x, y };
+    },
+
+    highlight(target: UnderHand | null, color = HALO_COLOR): void {
+      halo = target;
+      haloColor = color;
     },
 
     underHand(): UnderHand {
@@ -2707,6 +2784,8 @@ export function createRenderer(options: RendererOptions): Renderer {
           .ellipse(selX, selY, selSize * RING_RADIUS * pulse, selSize * RING_RADIUS * pulse)
           .stroke({ width: 1.5, color: SELECTION_COLOR, alpha: 0.9 });
       }
+
+      if (halo && handWorld.inside && !touchMode) drawHalo(selectionG, halo, haloColor);
 
       // O retângulo da varredura. Vai no container SEM a matriz do chão: na
       // tela ele é alinhado aos eixos, como em qualquer jogo de estratégia —

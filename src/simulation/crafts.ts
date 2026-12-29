@@ -78,6 +78,9 @@ const TEACHES: Readonly<Record<number, Craft>> = {
   [VARIANT.pillow]: CRAFT.cuddle,
 };
 
+/** O ofício que esta coisa ensina, ou nada. */
+export const craftOf = (variant: number): Craft | undefined => TEACHES[variant];
+
 /** O que se diz quando dá certo. A palavra junto do feito: é assim que ela pega. */
 const CRIES: readonly (readonly number[])[] = [
   [MEANING.look, MEANING.food],

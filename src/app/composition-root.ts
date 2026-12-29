@@ -36,6 +36,9 @@ import {
   isPower,
   powerInfo,
   subjects,
+  TILE,
+  tileColOf,
+  tileRowOf,
 } from '@core';
 import {
   callAttention,
@@ -103,7 +106,7 @@ import { createConversation } from './conversation';
 import { readLanguage } from './languageView';
 import { PANEL_ORDERS, errandAt, panelErrand, type Errand, type PanelOrder } from './errands';
 import { createGodHand, voicePalette } from './godHand';
-import { whatIf } from './whatIf';
+import { whatIf, whatIfDropped } from './whatIf';
 import { FIXED_DT, WORLD_CONFIG, type Garden } from './garden';
 import { timeAway } from './timeAway';
 import type { GardenCover } from '@save';
@@ -413,13 +416,31 @@ export function createApp(
     if (!activeRenderer) return;
     const state = store.getState();
     const first = underCommand()[0];
-    const hint = whatIf(world, activeRenderer.underHand(), {
-      tool: state.tool,
-      voiceWord: state.voiceWord,
-      selected: first !== undefined && !isEgg(world, first) ? first : null,
-      commanding: state.selectedIds.length > 0,
-    });
-    const signature = hint ? `${hint.text}|${hint.order ?? ''}|${hint.tone ?? ''}` : '';
+    const held = activeRenderer.holding();
+    const under = held === null ? activeRenderer.underHand() : activeRenderer.underDrop();
+    const hint =
+      held === null
+        ? whatIf(world, under, {
+            tool: state.tool,
+            voiceWord: state.voiceWord,
+            selected: first !== undefined && !isEgg(world, first) ? first : null,
+            commanding: state.selectedIds.length > 0,
+          })
+        : whatIfDropped(world, held, under);
+    // O realce só acende onde o clique faz alguma coisa. Chão e água não acendem: neles
+    // qualquer ponto serve, e um quadradinho correndo atrás da mão seria ruído.
+    const lit = hint && hint.tone !== 'idle' && (hint.text !== '' || hint.order) && under.id >= 0;
+    if (held !== null && world.store(ItemComponent).get(held)?.kind === 'seed' && under.id < 0) {
+      // A semente não cai onde a mão está: cai no meio da casa. Mostra a casa.
+      const x = (tileColOf(under.x) + 0.5) * TILE;
+      const y = (tileRowOf(under.y) + 0.5) * TILE;
+      activeRenderer.highlight({ ...under, x, y }, hint?.tone === 'idle' ? 0xff8a5c : 0xc6f58a);
+    } else {
+      activeRenderer.highlight(lit ? under : null, hint?.tone === 'harm' ? 0xff8a5c : undefined);
+    }
+    const signature = hint
+      ? `${hint.text}|${hint.order ?? ''}|${hint.tone ?? ''}|${hint.note ?? ''}|${hint.drag ?? ''}`
+      : '';
     if (signature === hintSignature) return;
     hintSignature = signature;
     state.setHint(hint);
@@ -1230,6 +1251,26 @@ export function createApp(
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', onBlur);
 
+  /** ESC larga uma coisa por vez: primeiro o que está na mão, depois quem está escolhida. */
+  const onEscape = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || event.target instanceof HTMLInputElement) return;
+    const state = store.getState();
+    if (state.tool === TOOL.hand && state.selectedId !== null && !state.bookOpen) clearSelection();
+  };
+  // Na captura: antes de o cinto guardar a ferramenta, para não largar as duas de uma vez.
+  window.addEventListener('keydown', onEscape, true);
+
+  const visitNext = (step: number): void => {
+    const ids: number[] = [];
+    world.store(Creature).forEach((_tag, id) => {
+      if (!isEgg(world, id)) ids.push(id);
+    });
+    if (ids.length === 0) return;
+    ids.sort((a, b) => a - b);
+    const at = ids.indexOf(store.getState().selectedId ?? -1);
+    visit(ids[(at + step + ids.length) % ids.length] ?? ids[0]!);
+  };
+
   const onKeyDown = (event: KeyboardEvent): void => {
     const state = store.getState();
     // Quem está escrevendo um nome não está dando ordem ao jogo.
@@ -1238,6 +1279,12 @@ export function createApp(
       event.preventDefault();
       held.add(event.key);
       steer();
+      return;
+    }
+    // N: a próxima. Com cinquenta bichos no mapa, procurar o vizinho com a câmera é
+    // trabalho; passear por eles, uma tecla de cada vez, é visita.
+    if (event.key === 'n' || event.key === 'N') {
+      visitNext(event.shiftKey ? -1 : 1);
       return;
     }
     if (event.key === 'm' || event.key === 'M') {
@@ -1282,6 +1329,7 @@ export function createApp(
   return {
     dispose(): void {
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keydown', onEscape, true);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
       window.removeEventListener('pagehide', keepNow);

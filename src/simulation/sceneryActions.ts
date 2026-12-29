@@ -136,6 +136,10 @@ export function plantSeed(
   return true;
 }
 
+/** Uma semente pousada aqui pegaria? */
+export const canPlantAt = (world: World, x: number, y: number): boolean =>
+  tileAccepts(world, tileColOf(x), tileRowOf(y), -1) === 'moved';
+
 /**
  * Quantas árvores por pixel o jardim aguenta antes de virar mata fechada.
  *

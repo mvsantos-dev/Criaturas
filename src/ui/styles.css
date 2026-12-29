@@ -592,6 +592,28 @@ body {
   transition: transform 0.08s;
 }
 
+.belt__slot {
+  position: relative;
+}
+
+/* O número da tecla, só para quem tem teclado e só quando a mão chega perto. */
+.belt__slot kbd {
+  position: absolute;
+  right: 4px;
+  bottom: 3px;
+  color: #f4dfb6;
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1;
+  opacity: 0;
+}
+
+@media (hover: hover) {
+  .belt:hover .belt__slot kbd {
+    opacity: 0.9;
+  }
+}
+
 .belt__slot:active {
   transform: translateY(1px);
 }
@@ -920,6 +942,7 @@ body {
 }
 
 .handhint__do,
+.handhint__note,
 .handhint__order {
   padding: 1px 8px 2px;
   background: rgba(35, 24, 18, 0.8);
@@ -932,6 +955,12 @@ body {
 .handhint__do--idle {
   background: rgba(35, 24, 18, 0.55);
   color: #e2d3b4;
+}
+
+.handhint__note {
+  background: rgba(35, 24, 18, 0.62);
+  color: #ecd9ae;
+  font-style: italic;
 }
 
 .handhint__order {
