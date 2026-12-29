@@ -131,6 +131,13 @@ body {
   background: var(--leaf);
 }
 
+.pixbtn--word {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+}
+
 .icon {
   display: block;
   flex: none;
@@ -831,6 +838,81 @@ body {
 .stones {
   display: grid;
   gap: 8px;
+}
+
+/* A estante: um jardim por prateleira. */
+.shelf__one {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  background: var(--paper-deep);
+}
+
+.shelf__one > div:not(.shelf__acts) {
+  display: grid;
+  flex: 1;
+  min-width: 150px;
+}
+
+.shelf__one span {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.shelf__acts {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.shelf__forget {
+  min-height: 34px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--rust);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.shelf__plant {
+  margin: 16px 3px 3px;
+}
+
+/* O jardim sem ninguém. Fica embaixo, para não tapar o que ainda há para ver. */
+.silence {
+  position: fixed;
+  left: 50%;
+  bottom: 96px;
+  z-index: 12;
+  width: min(360px, calc(100vw - 32px));
+  padding: 16px 18px 18px;
+  transform: translateX(-50%);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+  box-shadow: var(--frame);
+}
+
+.silence b {
+  font-size: 17px;
+}
+
+.silence p {
+  margin: 4px 0 14px;
+  color: var(--ink-soft);
+}
+
+.silence__acts {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
 }
 
 .stones__one {

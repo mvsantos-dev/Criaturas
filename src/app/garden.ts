@@ -1,5 +1,6 @@
 import { SystemScheduler, type World } from '@engine';
 import { createUtilityBrain } from '@ai';
+import { pack, unpack, type GardenRecord } from '@save';
 import {
   createWorld,
   ambientSystem,
@@ -54,6 +55,8 @@ import {
   createLineages,
   WatchedResource,
   createWatched,
+  FoodIndexResource,
+  CreatureIndexResource,
   SpeciesResource,
   PHASE,
   chronicle,
@@ -159,4 +162,28 @@ export function createGarden(seed: number): Garden {
     .add(sceneryGrowthSystem);
 
   return { world, scheduler };
+}
+
+/**
+ * O que não se guarda: o cérebro é código, e os dois índices são refeitos a cada
+ * passo.
+ */
+const REMADE = [BrainResource, FoodIndexResource, CreatureIndexResource];
+
+/** O jardim em dados. Aponta para o mundo VIVO: entregue ao banco na hora. */
+export const packGarden = (world: World): GardenRecord => pack(world, REMADE);
+
+/**
+ * Reabre um jardim guardado.
+ *
+ * Primeiro faz um novo com a mesma semente e depois põe o guardado por cima.
+ * Parece trabalho dobrado, e é de propósito: o que esta versão do jogo tem e o
+ * registro não tinha já nasce no lugar.
+ */
+export function reopenGarden(record: GardenRecord): Garden {
+  const garden = createGarden(record.world.seed);
+  unpack(record, garden.world);
+  // A mão de quem jogava da outra vez não está mais ali.
+  garden.world.setResource(PlayerResource, { x: 0, y: 0, present: false });
+  return garden;
 }

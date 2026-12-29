@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { TOOL } from '@core';
+import { TOOL, type Look } from '@core';
 import type { ScoredOption } from '@ai';
 import type { ChronicleEntry, CreatureSnapshot, Grave, LineageRecord } from '@simulation';
 
@@ -28,6 +28,7 @@ export const SPEEDS: readonly SimulationSpeed[] = [1, 2, 4, 8, 16, 32];
 export interface SimulationStats {
   tick: number;
   population: number;
+  eggs: number;
   plants: number;
   items: number;
   /** 0 = dia claro, 1 = noite fechada. */
@@ -51,6 +52,18 @@ export interface MapDot {
   egg: boolean;
 }
 
+/** Um jardim na estante. */
+export interface GardenCard {
+  id: string;
+  current: boolean;
+  touched: number;
+  tick: number;
+  population: number;
+  eggs: number;
+  lineages: number;
+  look: Look | null;
+}
+
 /**
  * O QUE A INTERFACE PODE PEDIR AO JARDIM.
  *
@@ -65,7 +78,11 @@ export interface GardenActions {
   call(id: number): void;
   goTo(x: number, y: number): void;
   toggleSound(): void;
-  newGarden(): void;
+  /** Pede a lista da estante; ela chega em `gardens`. */
+  listGardens(): void;
+  openGarden(id: string): void;
+  plantGarden(): void;
+  forgetGarden(id: string): void;
 }
 
 const NOBODY: GardenActions = {
@@ -76,7 +93,10 @@ const NOBODY: GardenActions = {
   call: () => {},
   goTo: () => {},
   toggleSound: () => {},
-  newGarden: () => {},
+  listGardens: () => {},
+  openGarden: () => {},
+  plantGarden: () => {},
+  forgetGarden: () => {},
 };
 
 interface UiState {
@@ -122,12 +142,18 @@ interface UiState {
   /** O pedaço do mundo que a tela mostra, já em pixels da miniatura. */
   frame: { x: number; y: number; width: number; height: number };
   muted: boolean;
+  /** A estante. `null`: este navegador não deixa guardar. */
+  gardens: GardenCard[] | null;
+  /** Outra aba já cuida deste jardim; esta não guarda nada. */
+  visiting: boolean;
   actions: GardenActions;
   setBookOpen: (open: boolean) => void;
   setAncestry: (lineages: LineageRecord[], graves: Grave[]) => void;
   setMap: (map: MapView | null) => void;
   setMapState: (dots: MapDot[], frame: UiState['frame']) => void;
   setMuted: (muted: boolean) => void;
+  setGardens: (gardens: GardenCard[] | null) => void;
+  setVisiting: (visiting: boolean) => void;
   setActions: (actions: GardenActions) => void;
   setRunning: (running: boolean) => void;
   setThinking: (thinking: { options: ScoredOption[]; tick: number } | null) => void;
@@ -148,7 +174,7 @@ interface UiState {
 export const useUiStore = create<UiState>((set) => ({
   isRunning: true,
   speed: 1,
-  stats: { tick: 0, population: 0, plants: 0, items: 0, darkness: 0, rain: 0 },
+  stats: { tick: 0, population: 0, eggs: 0, plants: 0, items: 0, darkness: 0, rain: 0 },
   selectedId: null,
   selectedIds: [],
   followId: null,
@@ -166,12 +192,16 @@ export const useUiStore = create<UiState>((set) => ({
   dots: [],
   frame: { x: 0, y: 0, width: 0, height: 0 },
   muted: false,
+  gardens: [],
+  visiting: false,
   actions: NOBODY,
   setBookOpen: (open) => set({ bookOpen: open }),
   setAncestry: (lineages, graves) => set({ lineages, graves }),
   setMap: (map) => set({ map }),
   setMapState: (dots, frame) => set({ dots, frame }),
   setMuted: (muted) => set({ muted }),
+  setGardens: (gardens) => set({ gardens }),
+  setVisiting: (visiting) => set({ visiting }),
   setActions: (actions) => set({ actions }),
   toggleRunning: () => set((state) => ({ isRunning: !state.isRunning })),
   toggleDebug: () => set((state) => ({ debug: !state.debug, thinking: null })),

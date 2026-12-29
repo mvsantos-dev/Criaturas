@@ -74,6 +74,19 @@ export class Lexicon {
   /** Domínio de cada palavra, 0..1, indexado por `WORD`. */
   private readonly grasp = new Float32Array(WORD_COUNT);
 
+  toRecord(): number[] {
+    return [...this.grasp];
+  }
+
+  /** Vocabulário menor, de uma versão antiga: as palavras novas começam em zero. */
+  static fromRecord(record: readonly number[]): Lexicon {
+    const lexicon = new Lexicon();
+    record.slice(0, WORD_COUNT).forEach((value, word) => {
+      lexicon.grasp[word] = value;
+    });
+    return lexicon;
+  }
+
   /**
    * Ouve uma palavra. Devolve `true` se foi AGORA que ela virou conhecimento —
    * o instante que merece ir para o livro da história.

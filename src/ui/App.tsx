@@ -6,6 +6,7 @@ import { HistoryBook } from './components/HistoryBook';
 import { ToolBelt } from './components/ToolBelt';
 import { SoundButton } from './components/SoundButton';
 import { TimeControl } from './components/TimeControl';
+import { Silence } from './components/Silence';
 import { DebugPanel } from './components/DebugPanel';
 
 export interface AppProps {
@@ -28,6 +29,7 @@ export function App({ mountCanvas }: AppProps) {
       <CreatureCard />
       <Companion />
       <Minimap />
+      <Silence />
       <HistoryBook />
       <TimeControl />
       <SoundButton />

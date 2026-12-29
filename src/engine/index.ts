@@ -8,7 +8,7 @@ export type { ComponentType } from './component';
 export { defineResource } from './resource';
 export type { ResourceKey } from './resource';
 export { World } from './world';
-export type { WorldConfig } from './world';
+export type { WorldConfig, WorldRecord } from './world';
 export { Transform, Sprite, Velocity } from './components';
 export { CreatureRenderBuffer } from './creatureRenderBuffer';
 export type { System } from './system';

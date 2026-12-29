@@ -42,4 +42,4 @@ export {
   COMPANY_COUNT,
 } from './minds';
 export type { Intent, Mood } from './minds';
-export type { MemorySubject, MemoryTrace, Episode, EpisodeInput } from './memory';
+export type { MemoryRecord, MemorySubject, MemoryTrace, Episode, EpisodeInput } from './memory';

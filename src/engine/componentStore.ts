@@ -53,6 +53,17 @@ export class ComponentStore<T> {
     return this.dense.length;
   }
 
+  /** O conteúdo inteiro, na ordem densa — que é a ordem em que os sistemas andam. */
+  capture(): { entities: Entity[]; values: T[] } {
+    return { entities: [...this.denseEntities], values: [...this.dense] };
+  }
+
+  clear(): void {
+    this.dense.length = 0;
+    this.denseEntities.length = 0;
+    this.sparse.clear();
+  }
+
   /** Itera os componentes em ordem densa (estável na ausência de remoções). */
   forEach(callback: (value: T, entity: Entity) => void): void {
     for (let i = 0; i < this.dense.length; i++) {

@@ -46,7 +46,8 @@ export function createRng(seed: number): Rng {
       }
       return items[Math.floor(next() * items.length)]!;
     },
-    getState: () => state,
+    // Sem sinal, como `setState` guarda: os mesmos bits, o mesmo número.
+    getState: () => state >>> 0,
     setState: (value) => {
       state = value >>> 0;
     },

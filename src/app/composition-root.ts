@@ -23,8 +23,8 @@ import {
   DayNightResource,
   Item as ItemComponent,
 } from '@world';
-import { Creature, Emotions, Mind } from '@creatures';
-import { TOOL, WORD, WORD_TEXT } from '@core';
+import { Creature, Egg, Emotions, Identity, Memory, Mind } from '@creatures';
+import { TOOL, WORD, WORD_TEXT, subjects } from '@core';
 import {
   callAttention,
   grabItem,
@@ -45,6 +45,7 @@ import {
   issueOrder,
   ORDER,
   ChronicleResource,
+  chronicle,
   WatchedResource,
   recentEntries,
   DiscoveryResource,
@@ -78,14 +79,44 @@ import { createRenderer, type FeedbackKind, type Miniature, type Renderer } from
 import { AmbientVoice, ambientKindFor } from './ambientSignals';
 import { createMusic, createSoundscape, type VoiceFeeling } from '@audio';
 import { feelingOf, throatOf } from './voices';
-import { FIXED_DT, WORLD_CONFIG, WORLD_SEED, createGarden } from './garden';
+import { FIXED_DT, WORLD_CONFIG, type Garden } from './garden';
+import { timeAway } from './timeAway';
+import type { GardenCover } from '@save';
 import { App } from '@ui';
 import { cardAnchor } from '@ui/cardAnchor';
-import { useUiStore, type MapDot } from '@ui/store/simulationStore';
+import { SPEEDS, useUiStore, type MapDot } from '@ui/store/simulationStore';
 
 export interface AppInstance {
   dispose(): void;
 }
+
+/** A estante dos jardins, do jeito que o jogo a usa. */
+export interface Archive {
+  /** Qual deles está aberto. */
+  readonly current: string;
+  /** `false` quando outra aba já está cuidando deste jardim. */
+  readonly ready: Promise<boolean>;
+  keep(): Promise<void>;
+  list(): Promise<GardenCover[]>;
+  open(id: string): Promise<void>;
+  plant(): Promise<void>;
+  forget(id: string): Promise<void>;
+}
+
+export interface AppOptions {
+  garden: Garden;
+  /** `null` quando não há onde guardar. */
+  archive: Archive | null;
+  /** Segundos desde a última visita; `null` se é a primeira. */
+  away: number | null;
+}
+
+/** De quanto em quanto tempo o jardim é guardado, em milissegundos. */
+const KEEP_EVERY = 20_000;
+/** Menos que isto não é uma ausência, é uma página recarregada. */
+const MISSED_YOU = 120;
+/** O quanto alguém precisa gostar de você para ser quem te recebe. */
+const FOND = 0.12;
 
 const PLANT_CAPACITY = 768;
 const ITEM_CAPACITY = 384;
@@ -96,8 +127,10 @@ const COMPUTER_FLASH = 4;
 /** Largura do minimapa em pixels de desenho; na tela, metade disso. */
 const MAP_WIDTH = 360;
 
-export function createApp(rootElement: HTMLElement): AppInstance {
-  const { world, scheduler } = createGarden(WORLD_SEED);
+export function createApp(
+  rootElement: HTMLElement,
+  { garden: { world, scheduler }, archive, away }: AppOptions,
+): AppInstance {
   const terrain = world.getResource(TerrainResource);
   const biomes = world.getResource(BiomeResource);
   const scenery = world.getResource(SceneryResource);
@@ -370,6 +403,7 @@ export function createApp(rootElement: HTMLElement): AppInstance {
       store.getState().setStats({
         tick: world.tick,
         population: world.store(Creature).size,
+        eggs: world.store(Egg).size,
         plants: world.store(Plant).size,
         items: world.store(Item).size,
         darkness: cycle.darkness,
@@ -461,11 +495,14 @@ export function createApp(rootElement: HTMLElement): AppInstance {
    * livro inteiro fica guardado e só aparece quando o jogador pede (tecla H).
    * A tela é do mundo — a interface só entra quando alguém a chama.
    */
-  let lastEntryCount = -1;
+  let lastEntry: unknown = null;
   const pushChronicle = (): void => {
     const book = world.getResource(ChronicleResource);
-    if (book.entries.length === lastEntryCount) return;
-    lastEntryCount = book.entries.length;
+    // Pela última linha, e não pela contagem: com o livro cheio, cada linha nova
+    // apaga uma velha, a contagem não muda mais e a tela parava de contar.
+    const newest = book.entries[book.entries.length - 1];
+    if (newest === lastEntry) return;
+    lastEntry = newest;
     store.getState().setChronicle(recentEntries(world, 3), [...book.entries].reverse());
   };
 
@@ -890,7 +927,7 @@ export function createApp(rootElement: HTMLElement): AppInstance {
 
     void renderer.mount(container).then(() => {
       if (cancelled) return;
-      renderer.setTerrain(terrain, WATER, WORLD_SEED, (x, y) => biomeAt(biomes, x, y));
+      renderer.setTerrain(terrain, WATER, world.rng.seed, (x, y) => biomeAt(biomes, x, y));
       renderer.setScenery(scenery);
       renderer.setProps(props);
       // O jogo abre OLHANDO para o primeiro ovo. Sem isto ele nasce em algum
@@ -905,6 +942,7 @@ export function createApp(rootElement: HTMLElement): AppInstance {
       lastGraves = '';
       miniature = renderer.miniature(MAP_WIDTH);
       store.getState().setMap(miniature);
+      welcome();
     });
 
     if (!loop.isRunning) loop.start();
@@ -917,7 +955,7 @@ export function createApp(rootElement: HTMLElement): AppInstance {
   };
 
   // Controles invisíveis: existem para quem procurar, sem ocupar a tela.
-  // Espaço pausa, 1/2/4 mudam a velocidade.
+  // Espaço pausa, + e − mudam a velocidade.
   // A música começa junto com o jogo. Se o navegador barrar o áudio — e ele
   // barra, enquanto ninguém tocou na página —, ela entra sozinha no primeiro
   // clique. O jogador nunca precisa apertar "tocar".
@@ -942,12 +980,69 @@ export function createApp(rootElement: HTMLElement): AppInstance {
     pushSelected();
   };
 
+  /**
+   * A VOLTA.
+   *
+   * Quem abre um jardim que já conhece não deve cair num gramado qualquer: cai
+   * em frente a quem mais gosta dele. Se fazia tempo, ela nota — e isso fica no
+   * livro, porque para ela foi um acontecimento.
+   */
+  let welcomed = away === null;
+  const welcome = (): void => {
+    if (welcomed || away === null) return;
+    welcomed = true;
+    let fondest = -1;
+    let fondness = -Infinity;
+    world.store(Creature).forEach((_tag, id) => {
+      const feeling = world.store(Memory).get(id)?.valenceOf(subjects.player()) ?? 0;
+      if (feeling > fondness) {
+        fondness = feeling;
+        fondest = id;
+      }
+    });
+    if (fondest < 0) return;
+    if (fondness < FOND || away < MISSED_YOU) {
+      const spot = world.store(Transform).get(fondest);
+      if (spot) activeRenderer?.lookAt(spot.x, spot.y);
+      return;
+    }
+    const name = world.store(Identity).get(fondest)?.name ?? 'Alguém';
+    chronicle(world, 'volta', `Você voltou depois de ${timeAway(away)}. ${name} notou primeiro`);
+    visit(fondest);
+    callAttention(world, fondest);
+    signal('heart', fondest);
+  };
+
+  /** A lista da estante vai para o livro quando alguém abre aquele capítulo. */
+  const pushGardens = async (): Promise<void> => {
+    if (!archive) {
+      store.getState().setGardens(null);
+      return;
+    }
+    await archive.keep();
+    const covers = await archive.list();
+    store
+      .getState()
+      .setGardens(covers.map((cover) => ({ ...cover, current: cover.id === archive.current })));
+  };
+  const keepNow = (): void => void archive?.keep();
+  const keepTimer = window.setInterval(keepNow, KEEP_EVERY);
+  // Fechar a aba no celular não avisa: quem avisa é ela ter saído de vista.
+  const onHide = (): void => {
+    if (document.visibilityState === 'hidden') keepNow();
+  };
+  document.addEventListener('visibilitychange', onHide);
+  window.addEventListener('pagehide', keepNow);
+  void archive?.ready.then((mine) => store.getState().setVisiting(!mine));
+
   store.getState().setActions({
     select: visit,
     release: clearSelection,
     rename: (id, name) => {
       const done = renameCreature(world, id, name);
       if (done) speakUp(id, 'happy');
+      // Um nome não espera o próximo minuto: é a única coisa do jardim que é sua.
+      if (done) keepNow();
       pushSelected();
       return done;
     },
@@ -964,7 +1059,10 @@ export function createApp(rootElement: HTMLElement): AppInstance {
       activeRenderer?.lookAt(x, y);
     },
     toggleSound,
-    newGarden: () => {},
+    listGardens: () => void pushGardens(),
+    openGarden: (id) => void archive?.open(id),
+    plantGarden: () => void archive?.plant(),
+    forgetGarden: (id) => void archive?.forget(id).then(pushGardens),
   });
 
   /**
@@ -1013,13 +1111,13 @@ export function createApp(rootElement: HTMLElement): AppInstance {
     if (event.code === 'Space') {
       event.preventDefault();
       state.toggleRunning();
-    } else if (event.key === '1') state.setSpeed(1);
-    else if (event.key === '2') state.setSpeed(2);
-    else if (event.key === '4') state.setSpeed(4);
-    // As marchas altas: é nelas que uma tarde de jardim cabe num café.
-    else if (event.key === '8') state.setSpeed(8);
-    else if (event.key === '9') state.setSpeed(16);
-    else if (event.key === '0') state.setSpeed(32);
+    }
+    // As marchas são + e −. Os números são do cinto: um dia foram das duas
+    // coisas, e pegar a esponja punha o jardim em 2×.
+    const gear = SPEEDS.indexOf(state.speed);
+    if (event.key === '+' || event.key === '=') state.setSpeed(SPEEDS[gear + 1] ?? state.speed);
+    else if (event.key === '-' || event.key === '_')
+      state.setSpeed(SPEEDS[gear - 1] ?? state.speed);
   };
   window.addEventListener('keydown', onKeyDown);
 
@@ -1042,6 +1140,9 @@ export function createApp(rootElement: HTMLElement): AppInstance {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
+      window.removeEventListener('pagehide', keepNow);
+      document.removeEventListener('visibilitychange', onHide);
+      window.clearInterval(keepTimer);
       music.dispose();
       sounds.dispose();
       loop.stop();

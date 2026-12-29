@@ -208,6 +208,11 @@ export interface PropView {
   phase: number;
 }
 
+/** A quantos tamanhos do chão fica a plaquinha: acima das orelhas, não na testa. */
+const NAME_LIFT = 3.4;
+/** O quanto uma árvore some quando está na frente de quem você acompanha. */
+const VEIL_ALPHA = 0.32;
+
 const BACKGROUND_COLOR = 0x8cc3ed;
 const SELECTION_COLOR = 0x9be0b4;
 /**
@@ -2486,7 +2491,7 @@ export function createRenderer(options: RendererOptions): Renderer {
         if (selFound) {
           selectedScreenCb(
             isoX(selX, selY) * camera.zoom + screenWidth / 2 - camera.isoX * camera.zoom,
-            (isoY(selX, selY) - selSize * 2.4 - selLift) * camera.zoom +
+            (isoY(selX, selY) - selSize * NAME_LIFT - selLift) * camera.zoom +
               screenHeight / 2 -
               camera.isoY * camera.zoom,
             true,
@@ -2721,8 +2726,27 @@ export function createRenderer(options: RendererOptions): Renderer {
       // engorda aqui sozinha, um pouquinho por quadro. Reconstruir o cenário
       // inteiro a cada quadro só para ver uma árvore crescer seria caro e sem
       // motivo — o que muda é uma escala.
+      const veilX = isoX(selX, selY);
+      const veilY = isoY(selX, selY) - selSize;
+      const veilDepth = isoDepth(selX, selY);
       for (let i = 0; i < sceneryEntries.length; i++) {
         const entry = sceneryEntries[i]!;
+
+        // A COPA ABRE para você ver quem escolheu. As criaturas gostam de árvore,
+        // e a sua sumia atrás de uma justo quando você estava olhando para ela.
+        const { sprite } = entry;
+        const hides =
+          selFound &&
+          sprite.zIndex > veilDepth &&
+          Math.abs(sprite.x - veilX) < entry.halfWidth * 0.85 &&
+          veilY > sprite.y - entry.up &&
+          veilY < sprite.y + entry.down;
+        const veil = hides ? VEIL_ALPHA : 1;
+        if (sprite.alpha !== veil) {
+          const next = lerp(sprite.alpha, veil, Math.min(1, dt * 7));
+          sprite.alpha = Math.abs(next - veil) < 0.01 ? veil : next;
+        }
+
         const piece = sceneryList[i];
         if (!piece || piece.growth === entry.growth) continue;
         entry.growth = piece.growth;

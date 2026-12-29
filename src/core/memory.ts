@@ -92,6 +92,12 @@ export interface EpisodeInput {
   emotion?: string;
 }
 
+/** Uma memória em dados puros, para guardar. */
+export interface MemoryRecord {
+  traces: Array<[MemorySubject, MemoryTrace]>;
+  episodes: Episode[];
+}
+
 const MAX_EPISODES = 24;
 /** Esquecimento bem lento: memórias precisam durar para gerar vínculo. */
 const DECAY_PER_SECOND = 0.0012;
@@ -109,6 +115,17 @@ const FIRST_VISIT = 0.05;
 export class CreatureMemory {
   private readonly traces = new Map<MemorySubject, MemoryTrace>();
   readonly episodes: Episode[] = [];
+
+  toRecord(): MemoryRecord {
+    return { traces: [...this.traces], episodes: [...this.episodes] };
+  }
+
+  static fromRecord(record: MemoryRecord): CreatureMemory {
+    const memory = new CreatureMemory();
+    for (const [subject, trace] of record.traces) memory.traces.set(subject, trace);
+    memory.episodes.push(...record.episodes);
+    return memory;
+  }
 
   /** Reforça (ou cria) a associação do assunto com uma experiência boa/ruim. */
   record(subject: MemorySubject, valence: number, weight = 0.5): void {
