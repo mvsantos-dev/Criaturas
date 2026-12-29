@@ -16,6 +16,7 @@ import {
 } from '@creatures';
 import { countIn } from '@world';
 import { chronicle } from './chronicle';
+import { TOO_HARSH, chillOf } from './climate';
 
 /**
  * A ORIGEM DA ESPÉCIE.
@@ -253,7 +254,10 @@ export const buddingSystem: System = {
         needs.health > HEALTHY &&
         emotions.fear < CALM &&
         emotions.pain < 0.1 &&
-        emotions.happiness > CONTENT;
+        emotions.happiness > CONTENT &&
+        // Passando frio ou calor, o corpo não brota. É ESTA linha que faz a
+        // evolução: na serra, só quem tem pelo chega até aqui.
+        Math.abs(chillOf(world, self)) < TOO_HARSH;
 
       // A vida boa soma; a ruim devolve o caminho andado.
       state.progress = Math.max(0, state.progress + (wellLived ? dt : -BUD_DECAY * dt));

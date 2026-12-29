@@ -4,107 +4,60 @@ import {
   CreatureRenderBuffer,
   RenderBuffer,
   SimulationLoop,
-  SystemScheduler,
   Transform,
   writeRenderBuffer,
 } from '@engine';
-import { createUtilityBrain } from '@ai';
 import {
   AmbientResource,
   BiomeResource,
   biomeAt,
-  ambientSystem,
-  createWorld,
   Item,
-  itemSystem,
-  plantGrowthSystem,
-  plantSpreadSystem,
   Plant,
   SceneryResource,
   TerrainResource,
   isWaterAt,
   WATER,
   PropsResource,
-  propSystem,
-  sceneryGrowthSystem,
   swayPropsNear,
   WeatherResource,
-  weatherSystem,
   DayNightResource,
-  dayNightSystem,
   Item as ItemComponent,
-  ballSystem,
 } from '@world';
 import { Creature, Emotions, Mind } from '@creatures';
 import { TOOL, WORD, WORD_TEXT } from '@core';
 import {
-  actionSystem,
-  BrainResource,
   callAttention,
-  creatureIndexSystem,
-  decisionSystem,
-  emotionSystem,
-  foodIndexSystem,
   grabItem,
-  handReactionSystem,
-  fearLearningSystem,
-  observationSystem,
-  goalSystem,
-  sagaSystem,
-  SagaResource,
-  createSaga,
-  metabolismSystem,
   moveHeldItem,
   moveCarried,
   liftCreature,
   dropCreature,
-  carrySystem,
-  movementSystem,
   observeCreature,
   offerItem,
   petCreature,
-  PlayerResource,
   readCreatureSnapshot,
   releaseItem,
   rememberPetting,
-  reproductionSystem,
   roughGesture,
   attractBirds,
   dropScenery,
   plantSeed,
-  searchSystem,
-  idleSystem,
-  rewardSystem,
-  confinementSystem,
-  planSystem,
-  socialSystem,
-  DeathsResource,
-  orderSystem,
   issueOrder,
   ORDER,
-  buddingSystem,
-  SpeciesResource,
-  PHASE,
   ChronicleResource,
-  createChronicle,
   WatchedResource,
-  createWatched,
-  chronicle,
   recentEntries,
   DiscoveryResource,
   pokeProps,
   rememberPleasantPlace,
   setHandPresence,
   shakeTree,
-  spawnCreatures,
   touchWater,
   turnRock,
   writeCreatureBuffer,
   writeItemBuffer,
-  teachingSystem,
   showAndTell,
   SpeechResource,
-  eggSystem,
   warmEgg,
   hatchNow,
   isEgg,
@@ -121,6 +74,7 @@ import {
 import { createRenderer, type FeedbackKind, type Renderer } from '@rendering';
 import { AmbientVoice, ambientKindFor } from './ambientSignals';
 import { createMusic } from '@audio';
+import { FIXED_DT, WORLD_CONFIG, WORLD_SEED, createGarden } from './garden';
 import { App } from '@ui';
 import { cardAnchor } from '@ui/cardAnchor';
 import { useUiStore } from '@ui/store/simulationStore';
@@ -129,16 +83,6 @@ export interface AppInstance {
   dispose(): void;
 }
 
-const WORLD_CONFIG = { width: 1300, height: 1300 } as const;
-const WORLD_SEED = 1337;
-/**
- * UMA. O mundo começa com a primeira criatura da espécie — sem sexo, sem par e
- * sem história. Se ela morrer antes de brotar, a espécie acaba ali.
- */
-const INITIAL_CREATURES = 1;
-/** População a partir da qual a espécie ganha machos e fêmeas. */
-const SEXUAL_THRESHOLD = 30;
-const FIXED_DT = 1 / 20;
 const PLANT_CAPACITY = 768;
 const ITEM_CAPACITY = 384;
 const CREATURE_CAPACITY = 192;
@@ -147,33 +91,7 @@ const STATS_INTERVAL_FRAMES = 10;
 const COMPUTER_FLASH = 4;
 
 export function createApp(rootElement: HTMLElement): AppInstance {
-  const world = createWorld(WORLD_CONFIG, WORLD_SEED, { biomes: true });
-  // Sem sexo: a espécie começa assexuada e só ganha machos e fêmeas quando
-  // a população cruzar o limiar.
-  // E começa DENTRO DE UM OVO. A primeira coisa que o jogador vê não é uma
-  // criatura andando: é uma casca parada no chão, com alguém lá dentro.
-  spawnCreatures(world, INITIAL_CREATURES, {
-    sex: 'none',
-    ageFraction: 0.05,
-    asEgg: true,
-    ancestral: true,
-    near: { x: WORLD_CONFIG.width / 2 + 45, y: WORLD_CONFIG.height / 2 + 45, radius: 70 },
-  });
-  world.setResource(BrainResource, createUtilityBrain());
-  world.setResource(PlayerResource, { x: 0, y: 0, present: false });
-  world.setResource(DeathsResource, []);
-  world.setResource(SpeechResource, []);
-  world.setResource(ChronicleResource, createChronicle());
-  // O historiador: olha o jardim de tempos em tempos e repara no que ninguém
-  // anunciou — um grupo que se formou, um recorde, um costume.
-  world.setResource(SagaResource, createSaga());
-  world.setResource(WatchedResource, createWatched());
-  world.setResource(SpeciesResource, {
-    phase: PHASE.budding,
-    threshold: SEXUAL_THRESHOLD,
-    buds: 0,
-  });
-  chronicle(world, 'genesis', 'O jardim ganhou seu primeiro ovo', true);
+  const { world, scheduler } = createGarden(WORLD_SEED);
   const terrain = world.getResource(TerrainResource);
   const biomes = world.getResource(BiomeResource);
   const scenery = world.getResource(SceneryResource);
@@ -181,43 +99,6 @@ export function createApp(rootElement: HTMLElement): AppInstance {
   const weather = world.getResource(WeatherResource);
   const props = world.getResource(PropsResource);
   const cycle = world.getResource(DayNightResource);
-
-  const scheduler = new SystemScheduler()
-    .add(foodIndexSystem)
-    .add(creatureIndexSystem)
-    .add(eggSystem)
-    .add(emotionSystem)
-    .add(handReactionSystem)
-    .add(carrySystem)
-    .add(fearLearningSystem)
-    .add(observationSystem)
-    .add(goalSystem)
-    .add(sagaSystem)
-    .add(socialSystem)
-    .add(teachingSystem)
-    .add(orderSystem)
-    .add(planSystem)
-    .add(decisionSystem)
-    .add(idleSystem)
-    .add(movementSystem)
-    .add(actionSystem)
-    .add(reproductionSystem)
-    .add(buddingSystem)
-    .add(metabolismSystem)
-    .add(confinementSystem)
-    // Julga DEPOIS de agir e metabolizar: a consequência precisa já ter
-    // acontecido para ser creditada na intenção que a causou.
-    .add(rewardSystem)
-    .add(itemSystem)
-    .add(ballSystem)
-    .add(searchSystem)
-    .add(weatherSystem)
-    .add(dayNightSystem)
-    .add(ambientSystem)
-    .add(propSystem)
-    .add(plantGrowthSystem)
-    .add(plantSpreadSystem)
-    .add(sceneryGrowthSystem);
 
   const plantBuffer = new RenderBuffer(PLANT_CAPACITY);
   const itemBuffer = new RenderBuffer(ITEM_CAPACITY);

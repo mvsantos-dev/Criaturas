@@ -1,6 +1,6 @@
 import { POSE, clamp01 } from '@core';
 import { Transform, Velocity, type System } from '@engine';
-import { Behavior, Bio, Creature, Emotions, Mind, Needs, Personality } from '@creatures';
+import { Behavior, Bio, Creature, Emotions, Identity, Mind, Needs, Personality } from '@creatures';
 import { TerrainResource, WeatherResource, findNearestWater } from '@world';
 import { DeathsResource } from './socialSystem';
 import { growthScale, isBaby } from '../age';
@@ -131,7 +131,27 @@ export const metabolismSystem: System = {
     // Anuncia as mortes antes de apagar as entidades: quem fica precisa saber
     // de quem se despedir, e depois da destruição não sobra nome nem lugar.
     if (deaths.length > 0 && world.hasResource(DeathsResource)) {
-      world.getResource(DeathsResource).push(...deaths);
+      const farewell = world.getResource(DeathsResource);
+      const identities = world.store(Identity);
+      for (const id of deaths) {
+        const spot = transforms.get(id);
+        const needs = needsStore.get(id);
+        const bio = bioStore.get(id);
+        farewell.push({
+          id,
+          name: identities.get(id)?.name ?? 'alguém',
+          x: spot?.x ?? 0,
+          y: spot?.y ?? 0,
+          cause:
+            bio && bio.age >= bio.lifespan
+              ? 'age'
+              : needs && needs.thirst >= 1
+                ? 'thirst'
+                : needs && needs.hunger >= 1
+                  ? 'hunger'
+                  : 'hurt',
+        });
+      }
     }
     for (let i = 0; i < deaths.length; i++) world.destroyEntity(deaths[i]!);
   },

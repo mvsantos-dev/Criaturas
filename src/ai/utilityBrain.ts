@@ -21,6 +21,8 @@ interface Option {
   commitment: number;
 }
 
+/** O quanto o desconforto do clima empurra para a estrada. */
+const RESTLESS = 1.6;
 const NO_TARGET = -1;
 
 function option(
@@ -343,6 +345,9 @@ export function createUtilityBrain(): Brain {
                 (0.55 + other.affinity * 0.6) *
                 (0.4 + proximity * 0.8) *
                 (0.5 + emotions.happiness * 0.8) *
+                // Gosta-se de quem se parece. Uma diferente ainda serve — é dela
+                // que vem a mistura —, mas a parecida ganha se estiver por perto.
+                (other.likeness === undefined ? 1 : 0.55 + other.likeness * 0.6) *
                 4.2,
               other.x,
               other.y,
@@ -577,7 +582,10 @@ export function createUtilityBrain(): Brain {
       options.push(
         option(
           'wander',
-          explore * (1 - perception.placeDanger * 0.7) * (1 - emotions.sleepiness * 0.5),
+          explore * (1 - perception.placeDanger * 0.7) * (1 - emotions.sleepiness * 0.5) +
+            // Com frio ou com calor, ficar parada custa. A vontade de sair
+            // andando cresce, e quem decide para onde é o corpo.
+            (perception.discomfort ?? 0) * RESTLESS,
           0,
           0,
           NO_TARGET,

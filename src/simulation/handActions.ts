@@ -7,7 +7,6 @@ import {
   Creature,
   Falling,
   Emotions,
-  Identity,
   Memory,
   Mind,
   Needs,
@@ -649,12 +648,6 @@ function scareNear(world: World, x: number, y: number, radius: number, amount: n
       mind.commitment = 0;
     }
   });
-}
-
-/** Renomeia a criatura (única ação ainda feita pelo painel). */
-export function setCreatureName(world: World, id: number, name: string): void {
-  const identity = world.store(Identity).get(id);
-  if (identity) identity.name = name;
 }
 
 /** Atualiza a presença da mão no mundo. */

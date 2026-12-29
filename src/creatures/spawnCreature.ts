@@ -24,7 +24,7 @@ import {
   Personality,
   Words,
 } from './components';
-import { CREATURE_NAMES } from './names';
+import { CREATURE_NAMES, freeName } from './names';
 
 export interface SpawnOptions {
   genome?: Genome;
@@ -168,7 +168,11 @@ export function spawnCreature(
     parentA: options.parentA ?? null,
     parentB: options.parentB ?? null,
   });
-  world.store(Identity).set(entity, { name: options.name ?? rng.pick(CREATURE_NAMES) });
+  const taken = new Set<string>();
+  world.store(Identity).forEach((identity) => taken.add(identity.name));
+  world
+    .store(Identity)
+    .set(entity, { name: options.name ?? freeName(rng.pick(CREATURE_NAMES), taken) });
   world.store(Mind).set(entity, {
     intent: 'wander',
     mood: 'neutral',

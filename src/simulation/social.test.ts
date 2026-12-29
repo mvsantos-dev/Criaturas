@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { subjects } from '@core';
 import { SystemScheduler, Transform, type World } from '@engine';
 import { createUtilityBrain } from '@ai';
-import { Bond, Creature, Emotions, Memory, Mind, Nest } from '@creatures';
+import { Identity, Bond, Creature, Emotions, Memory, Mind, Nest } from '@creatures';
 import {
   ambientSystem,
   createWorld,
@@ -244,7 +244,14 @@ describe('vida social', () => {
     });
     const antes = enlutados.map((id) => world.store(Emotions).get(id)!.happiness);
 
-    world.getResource(DeathsResource).push(vitima);
+    const lugar = world.store(Transform).get(vitima)!;
+    world.getResource(DeathsResource).push({
+      id: vitima,
+      name: world.store(Identity).get(vitima)!.name,
+      x: lugar.x,
+      y: lugar.y,
+      cause: 'hurt',
+    });
     world.destroyEntity(vitima);
     scheduler().update(world, DT);
 
