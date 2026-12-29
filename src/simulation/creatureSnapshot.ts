@@ -1,6 +1,7 @@
 import { INTENT_NAMES, WORD_TEXT, subjects, type Episode, type Look } from '@core';
 import { Plan } from './systems/planSystem';
 import { ROUTINE, ROUTINE_NAMES } from './routines';
+import { readCrafts, type CraftView } from './crafts';
 import { Transform, type World } from '@engine';
 import { biomeIn } from '@world';
 import { describePersonality, type PersonalityTraits } from '@genetics';
@@ -102,6 +103,8 @@ export interface CreatureSnapshot {
    * painel usa para mostrar duas irmãs virando pessoas diferentes.
    */
   habits: Array<{ intent: Intent; value: number; tries: number }>;
+  /** O que ela sabe fazer com as coisas, e o que está quase entendendo. */
+  crafts: CraftView[];
   /** O espanto dela por você, 0..1: o que os seus poderes já fizeram. */
   awe: number;
   /** A ordem em curso (`ORDER`), ou 0. */
@@ -212,6 +215,7 @@ export function readCreatureSnapshot(world: World, id: number): CreatureSnapshot
     bond: memory.valenceOf(subjects.player()),
     words: (world.store(Words).get(id)?.known() ?? []).map((word) => WORD_TEXT[word] ?? '?'),
     habits: readHabits(world, id),
+    crafts: readCrafts(world, id),
     awe: aweOf(world, id),
     order: orderOf(world, id),
     goal: goalText(world, id),

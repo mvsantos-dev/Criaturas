@@ -59,6 +59,8 @@ import {
   reluctance,
   judge,
   readPleas,
+  CRAFT,
+  showHow,
   lifeStage,
   PlayerResource,
   ChronicleResource,
@@ -799,6 +801,8 @@ export function createApp(
         if (plantSeed(world, itemId, x, y, Math.hypot(vx, vy))) {
           renderer.setScenery(scenery);
           activeRenderer?.emit('star', x, y - 12);
+          // Quem viu você enterrar a semente aprendeu a enterrar sementes.
+          showHow(world, CRAFT.plant, x, y, -1);
           return;
         }
         // Sementes largadas no chão chamam os pássaros.
@@ -909,8 +913,10 @@ export function createApp(
         if (tool() === TOOL.food && piece) {
           const fruit = shakeFruitFrom(world, piece);
           activeRenderer?.shakeTreeAt(index);
-          if (fruit >= 0) activeRenderer?.emit('star', piece.x, piece.y - 20);
-          else activeRenderer?.emit('question', piece.x, piece.y - 20);
+          if (fruit >= 0) {
+            activeRenderer?.emit('star', piece.x, piece.y - 20);
+            showHow(world, CRAFT.knock, piece.x, piece.y, -1);
+          } else activeRenderer?.emit('question', piece.x, piece.y - 20);
           return;
         }
 

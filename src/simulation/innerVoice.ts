@@ -16,6 +16,8 @@ import { DayNightResource, WeatherResource, biomeIn } from '@world';
 import { isBaby, isElder } from './age';
 import { chillOf } from './climate';
 import { PLEA, pleaOf } from './pleas';
+import { ROUTINE } from './routines';
+import { Plan } from './systems/planSystem';
 
 /**
  * O QUE ELA QUER TE DIZER.
@@ -106,6 +108,40 @@ const PLEADING: Readonly<Record<number, Thought>> = {
   },
 };
 
+/** E quem está no meio de uma cena com uma coisa pensa na coisa. */
+const DOING: Readonly<Record<number, Thought>> = {
+  [ROUTINE.examine]: {
+    word: -1,
+    body: ['vira a cabeça para um lado, depois para o outro', 'cutuca, cheira, cutuca de novo'],
+    speech: ['O que será isto?', 'Para que serve?'],
+  },
+  [ROUTINE.knock]: {
+    word: WORD.food,
+    body: ['mede o galho com os olhos', 'leva o graveto na boca, de olho na copa'],
+    speech: ['Se eu bater ali, ela cai.', 'Eu sei como pegar aquela.'],
+  },
+  [ROUTINE.plant]: {
+    word: -1,
+    body: ['procura um pedaço de terra vazio', 'carrega a semente com muito cuidado'],
+    speech: ['Aqui vai ter sombra um dia.', 'Eu vi como se faz.'],
+  },
+  [ROUTINE.stash]: {
+    word: WORD.food,
+    body: ['olha para o sol baixo e aperta o passo', 'leva a fruta para casa sem morder'],
+    speech: ['Esta é para mais tarde.', 'De noite não se acha nada.'],
+  },
+  [ROUTINE.cuddle]: {
+    word: -1,
+    body: ['aperta uma coisa macia contra o peito', 'fecha os olhos e não larga'],
+    speech: ['Só mais um pouquinho.', 'Assim é melhor.'],
+  },
+  [ROUTINE.present]: {
+    word: WORD.friend,
+    body: ['escolhe com calma, e parece satisfeita', 'leva uma coisa na boca, com pressa'],
+    speech: ['Ela vai gostar deste.', 'Não é para mim.'],
+  },
+};
+
 export function innerVoice(world: World, id: number): InnerVoice {
   if (world.hasComponent(Egg) && world.store(Egg).has(id)) return eggVoice(world, id);
   const thought = thinking(world, id);
@@ -153,6 +189,8 @@ function thinking(world: World, id: number): Thought {
 
   const plea = PLEADING[pleaOf(world, id)];
   if (plea) return plea;
+  const doing = DOING[world.store(Plan).get(id)?.routine ?? ROUTINE.none];
+  if (doing) return doing;
 
   if (feel.pain > 0.35 || needs.health < 0.35) {
     return {

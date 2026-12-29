@@ -1,8 +1,12 @@
-import { clamp01, subjects } from '@core';
+import { MEANING, POSE, clamp01, subjects } from '@core';
 import { Transform, type World } from '@engine';
-import { Emotions, Identity, Memory, Mind, Needs, Nest, Personality } from '@creatures';
-import { Item, VARIANT } from '@world';
+import { Behavior, Emotions, Identity, Memory, Mind, Needs, Nest, Personality } from '@creatures';
+import { Item, PropsResource, SceneryResource, VARIANT, swayPropsNear } from '@world';
 import { chronicle } from './chronicle';
+import { CRAFT, discover, knowOf, learn, perform, show } from './crafts';
+import { plantSeed } from './sceneryActions';
+import { shakeFruitFrom } from './toolActions';
+import { utter } from './systems/tongueSystem';
 
 /**
  * Rotinas: pequenas histórias, em vez de ações soltas.
@@ -32,6 +36,18 @@ export const ROUTINE = {
   makeUp: 4,
   /** Cata um objeto de que gostou e leva para o canto dela. */
   keepGift: 5,
+  /** Vira e revira uma coisa nova, para saber o que é. */
+  examine: 6,
+  /** Derruba uma fruta batendo no galho com um graveto. */
+  knock: 7,
+  /** Enterra uma semente. */
+  plant: 8,
+  /** Leva uma fruta para casa antes de escurecer. */
+  stash: 9,
+  /** Abraça uma coisa macia até passar. */
+  cuddle: 10,
+  /** Escolhe uma coisa bonita e dá para a amiga. */
+  present: 11,
 } as const;
 
 export const ROUTINE_NAMES: readonly string[] = [
@@ -41,6 +57,12 @@ export const ROUTINE_NAMES: readonly string[] = [
   'reclama',
   'faz as pazes',
   'guarda um tesouro',
+  'examina uma coisa nova',
+  'derruba uma fruta com o graveto',
+  'planta uma semente',
+  'guarda comida para a noite',
+  'abraça uma coisa macia',
+  'leva um presente para alguém',
 ];
 
 /** Contexto que cada passo recebe. */
@@ -53,6 +75,9 @@ export interface Beat {
   item: number;
   /** Segundos dentro do passo atual. */
   elapsed: number;
+  /** O lugar escolhido para esta cena: a árvore, a cova da semente. */
+  x: number;
+  y: number;
 }
 
 export interface Step {
@@ -62,6 +87,8 @@ export interface Step {
   aim: (beat: Beat) => { x: number; y: number; entity: number } | null;
   /** O passo terminou? */
   done: (beat: Beat) => boolean;
+  /** O que o corpo faz enquanto isto dura. Só para passos parados. */
+  pose?: number;
   /** Efeito ao concluir. */
   finish?: (beat: Beat) => void;
   /** Tempo máximo antes de desistir do passo (e da rotina). */
@@ -339,9 +366,12 @@ const keepGift: Step[] = [
     // O beat de reparar na coisa antes de pegar: é o que faz parecer escolha.
     intent: 'search',
     aim: ({ world, item }) => aimAt(world, item),
-    done: ({ elapsed }) => elapsed > 0.8,
-    limit: 2,
+    pose: POSE.examine,
+    done: ({ elapsed }) => elapsed > 1.4,
+    limit: 3,
     finish: ({ world, self, item }) => {
+      const thing = world.store(Item).get(item);
+      if (thing) discover(world, self, thing.variant);
       pickUp(world, self, item);
     },
   },
@@ -358,7 +388,7 @@ const keepGift: Step[] = [
       return Math.hypot(nest.x - here.x, nest.y - here.y) < 18;
     },
     limit: 30,
-    finish: ({ world, self, item }) => {
+    finish: ({ world, self, item, other }) => {
       const treasure = world.store(Item).get(item);
       if (!treasure || treasure.carriedBy !== self) return;
       treasure.carriedBy = -1;
@@ -382,7 +412,10 @@ const keepGift: Step[] = [
       memory?.record(subjects.thing(treasure.variant), 0.35 + humor * 0.75, 0.4);
       memory?.record(subjects.player(), 0.25, 0.1);
       memory?.addEpisode({
-        text: `Achei ${THING_NAMES[treasure.variant] ?? 'uma coisa'} e guardei no meu canto`,
+        text:
+          other >= 0
+            ? `Guardei ${THING_NAMES[treasure.variant] ?? 'uma coisa'} que ${nameOf(world, other)} me deu`
+            : `Achei ${THING_NAMES[treasure.variant] ?? 'uma coisa'} e guardei no meu canto`,
         valence: 0.75,
         intensity: 0.5,
         emotion: 'contentamento',
@@ -397,6 +430,256 @@ const keepGift: Step[] = [
         `${nameOf(world, self)} guardou ${THING_NAMES[treasure.variant] ?? 'uma coisa'} no canto dela`,
         true,
       );
+    },
+  },
+];
+
+/** Anda até o objeto e o pega. O começo de quase toda cena com uma coisa. */
+const fetch = (limit = 16): Step => ({
+  intent: 'search',
+  aim: ({ world, item }) => aimAt(world, item),
+  done: ({ world, self, item }) => near(world, self, item, 16) && pickUp(world, self, item),
+  limit,
+});
+
+/** Leva o que carrega até o lugar da cena. */
+const carryTo = (reach: number, limit: number): Step => ({
+  intent: 'search',
+  aim: ({ x, y }) => ({ x, y, entity: -1 }),
+  done: ({ world, self, x, y }) => {
+    const here = at(world, self);
+    return !!here && Math.hypot(here.x - x, here.y - y) < reach;
+  },
+  limit,
+});
+
+/** Lembrança de um feito, no lugar em que ela está. */
+function remember(
+  world: World,
+  self: number,
+  text: string,
+  emotion: string,
+  actor: string | null = null,
+): void {
+  world
+    .store(Memory)
+    .get(self)
+    ?.addEpisode({
+      text,
+      valence: 0.8,
+      intensity: 0.55,
+      emotion,
+      tick: world.tick,
+      x: at(world, self)?.x ?? 0,
+      y: at(world, self)?.y ?? 0,
+      actor,
+    });
+}
+
+/**
+ * EXAMINAR. Chega perto, para, vira a cabeça. É o passo que faltava entre "existe uma
+ * coisa ali" e "eu sei para que serve": sem ele, um graveto era só um graveto.
+ */
+const examine: Step[] = [
+  {
+    intent: 'search',
+    aim: ({ world, item }) => aimAt(world, item),
+    done: ({ world, self, item }) => near(world, self, item, 16),
+    limit: 14,
+  },
+  {
+    intent: 'watch',
+    aim: () => null,
+    pose: POSE.examine,
+    done: ({ elapsed }) => elapsed > 2.6,
+    limit: 4,
+    finish: ({ world, self, item }) => {
+      const thing = world.store(Item).get(item);
+      if (thing) discover(world, self, thing.variant);
+    },
+  },
+];
+
+/** Errar o galho é parte de aprender: quem mal sabe acerta uma em duas. */
+const KNOCK_LUCK = 0.35;
+
+/**
+ * DERRUBAR FRUTA. A primeira ferramenta do jardim.
+ *
+ * O graveto vai na boca até a árvore, bate, e ou cai alguma coisa ou não cai. A
+ * fruta fica no chão, para quem chegar primeiro: ela, que está com fome, ou quem
+ * estava olhando.
+ */
+const knock: Step[] = [
+  fetch(),
+  carryTo(24, 18),
+  {
+    intent: 'watch',
+    aim: () => null,
+    pose: POSE.pull,
+    done: ({ elapsed }) => elapsed > 1.8,
+    limit: 3,
+    finish: ({ world, self, x, y }) => {
+      dropCarried(world, self);
+      const tree = world
+        .getResource(SceneryResource)
+        .find((piece) => piece.kind === 'tree' && Math.hypot(piece.x - x, piece.y - y) < 20);
+      if (!tree) return;
+      if (world.hasResource(PropsResource)) {
+        swayPropsNear(world.getResource(PropsResource), tree.x, tree.y, 40);
+      }
+      const luck = KNOCK_LUCK + knowOf(world, self, CRAFT.knock) * 0.6;
+      if (!world.rng.chance(luck) || shakeFruitFrom(world, tree) < 0) {
+        // Não caiu nada. Ela entende um pouco melhor assim mesmo.
+        learn(world, self, CRAFT.knock, 0.05, { kind: 'self' });
+        return;
+      }
+      const emotions = world.store(Emotions).get(self);
+      if (emotions) emotions.happiness = clamp01(emotions.happiness + 0.12);
+      world.store(Memory).get(self)?.record(subjects.place(tree.x, tree.y), 0.7, 0.2);
+      remember(world, self, 'Derrubei uma fruta com o graveto', 'orgulho');
+      perform(world, self, CRAFT.knock);
+    },
+  },
+];
+
+/** PLANTAR. Ela enterra e vai embora; a árvore é para quem estiver aqui depois. */
+const plant: Step[] = [
+  fetch(),
+  carryTo(15, 18),
+  {
+    intent: 'watch',
+    aim: () => null,
+    pose: POSE.plant,
+    done: ({ elapsed }) => elapsed > 2.6,
+    limit: 4,
+    finish: ({ world, self, item, x, y }) => {
+      dropCarried(world, self);
+      if (!plantSeed(world, item, x, y, 0)) return;
+      const emotions = world.store(Emotions).get(self);
+      if (emotions) emotions.happiness = clamp01(emotions.happiness + 0.15);
+      world.store(Memory).get(self)?.record(subjects.place(x, y), 0.8, 0.35);
+      remember(world, self, 'Plantei uma árvore', 'orgulho');
+      chronicle(
+        world,
+        'plantou-sozinha',
+        `${nameOf(world, self)} plantou uma árvore, e ninguém mandou`,
+        true,
+      );
+      perform(world, self, CRAFT.plant);
+    },
+  },
+];
+
+/** GUARDAR COMIDA. A fruta espera do lado da cama; a noite fica mais curta. */
+const stash: Step[] = [
+  fetch(),
+  carryTo(20, 30),
+  {
+    intent: 'watch',
+    aim: () => null,
+    done: ({ elapsed }) => elapsed > 0.5,
+    limit: 2,
+    finish: ({ world, self }) => {
+      dropCarried(world, self);
+      const emotions = world.store(Emotions).get(self);
+      if (emotions) emotions.stress = clamp01(emotions.stress - 0.1);
+      remember(world, self, 'Guardei comida para a noite', 'contentamento');
+      perform(world, self, CRAFT.stash);
+    },
+  },
+];
+
+/** ABRAÇAR. Não resolve nada, e passa. */
+const cuddle: Step[] = [
+  fetch(20),
+  {
+    intent: 'watch',
+    aim: () => null,
+    done: ({ elapsed }) => elapsed > 6,
+    limit: 8,
+    finish: ({ world, self, item }) => {
+      const thing = world.store(Item).get(item);
+      dropCarried(world, self);
+      const emotions = world.store(Emotions).get(self);
+      if (emotions) {
+        emotions.loneliness = clamp01(emotions.loneliness - 0.35);
+        emotions.stress = clamp01(emotions.stress - 0.3);
+        emotions.fear = clamp01(emotions.fear - 0.2);
+        emotions.happiness = clamp01(emotions.happiness + 0.12);
+      }
+      if (thing) {
+        world.store(Memory).get(self)?.record(subjects.thing(thing.variant), 0.9, 0.2);
+        remember(
+          world,
+          self,
+          `Abracei ${THING_NAMES[thing.variant] ?? 'uma coisa macia'} até passar`,
+          'alívio',
+        );
+      }
+      perform(world, self, CRAFT.cuddle);
+    },
+  },
+];
+
+/**
+ * DAR UM PRESENTE. A coisa não serve para nada: por isso é presente.
+ *
+ * Fica na memória das duas, e deixa em quem ganhou um gosto por aquele tipo de
+ * coisa. É assim que uma família inteira acaba gostando de concha.
+ */
+const present: Step[] = [
+  fetch(),
+  {
+    intent: 'share',
+    aim: ({ world, other }) => aimAt(world, other),
+    done: ({ world, self, other }) => near(world, self, other),
+    limit: 24,
+  },
+  {
+    intent: 'watch',
+    aim: () => null,
+    pose: POSE.offer,
+    done: ({ elapsed }) => elapsed > 1.5,
+    limit: 3,
+    finish: ({ world, self, other, item }) => {
+      const thing = world.store(Item).get(item);
+      dropCarried(world, self);
+      if (!thing || !near(world, self, other, REACH * 2)) return;
+      const name = THING_NAMES[thing.variant] ?? 'uma coisa';
+      const theirs = world.store(Emotions).get(other);
+      const mine = world.store(Emotions).get(self);
+      if (theirs) {
+        theirs.happiness = clamp01(theirs.happiness + 0.25);
+        theirs.loneliness = clamp01(theirs.loneliness - 0.25);
+      }
+      if (mine) mine.happiness = clamp01(mine.happiness + 0.18);
+      const taste = world.store(Memory).get(other);
+      taste?.record(subjects.creature(self), 1, 0.35);
+      taste?.record(subjects.thing(thing.variant), 0.8, 0.25);
+      world.store(Memory).get(self)?.record(subjects.creature(other), 0.8, 0.2);
+      remember(
+        world,
+        other,
+        `${nameOf(world, self)} me deu ${name}`,
+        'gratidão',
+        nameOf(world, self),
+      );
+      remember(
+        world,
+        self,
+        `Dei ${name} para ${nameOf(world, other)}`,
+        'carinho',
+        nameOf(world, other),
+      );
+      chronicle(
+        world,
+        'primeiro-presente-delas',
+        `${nameOf(world, self)} deu ${name} para ${nameOf(world, other)}, só porque sim`,
+        true,
+      );
+      utter(world, self, [MEANING.gift, MEANING.friend], { to: other });
+      if (world.store(Behavior).get(other)?.pose === POSE.none) show(world, other, POSE.thank);
     },
   },
 ];
@@ -429,6 +712,12 @@ export const ROUTINE_STEPS: Record<number, Step[]> = {
   [ROUTINE.protest]: protest,
   [ROUTINE.makeUp]: makeUp,
   [ROUTINE.keepGift]: keepGift,
+  [ROUTINE.examine]: examine,
+  [ROUTINE.knock]: knock,
+  [ROUTINE.plant]: plant,
+  [ROUTINE.stash]: stash,
+  [ROUTINE.cuddle]: cuddle,
+  [ROUTINE.present]: present,
 };
 
 /** Quanto uma criatura quer começar cada rotina, dado o que há por perto. */
@@ -464,6 +753,38 @@ export function appetiteFor(routine: number, world: World, self: number, other: 
       // vontade. O gosto entra na conta em `begin`, que sabe QUAL coisa é.
       return (
         (traits.curiosity * 1.1 + traits.playfulness * 0.7 + emotions.curiosity * 0.5) *
+        (1 - needs.hunger * 0.8) *
+        (1 - emotions.fear)
+      );
+    case ROUTINE.examine:
+      return (
+        (0.2 + traits.curiosity * 0.8 + emotions.curiosity * 0.5) *
+        (1 - needs.hunger * 0.8) *
+        (1 - emotions.fear)
+      );
+    case ROUTINE.knock:
+      // A fome é o motivo; saber é o que faz valer a caminhada.
+      return (
+        (0.35 + needs.hunger * 0.7 + knowOf(world, self, CRAFT.knock) * 0.25) * (1 - emotions.fear)
+      );
+    case ROUTINE.plant:
+      return (
+        (0.4 +
+          traits.kindness * 0.3 +
+          traits.curiosity * 0.25 +
+          knowOf(world, self, CRAFT.plant) * 0.2) *
+        (1 - needs.hunger * 0.8) *
+        (1 - emotions.fear)
+      );
+    case ROUTINE.stash:
+      return (
+        (0.6 + knowOf(world, self, CRAFT.stash) * 0.4) * (1 - needs.hunger) * (1 - emotions.fear)
+      );
+    case ROUTINE.cuddle:
+      return 0.35 + Math.max(emotions.loneliness, emotions.stress, emotions.fear) * 0.8;
+    case ROUTINE.present:
+      return (
+        (traits.kindness * 0.9 + liking * 0.6 + emotions.happiness * 0.2) *
         (1 - needs.hunger * 0.8) *
         (1 - emotions.fear)
       );

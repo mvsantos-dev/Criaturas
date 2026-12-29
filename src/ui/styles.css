@@ -760,6 +760,38 @@ body {
   background: #ffd98a;
 }
 
+/* O que ela sabe fazer: a barrinha embaixo é a prática. */
+.crafts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.craft {
+  position: relative;
+  padding: 4px 8px 7px;
+  background: rgba(95, 154, 62, 0.18);
+}
+
+.craft i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: #5f9a3e;
+}
+
+.craft--almost {
+  background: rgba(74, 44, 8, 0.08);
+  opacity: 0.8;
+}
+
+.craft--almost i {
+  background: #b98a4a;
+}
+
 /* --- QUEM ESTÁ TE CHAMANDO ------------------------------------------------
    Em cima, no meio: é de lá que se levanta a cabeça. A cor é a do balão de pedido
    no jardim, para os dois serem a mesma fala. */

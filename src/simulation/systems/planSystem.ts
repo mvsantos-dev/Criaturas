@@ -1,7 +1,9 @@
-import { subjects } from '@core';
+import { POSE, subjects } from '@core';
 import { Transform, defineComponent, type System, type World } from '@engine';
-import { Creature, Emotions, Memory, Mind, Needs, Nest } from '@creatures';
-import { Item } from '@world';
+import { Behavior, Bond, Creature, Emotions, Memory, Mind, Needs, Nest } from '@creatures';
+import { DayNightResource, Item, SceneryResource, VARIANT, loose, maxItems } from '@world';
+import { CRAFT, Crafts, isNovel, knows } from '../crafts';
+import { plantingSpot } from '../sceneryActions';
 import {
   ROUTINE,
   ROUTINE_STEPS,
@@ -39,6 +41,9 @@ export interface Plan {
   snags?: number;
   /** Segundos de sossego até a próxima historinha. Opcional: jardim antigo não tem. */
   rest?: number;
+  /** O lugar da cena, quando ela tem um: a árvore, a cova. */
+  x?: number;
+  y?: number;
 }
 export const Plan = defineComponent<Plan>('Plan');
 
@@ -123,9 +128,18 @@ const SETTLED = 3;
 const REST_AFTER = 24;
 const REST_AFTER_FAIL = 12;
 /** Obstáculos na mesma cena até ela concluir que por ali não dá. */
-const TOO_MANY_SNAGS = 3;
+const TOO_MANY_SNAGS = 6;
 /** Colecionar é capricho, não profissão: um tesouro por vez, e bem de vez em quando. */
 const REST_AFTER_TREASURE = 140;
+/** Plantar e presentear também são de vez em quando: feito todo dia, vira tarefa. */
+const REST: Readonly<Record<number, number>> = {
+  [ROUTINE.keepGift]: REST_AFTER_TREASURE,
+  [ROUTINE.plant]: 160,
+  [ROUTINE.present]: 120,
+  [ROUTINE.stash]: 50,
+  [ROUTINE.cuddle]: 60,
+  [ROUTINE.examine]: 35,
+};
 /**
  * O que está a esta distância do ninho JÁ ESTÁ GUARDADO.
  *
@@ -151,7 +165,15 @@ const NOTICE = 150;
  */
 const NOTICE_GIFT = 260;
 
-const beat: Beat = { world: null as unknown as World, self: -1, other: -1, item: -1, elapsed: 0 };
+const beat: Beat = {
+  world: null as unknown as World,
+  self: -1,
+  other: -1,
+  item: -1,
+  elapsed: 0,
+  x: 0,
+  y: 0,
+};
 
 export const planSystem: System = {
   name: 'plan',
@@ -222,12 +244,25 @@ function availability(mind: Mind, plan: Plan): number {
 function abandon(world: World, self: number, plan: Plan): void {
   dropCarried(world, self);
   plan.rest = plan.routine === ROUTINE.keepGift ? REST_AFTER_TREASURE : REST_AFTER_FAIL;
+  const pose = ROUTINE_STEPS[plan.routine]?.[plan.step]?.pose;
+  if (pose !== undefined && world.store(Behavior).get(self)?.pose === pose) {
+    hold(world, self, POSE.none);
+  }
   plan.snags = 0;
   plan.routine = ROUTINE.none;
   plan.step = 0;
   plan.elapsed = 0;
   plan.other = -1;
   plan.item = -1;
+}
+
+/** O corpo na pose do passo, enquanto ele durar. */
+function hold(world: World, self: number, pose: number): void {
+  const behavior = world.store(Behavior).get(self);
+  if (!behavior) return;
+  if (behavior.pose !== pose) behavior.elapsed = 0;
+  behavior.pose = pose;
+  behavior.duration = behavior.elapsed + 0.5;
 }
 
 /** Toca o passo atual e avança quando ele termina. */
@@ -256,7 +291,7 @@ function advance(world: World, self: number, plan: Plan, mind: Mind, dt: number)
   // A desistência durava um quadro: o corpo batia na pedra, a decisão mandava
   // contornar, e no tique seguinte a cena o puxava de volta para a mesma pedra.
   // Medido: dezoito segundos vibrando no lugar, até o passo vencer. Agora a cena
-  // espera o desvio — e na terceira pedra, entende que por ali não dá.
+  // espera o desvio — e depois de meia dúzia de pedras, entende que por ali não dá.
   if ((mind.detour ?? 0) > 0) {
     if (plan.snags === undefined || plan.snags < 0) plan.snags = 0;
     if (mind.intent === 'wander' && (mind.since ?? 0) === 0) plan.snags += 1;
@@ -269,6 +304,8 @@ function advance(world: World, self: number, plan: Plan, mind: Mind, dt: number)
   beat.other = plan.other;
   beat.item = plan.item;
   beat.elapsed = plan.elapsed;
+  beat.x = plan.x ?? 0;
+  beat.y = plan.y ?? 0;
 
   // Conduz a mente. O compromisso alto é o que impede o cérebro de reescrever
   // o plano no meio da cena.
@@ -283,20 +320,24 @@ function advance(world: World, self: number, plan: Plan, mind: Mind, dt: number)
     mind.targetEntity = -1;
   }
 
+  if (step.pose !== undefined) hold(world, self, step.pose);
+
   if (step.done(beat)) {
+    if (step.pose !== undefined) hold(world, self, POSE.none);
     step.finish?.(beat);
     plan.step += 1;
     plan.elapsed = 0;
     if (plan.step >= steps.length) {
       const finished = plan.routine;
       const other = plan.other;
-      plan.rest = finished === ROUTINE.keepGift ? REST_AFTER_TREASURE : REST_AFTER;
+      const item = plan.item;
+      plan.rest = REST[finished] ?? REST_AFTER;
       plan.snags = 0;
       plan.routine = ROUTINE.none;
       plan.step = 0;
       plan.other = -1;
       plan.item = -1;
-      react(world, self, other, finished);
+      react(world, self, other, finished, item);
     }
     return;
   }
@@ -312,10 +353,22 @@ function advance(world: World, self: number, plan: Plan, mind: Mind, dt: number)
  * indignação parada na ficha — ela vai reclamar. É o encadeamento entre duas
  * criaturas, não dentro de uma só.
  */
-function react(world: World, self: number, other: number, finished: number): void {
+function react(world: World, self: number, other: number, finished: number, item: number): void {
   if (other < 0 || !world.store(Creature).has(other)) return;
   const theirPlan = world.store(Plan).get(other);
   if (!theirPlan || theirPlan.routine !== ROUTINE.none) return;
+
+  if (finished === ROUTINE.present && world.store(Item).get(item)?.carriedBy === -1) {
+    // Ganhou, guarda. Sem isto a primeira coisa que ela fazia com a concha era
+    // devolvê-la: tinha uma coisa bonita no chão e uma amiga do lado.
+    theirPlan.routine = ROUTINE.keepGift;
+    theirPlan.step = 0;
+    theirPlan.elapsed = 0;
+    // De quem foi: é isso que ela vai lembrar ao guardar.
+    theirPlan.other = self;
+    theirPlan.item = item;
+    return;
+  }
 
   if (finished === ROUTINE.steal) {
     // Levou um roubo: vai tirar satisfação, se tiver estômago para isso.
@@ -443,10 +496,161 @@ function begin(world: World, self: number, plan: Plan, openness: number): void {
     }
   }
 
+  const craft = craftScene(world, self, here, free, best.score);
+  if (craft) best = craft;
+
   if (best.routine === ROUTINE.none) return;
+  plan.x = craft?.x ?? 0;
+  plan.y = craft?.y ?? 0;
   plan.routine = best.routine;
   plan.step = 0;
   plan.elapsed = 0;
   plan.other = best.other;
   plan.item = best.item;
+}
+
+interface Scene {
+  routine: number;
+  score: number;
+  other: number;
+  item: number;
+  x: number;
+  y: number;
+}
+
+/** O dia começa a acabar aqui, e a noite fecha ali: a janela de quem se previne. */
+const DUSK_FROM = 0.56;
+const DUSK_TO = 0.8;
+/** Comida que basta para uma noite, em casa. */
+const PANTRY = 2;
+const SOFT: ReadonlySet<number> = new Set([VARIANT.bear, VARIANT.pillow]);
+/** O que se dá para uma amiga. */
+const LOVELY: ReadonlySet<string> = new Set(['gift', 'feather', 'shell', 'stone']);
+
+/**
+ * AS CENAS COM COISAS: examinar, e tudo o que examinar ensinou.
+ *
+ * Uma passada só pelos objetos, guardando o mais perto de cada tipo — são cinquenta
+ * bichos olhando sessenta coisas, e cinco varreduras seriam quatro a mais.
+ */
+function craftScene(
+  world: World,
+  self: number,
+  here: { x: number; y: number },
+  free: boolean,
+  beat: number,
+): Scene | null {
+  if (!world.hasComponent(Crafts)) return null;
+  const needs = world.store(Needs).get(self)!;
+  const emotions = world.store(Emotions).get(self)!;
+  const memory = world.store(Memory).get(self);
+  const nest = world.store(Nest).get(self);
+  const transforms = world.store(Transform);
+  const hungry = needs.hunger > 0.38;
+  if (!free && !hungry) return null;
+
+  const spots = { stick: NONE, seed: NONE, soft: NONE, lovely: NONE, fruit: NONE, novel: NONE };
+  let pantry = 0;
+  world.store(Item).forEach((item, id) => {
+    if (item.held || item.hidden || item.carriedBy >= 0) return;
+    const spot = transforms.get(id);
+    if (!spot) return;
+    const away = Math.hypot(spot.x - here.x, spot.y - here.y);
+    const home = nest ? Math.hypot(spot.x - nest.x, spot.y - nest.y) < ALREADY_HOME : false;
+    const closer = (kind: keyof typeof spots, reach: number): void => {
+      if (away < reach && away < spots[kind].away) spots[kind] = { id, away, x: spot.x, y: spot.y };
+    };
+    if (item.kind === 'fruit') {
+      if (home) pantry += 1;
+      else if (!item.toxic) closer('fruit', NOTICE * 1.2);
+      return;
+    }
+    if (item.kind === 'stick') closer('stick', NOTICE * 1.4);
+    if (item.kind === 'seed') closer('seed', NOTICE);
+    if (SOFT.has(item.variant)) closer('soft', NOTICE_GIFT);
+    if (LOVELY.has(item.kind) && !home) closer('lovely', NOTICE);
+    if (TREASURE.has(item.kind) && item.kind !== 'gift' && isNovel(world, self, item.variant)) {
+      closer('novel', NOTICE);
+    }
+  });
+
+  let best: Scene | null = null;
+  const offer = (routine: number, score: number, found: Found, at = found, other = -1): void => {
+    if (score > (best?.score ?? beat)) {
+      best = { routine, score, other, item: found.id, x: at.x, y: at.y };
+    }
+  };
+  const want = (routine: number, other = -1): number => appetiteFor(routine, world, self, other);
+  const closeness = (found: Found, reach: number): number => 0.5 + (1 - found.away / reach) * 0.5;
+
+  // Com fome, sem fruta no chão, com um graveto e uma árvore: é agora.
+  if (hungry && spots.stick.id >= 0 && spots.fruit.id < 0 && knows(world, self, CRAFT.knock)) {
+    const tree = bearing(world, spots.stick.x, spots.stick.y);
+    if (tree && loose(world) < maxItems(world.config)) {
+      offer(ROUTINE.knock, want(ROUTINE.knock), spots.stick, { ...tree, id: -1, away: 0 });
+    }
+  }
+  if (!free) return best;
+
+  if (spots.soft.id >= 0 && knows(world, self, CRAFT.cuddle)) {
+    const weight = Math.max(emotions.loneliness, emotions.stress, emotions.fear);
+    if (weight > 0.4) offer(ROUTINE.cuddle, want(ROUTINE.cuddle), spots.soft);
+  }
+  if (nest && spots.fruit.id >= 0 && pantry < PANTRY && knows(world, self, CRAFT.stash)) {
+    const time = world.hasResource(DayNightResource) ? world.getResource(DayNightResource).time : 0;
+    const far = Math.hypot(nest.x - here.x, nest.y - here.y);
+    if (time > DUSK_FROM && time < DUSK_TO && far < 420) {
+      const home = { id: -1, away: 0, x: nest.x, y: nest.y };
+      offer(ROUTINE.stash, want(ROUTINE.stash), spots.fruit, home);
+    }
+  }
+  if (spots.novel.id >= 0) {
+    offer(ROUTINE.examine, want(ROUTINE.examine) * closeness(spots.novel, NOTICE), spots.novel);
+  }
+  if (spots.lovely.id >= 0) {
+    const friend = world.store(Bond).get(self);
+    const there = friend && friend.friend >= 0 ? transforms.get(friend.friend) : undefined;
+    if (friend && there && friend.friendship > 0.35) {
+      const away = Math.hypot(there.x - here.x, there.y - here.y);
+      const asleep = world.store(Mind).get(friend.friend)?.intent === 'sleep';
+      if (away < NOTICE * 1.8 && !asleep) {
+        const liking = memory?.valenceOf(subjects.creature(friend.friend)) ?? 0;
+        const score = want(ROUTINE.present, friend.friend) * (0.6 + liking * 0.3);
+        offer(ROUTINE.present, score, spots.lovely, spots.lovely, friend.friend);
+      }
+    }
+  }
+  if (spots.seed.id >= 0 && knows(world, self, CRAFT.plant)) {
+    const score = want(ROUTINE.plant) * closeness(spots.seed, NOTICE);
+    // Procurar um lugar custa; só procura quem ia mesmo plantar.
+    if (score > ((best as Scene | null)?.score ?? beat)) {
+      const hole = plantingSpot(world, spots.seed.x, spots.seed.y);
+      if (hole) offer(ROUTINE.plant, score, spots.seed, { ...hole, id: -1, away: 0 });
+    }
+  }
+  return best;
+}
+
+interface Found {
+  id: number;
+  away: number;
+  x: number;
+  y: number;
+}
+const NONE: Found = { id: -1, away: Infinity, x: 0, y: 0 };
+
+/** Uma árvore crescida perto dali, que ainda possa dar fruta. */
+function bearing(world: World, x: number, y: number): { x: number; y: number } | null {
+  if (!world.hasResource(SceneryResource)) return null;
+  let best: { x: number; y: number } | null = null;
+  let nearest = 240;
+  for (const piece of world.getResource(SceneryResource)) {
+    if (piece.kind !== 'tree' || piece.growth < 1) continue;
+    const away = Math.hypot(piece.x - x, piece.y - y);
+    if (away < nearest) {
+      nearest = away;
+      best = { x: piece.x, y: piece.y };
+    }
+  }
+  return best;
 }

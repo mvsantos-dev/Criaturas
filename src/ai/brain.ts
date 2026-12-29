@@ -94,6 +94,8 @@ export interface Perception {
   discomfort?: number;
   /** 0 = tempo bom, 1 = chovendo forte. */
   rain: number;
+  /** 0..1 — o quanto a noite está chegando. Opcional: sem relógio, ninguém se previne. */
+  nightfall?: number;
   /**
    * O ninho: o canto do jardim que ela chama de seu, e o quanto já é dela.
    * É para lá que ela volta para dormir — e é por isso que as famílias

@@ -18,6 +18,7 @@ import { Plan } from './systems/planSystem';
 import { Order } from './orders';
 import { Faith } from './faith';
 import { Plea } from './pleas';
+import { Crafts } from './crafts';
 import { Budding } from './species';
 import { Chatter } from './systems/teachingSystem';
 import { Goal } from './systems/goalSystem';
@@ -109,6 +110,7 @@ export function spawnCreatures(world: World, count: number, group: SpawnGroup = 
   world.register(Order);
   world.register(Faith);
   world.register(Plea);
+  world.register(Crafts);
   // Progresso de duplicação: existe só enquanto a espécie é assexuada.
   world.register(Budding);
   // Ritmo da fala: quem sabe uma palavra a repete de tempos em tempos.

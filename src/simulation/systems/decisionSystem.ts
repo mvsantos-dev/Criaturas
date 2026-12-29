@@ -19,14 +19,17 @@ import type { PerceivedCreature, PerceivedFood, Perception } from '@ai';
 import {
   BiomeResource,
   AmbientResource,
+  DayNightResource,
   Ball,
   Item,
   Plant,
   SceneryResource,
   TerrainResource,
+  type Terrain,
   WeatherResource,
   findNearestWater,
 } from '@world';
+import { solids } from '../solids';
 import { FoodIndexResource } from '../foodIndex';
 import { CreatureIndexResource } from '../creatureIndex';
 import { BrainResource } from '../brainResource';
@@ -149,6 +152,7 @@ const MACHINE_SIGHT = 300;
 const BALL_SIGHT = 1.6;
 /** Segundos batendo no mesmo obstáculo antes de desistir do alvo. */
 const GIVE_UP_AFTER = 1.6;
+const STILL_ROUNDING = 0.5;
 /** A que distância ela vai dar a volta ao desistir. */
 const DETOUR = 70;
 /** E por quanto tempo. */
@@ -183,6 +187,68 @@ const PAUSE_LAZY = 0.9;
 const NO_TIME = 0.4;
 /** Urgências que não esperam a criatura olhar em volta. */
 const AT_ONCE: ReadonlySet<string> = new Set(['flee', 'attack', 'shelter']);
+
+/** Os desvios que ela considera, a partir de onde queria ir: de leve até voltar. */
+const TURNS = [0.8, 1.35, 1.9, 2.5] as const;
+/** Por quantos segundos ela insiste no lado que escolheu. */
+const KEEP_SIDE = 9;
+
+/**
+ * POR QUE LADO SE CONTORNA.
+ *
+ * Batendo numa pedra, ela sorteava uma direção — inclusive a da própria pedra — e
+ * voltava a bater nela. Ninguém aqui calcula rota, e nem precisa: bicho nenhum
+ * calcula. Ela OLHA. Vê até onde cada lado está livre, prefere o que desvia menos, e
+ * insiste nesse lado enquanto houver parede: é assim que se dá a volta num lago sem
+ * saber o tamanho dele.
+ */
+function wayAround(
+  terrain: Terrain,
+  here: { x: number; y: number },
+  mind: Mind,
+  chance: number,
+): number {
+  const toward = Math.atan2(mind.targetY - here.y, mind.targetX - here.x);
+  const committed = (mind.sideFor ?? 0) > 0 ? (mind.side ?? 0) : 0;
+  // Sem motivo para preferir um lado, é a sorte dela que desempata.
+  const lucky = chance < Math.PI ? 1 : -1;
+  let best = chance;
+  let bestScore = -Infinity;
+  let bestSide = lucky;
+  for (const side of [1, -1]) {
+    for (const turn of TURNS) {
+      const angle = toward + turn * side;
+      let clear = 0;
+      while (
+        clear < DETOUR &&
+        !solids.blocked(
+          terrain,
+          here.x + Math.cos(angle) * (clear + 6),
+          here.y + Math.sin(angle) * (clear + 6),
+        )
+      ) {
+        clear += 6;
+      }
+      const score =
+        Math.min(1, clear / DETOUR) * 1.6 -
+        turn * 0.35 +
+        (side === committed ? 0.7 : 0) +
+        (side === lucky ? 0.05 : 0);
+      if (score > bestScore) {
+        bestScore = score;
+        best = angle;
+        bestSide = side;
+      }
+    }
+  }
+  mind.side = bestSide;
+  mind.sideFor = KEEP_SIDE;
+  return best;
+}
+
+/** O quanto a noite está chegando: cresce do meio da tarde até escurecer, e some. */
+const nightfallAt = (time: number): number =>
+  time < 0.58 || time > 0.82 ? 0 : Math.min(1, (time - 0.58) / 0.1, (0.82 - time) / 0.04);
 
 /** O ponto suspeito mais próximo, dentro do alcance da visão. */
 function nearestHunch(x: number, y: number, vision: number): typeof hunch | null {
@@ -240,6 +306,9 @@ export const decisionSystem: System = {
     const watched = world.hasResource(WatchedResource) ? world.getResource(WatchedResource) : null;
     const looks = world.hasResource(LineagesResource) ? world.store(Appearance) : null;
     const climate = world.hasResource(BiomeResource);
+    const nightfall = world.hasResource(DayNightResource)
+      ? nightfallAt(world.getResource(DayNightResource).time)
+      : 0;
     const { rng, config } = world;
 
     // Objetos que o jogador escondeu atrás de pedras. São poucos, e ficam fora
@@ -276,14 +345,17 @@ export const decisionSystem: System = {
       // margem do lago é um beco sem saída — a criatura fica encostada nele
       // até morrer de fome. Aqui ela faz o que um bicho faria: larga o alvo e
       // dá uma volta, e da próxima vez chega por outro ângulo.
-      if (mind.blocked > GIVE_UP_AFTER) {
+      mind.sideFor = Math.max(0, (mind.sideFor ?? 0) - dt);
+      // Já contornando, ela não precisa bater de novo por tanto tempo para virar.
+      if (mind.blocked > (mind.sideFor > 0 ? STILL_ROUNDING : GIVE_UP_AFTER)) {
         mind.blocked = 0;
         mind.commitment = 0;
         mind.intent = 'wander';
         mind.targetEntity = NO_TARGET;
         const transform = transforms.get(entity);
         if (transform) {
-          const away = rng.range(0, Math.PI * 2);
+          solids.rebuild(world);
+          const away = wayAround(terrain, transform, mind, rng.range(0, Math.PI * 2));
           mind.targetX = clamp(transform.x + Math.cos(away) * DETOUR, 4, config.width - 4);
           mind.targetY = clamp(transform.y + Math.sin(away) * DETOUR, 4, config.height - 4);
           mind.commitment = DETOUR_TIME;
@@ -484,6 +556,7 @@ export const decisionSystem: System = {
           ball: nearestBall(world, transform.x, transform.y, attributes.vision * BALL_SIGHT),
           hunch: nearestHunch(transform.x, transform.y, attributes.vision),
           rain: weather.intensity,
+          nightfall,
           ...(climate ? { discomfort: Math.min(1, Math.abs(chillOf(world, entity))) } : {}),
           home: nest ? { x: nest.x, y: nest.y, attachment: nest.attachment } : null,
           friend: friendView,

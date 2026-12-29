@@ -1,4 +1,4 @@
-import { clamp01, subjects, tileColOf, tileRowOf, tileCols, tileRows } from '@core';
+import { TILE, clamp01, subjects, tileColOf, tileRowOf, tileCols, tileRows } from '@core';
 import { Transform, type World } from '@engine';
 import { Creature, Emotions, Memory, Mind } from '@creatures';
 import {
@@ -134,6 +134,48 @@ export function plantSeed(
   world.destroyEntity(itemId);
   notice(world, scenery[scenery.length - 1]!.x, scenery[scenery.length - 1]!.y, 110);
   return true;
+}
+
+/**
+ * Quantas árvores por pixel o jardim aguenta antes de virar mata fechada.
+ *
+ * Ele nasce com umas sessenta e cinco; isto dá perto de noventa e cinco.
+ */
+const FOREST = 5.6e-5;
+
+/**
+ * Um bom lugar para uma criatura enterrar uma semente, ou nada.
+ *
+ * Perto de onde a achou, em terra, com pelo menos uma casa de folga das outras
+ * árvores. E só enquanto o jardim não virou mata: sem este teto, cinquenta bichos que
+ * sabem plantar fechariam o mapa em algumas horas.
+ */
+export function plantingSpot(world: World, x: number, y: number): { x: number; y: number } | null {
+  if (!world.hasResource(SceneryResource) || !world.hasResource(TerrainResource)) return null;
+  const scenery = world.getResource(SceneryResource);
+  const { width, height } = world.config;
+  const room = width * height * FOREST;
+  if (scenery.reduce((sum, piece) => sum + (piece.kind === 'tree' ? 1 : 0), 0) >= room) return null;
+  const col = tileColOf(x);
+  const row = tileRowOf(y);
+  let best: { x: number; y: number } | null = null;
+  let nearest = Infinity;
+  for (let r = -4; r <= 4; r++) {
+    for (let c = -4; c <= 4; c++) {
+      if (tileAccepts(world, col + c, row + r, -1) !== 'moved') continue;
+      const crowded = scenery.some(
+        (piece) => Math.abs(piece.col - col - c) <= 1 && Math.abs(piece.row - row - r) <= 1,
+      );
+      if (crowded) continue;
+      const spot = { x: (col + c + 0.5) * TILE, y: (row + r + 0.5) * TILE };
+      const away = Math.hypot(spot.x - x, spot.y - y);
+      if (away < nearest) {
+        nearest = away;
+        best = spot;
+      }
+    }
+  }
+  return best;
 }
 
 /** Arranca a peça do tabuleiro (só usado ao desfazer, hoje). */

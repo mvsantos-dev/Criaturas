@@ -497,6 +497,27 @@ quando o assunto é outra pessoa ela LEVA você até lá e olha para trás.
 O que ela tem de seu também vai para a sua mão: a contente traz uma pena e espera
 você pegar, a mãe quer que você veja o ovo, a curada volta para agradecer.
 
+### Os ofícios: para que serve um graveto
+
+`simulation/crafts.ts` (o saber) e `simulation/routines.ts` (as cenas). As coisas do
+chão eram todas a mesma coisa. Agora cada uma pode virar ferramenta — derrubar fruta
+com um graveto, plantar uma semente, guardar comida para a noite, abraçar o ursinho —,
+mas só para quem descobriu.
+
+- **Ninguém nasce sabendo.** Um saber entra mexendo na coisa, passando necessidade,
+  olhando outra fazer, ou olhando VOCÊ: sacudir uma árvore na frente de alguém é dar
+  aula. Quem morre leva o que sabia, se ninguém tiver visto.
+- **É um número, com um limiar** (`KNOWS`). Abaixo dele a ficha diz "quase", e ela
+  continua achando a coisa curiosa. Carinho logo depois do feito o firma; tapa desfaz.
+- **O uso é uma rotina**, como levar comida ou fazer as pazes: a mesma máquina, com o
+  lugar da cena (`Plan.x/y`) e a pose de cada passo.
+- **Presente ganho se guarda**, e deixa em quem ganhou o gosto por aquele tipo de
+  coisa. É por aí que uma família inteira acaba gostando de concha.
+
+Duas coisas que também são inteligência, fora daí: ao entardecer, meia fome já pesa
+como fome (`nightfall`, em `ai/utilityBrain.ts`), e quem bate num obstáculo OLHA por
+que lado dá para contornar e insiste nele (`wayAround`), em vez de sortear.
+
 ### A linguagem, e por que ela não é enfeite
 
 Uma criatura que aprende a dizer "água" não ganhou um adorno de ficha: ganhou

@@ -305,6 +305,9 @@ export interface Mind {
    * historinha em curso puxa o corpo de volta para a pedra em que ele bateu.
    */
   detour?: number;
+  /** O lado por onde ela está contornando (1 ou -1), e por quanto tempo ainda. */
+  side?: number;
+  sideFor?: number;
 }
 export const Mind = defineComponent<Mind>('Mind');
 

@@ -37,6 +37,7 @@ import {
   observationSystem,
   orderSystem,
   planSystem,
+  craftSystem,
   pleaSystem,
   PleasResource,
   createPleas,
@@ -159,6 +160,7 @@ export function createGarden(seed: number): Garden {
     // Quem quer falar com você fala antes de se distrair com uma historinha.
     .add(pleaSystem)
     .add(planSystem)
+    .add(craftSystem)
     .add(decisionSystem)
     .add(idleSystem)
     .add(movementSystem)

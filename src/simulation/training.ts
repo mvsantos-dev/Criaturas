@@ -2,6 +2,7 @@ import { INTENT, INTENT_NAMES, clamp01, subjects, type Intent } from '@core';
 import type { World } from '@engine';
 import { Emotions, Habits, Identity, Memory, Mind } from '@creatures';
 import { chronicle } from './chronicle';
+import { praiseCraft } from './crafts';
 
 /**
  * ENSINAR O QUE É BOM.
@@ -65,6 +66,11 @@ export function judge(world: World, id: number, sign: 1 | -1, weight = 1): Lesso
   const mind = world.store(Mind).get(id);
   const memory = world.store(Memory).get(id);
   if (!habits || !mind || !memory) return null;
+
+  // Acabou de fazer uma coisa difícil? É disso que o carinho está falando.
+  const trust = 0.45 + Math.max(0, memory.valenceOf(subjects.player())) * 0.55;
+  const craft = praiseCraft(world, id, sign, weight * trust);
+  if (craft) return { intent: mind.intent, ...craft };
 
   const doing = deedOf(mind, habits);
   if (!doing) return null;

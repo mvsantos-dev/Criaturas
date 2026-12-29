@@ -175,6 +175,10 @@ const NEXT_BITE = 60;
  */
 const PERSISTENCE = 0.12;
 
+/** Quanto a noite que vem pesa na fome de agora, e a fome mínima para pensar nisso. */
+const FORESIGHT = 0.26;
+const WORTH_FORESEEING = 0.28;
+
 /** Urgência cresce mais rápido que linearmente perto do limite (curva de pressão). */
 const urgency = (value: number): number => value * value;
 
@@ -209,6 +213,13 @@ export function createUtilityBrain(): Brain {
       const { self } = perception;
       const { needs, emotions, personality: traits, attributes } = self;
       const options: Option[] = [];
+
+      // PREVENIR-SE. Ao entardecer, meia fome já pesa como fome: a noite é comprida, e
+      // quem dorme de barriga vazia acorda no escuro para procurar. Antes ela só
+      // sentia o agora — e um bicho que só sente o agora não parece pensar.
+      const nightfall = perception.nightfall ?? 0;
+      const ahead = (need: number): number =>
+        need > WORTH_FORESEEING ? Math.min(1, need + nightfall * FORESIGHT) : need;
 
       // ---- Dormir -------------------------------------------------------
       // Preguiçosas dormem mais cedo; sob medo, ninguém relaxa.
@@ -288,7 +299,7 @@ export function createUtilityBrain(): Brain {
         options.push(
           option(
             'seekWater',
-            urgency(needs.thirst) * 1.5,
+            urgency(ahead(needs.thirst)) * 1.5,
             perception.water.x,
             perception.water.y,
             NO_TARGET,
@@ -307,7 +318,8 @@ export function createUtilityBrain(): Brain {
         // da impressão de um bicho que não termina nada.
         const seated =
           self.doing === 'seekFood' && needs.hunger > STILL_HUNGRY && food.distance < NEXT_BITE;
-        const appetite = seated ? Math.max(0.4, urgency(needs.hunger)) : urgency(needs.hunger);
+        const hunger = urgency(ahead(needs.hunger));
+        const appetite = seated ? Math.max(0.4, hunger) : hunger;
         // Comida com má fama só é considerada em fome extrema.
         const opinionFactor =
           food.opinion < 0 ? 1 + food.opinion * (1.6 - needs.hunger) : 1 + food.opinion * 0.5;

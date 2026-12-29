@@ -142,6 +142,9 @@ describe('as coisas do jardim deixam gosto', () => {
     const here = world.store(Transform).get(id)!;
     world.store(Nest).set(id, { x: here.x, y: here.y - 50, attachment: 0.5 });
 
+    // Só a pena no chão. Com um graveto desconhecido por perto ela ia examiná-lo
+    // primeiro (`simulation/crafts`), e aqui o assunto é outro.
+    world.store(Item).forEach((_item, other) => world.destroyEntity(other));
     // Uma pena a poucos passos. Nada de presente: só o que o mundo já espalha
     // sozinho pelo chão desde sempre, e que ninguém nunca tinha visto.
     const pena = spawnTrinket(world, 'feather', here.x + 60, here.y + 10);

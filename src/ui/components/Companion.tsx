@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { BIOME_NAME } from '@core';
 import {
   DEED_TEXT,
+  KNOWS,
   ORDER_TEXT,
   type CreatureSnapshot,
   type Kin,
@@ -363,6 +364,7 @@ function Body({ creature }: { creature: CreatureSnapshot }) {
         <span>lã</span>
       </div>
       <p className="note">{climateText(creature)}</p>
+      <Knowhow creature={creature} />
       <Lessons creature={creature} />
       <h4>jeito de ser</h4>
       <div className="chips">
@@ -374,6 +376,29 @@ function Body({ creature }: { creature: CreatureSnapshot }) {
       </div>
       <h4>genes</h4>
       <p className="dna">{creature.dna.replace(/(.{13})/g, '$1 ')}</p>
+    </>
+  );
+}
+
+/** O que ela sabe fazer com as coisas. O que ainda não sabe aparece como um quase. */
+function Knowhow({ creature }: { creature: CreatureSnapshot }) {
+  return (
+    <>
+      <h4>sabe fazer</h4>
+      {creature.crafts.length === 0 ? (
+        <p className="note">
+          nada ainda. Deixe um graveto ou uma semente por perto, ou faça você na frente dela.
+        </p>
+      ) : (
+        <ul className="crafts">
+          {creature.crafts.map((one) => (
+            <li key={one.craft} className={one.know >= KNOWS ? 'craft' : 'craft craft--almost'}>
+              <span>{one.know >= KNOWS ? one.text : `quase: ${one.text}`}</span>
+              <i style={{ width: `${Math.round(one.know * 100)}%` }} />
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }

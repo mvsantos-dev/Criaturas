@@ -66,6 +66,20 @@ export {
   readPleas,
 } from './pleas';
 export type { PleaKind, PleaView } from './pleas';
+export {
+  CRAFT,
+  CRAFT_TEXT,
+  Crafts,
+  KNOWS,
+  craftSystem,
+  craftsOf,
+  knowOf,
+  knows,
+  learn,
+  readCrafts,
+  showHow,
+} from './crafts';
+export type { Craft, CraftView } from './crafts';
 export type { Lesson } from './training';
 export {
   eggSystem,

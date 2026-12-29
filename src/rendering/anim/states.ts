@@ -141,6 +141,7 @@ export type StateName =
   | 'Pet'
   | 'Refuse'
   | 'Plea'
+  | 'Craft'
   | 'Eat'
   | 'Drink'
   | 'Sleep'
@@ -723,6 +724,19 @@ export const PLEA_CLIP: Readonly<Record<number, string>> = {
 };
 
 /**
+ * E o que ela faz com as coisas.
+ *
+ * Examinar usa a tira da curiosidade, e não `investigar`: aquela traz um embrulho
+ * desenhado dentro, e o que ela está examinando é um graveto de verdade, no chão.
+ */
+export const CRAFT_CLIP: Readonly<Record<number, string>> = {
+  [POSE.plant]: 'plantarSemente',
+  [POSE.pull]: 'puxarGalho',
+  [POSE.examine]: 'curioso',
+  [POSE.proud]: 'orgulhoso',
+};
+
+/**
  * A TABELA. Lida de cima para baixo; a primeira regra que casar é o estado.
  */
 export const STATES: readonly StateRule[] = [
@@ -844,6 +858,15 @@ export const STATES: readonly StateRule[] = [
     state: 'Plea',
     when: (s) => !s.moving && PLEA_CLIP[s.pose] !== undefined,
     clip: (s) => PLEA_CLIP[s.pose]!,
+    priority: PRIORITY.interaction,
+    withProp: true,
+  },
+  {
+    // FAZENDO UMA COISA COM OUTRA. O graveto que acerta o galho e a semente que vai
+    // para a terra: as duas tiras existiam, e nenhuma criatura sabia fazer aquilo.
+    state: 'Craft',
+    when: (s) => !s.moving && CRAFT_CLIP[s.pose] !== undefined,
+    clip: (s) => CRAFT_CLIP[s.pose]!,
     priority: PRIORITY.interaction,
     withProp: true,
   },
