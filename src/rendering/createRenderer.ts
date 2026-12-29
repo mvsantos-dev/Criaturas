@@ -1,5 +1,7 @@
-import { Application, Container, Graphics, Matrix, Sprite, Text, type Texture } from 'pixi.js';
+import { Application, Container, Graphics, Matrix, Sprite, Text, Texture } from 'pixi.js';
 import {
+  ANCESTRAL_LOOK,
+  EGG_CRACK_AT,
   INTENT_NAMES,
   MOOD,
   TILE,
@@ -15,21 +17,16 @@ import {
   tileRows,
 } from '@core';
 import type { CreatureRenderBuffer, RenderBuffer, TileGrid } from '@engine';
-import {
-  FACING,
-  eggFrame,
-  headingOf,
-  loadTintimFrames,
-  type Heading,
-} from './textures/tintimSheet';
+import { FACING, headingOf, type Heading } from './textures/tintimSheet';
 import { AnimationController } from './anim/AnimationController';
+import { loadClipCatalog, type ClipCatalog } from './anim/clipCatalog';
+import { eggFrameAt } from './creature/eggPainter';
 import {
-  ANCHOR_X,
-  ANCHOR_Y,
-  BODY_HEIGHT,
-  loadClipCatalog,
-  type ClipCatalog,
-} from './anim/clipCatalog';
+  DRESSED_ANCHOR_X,
+  DRESSED_ANCHOR_Y,
+  EGG_ANCHOR_Y,
+  Wardrobe,
+} from './creature/wardrobe';
 import { PRIORITY, PROP_IN_THE_WORLD, type CreatureSignals } from './anim/states';
 import { loadTerrainArt } from './textures/terrainSheet';
 import {
@@ -323,17 +320,19 @@ const TALL_PROP_KINDS = new Set([0, 6, 9]);
 const isTall = (kind: number): boolean => TALL_PROP_KINDS.has(kind);
 
 /**
- * Divisor do tamanho que dá a escala do sprite.
+ * Quantos pixels de DESENHO cabem no tamanho de uma criatura.
  *
- * A folha de animação é exportada em 4×: o corpo tem 72 pixels de textura para
- * 18 de desenho. Vinte e nove é o número que devolve à criatura EXATAMENTE a
- * altura que ela tinha na folha antiga (16 px a 6,5 de divisor, isto é, duas
- * vezes e meia o tamanho dela no mundo) — a arte mudou, o tamanho do bicho no
- * jardim não.
+ * Com 5,6 um adulto médio tem um palmo de tela a mais do que tinha: orelhas,
+ * manchas e o rosto precisam ser lidos de onde o jogador está, senão a evolução
+ * acontece e ninguém vê. É também o que deixa o pixel do bicho do mesmo tamanho
+ * do pixel do cenário — dois tamanhos de pixel na mesma tela é o que faz um
+ * jogo parecer colado.
  */
-const CREATURE_SCALE = 29;
-/** O mesmo divisor, para o ovo — que continua desenhado na folha de 16 px. */
-const EGG_SCALE = 6.5;
+const CREATURE_PIXEL = 5.6;
+/** O ovo é menor que o adulto que vai sair dele — cabe um filhote, não uma mãe. */
+const EGG_FRACTION = 0.74;
+/** Altura do corpo no desenho, dos pés ao alto da cabeça. */
+const BODY_PIXELS = 19;
 /**
  * A que distância do centro do corpo fica a sola do pé, em fração do tamanho.
  * É o mesmo número que posiciona a sombra: os dois têm de bater, senão a
@@ -429,17 +428,11 @@ export function createRenderer(options: RendererOptions): Renderer {
    */
   let clips: ClipCatalog = new Map();
   /**
-   * O OVO — que continua sendo da folha antiga, e não da pasta de animações.
-   *
-   * A pasta tem `chocarOvo`, `ovoRachando`, `nascimento`; nenhuma delas é um
-   * ovo. Todas mostram o PAI ao lado do ovo — é o que o artista desenhou, e faz
-   * sentido para uma criatura chocando. Para o ovo do jardim, que está sozinho
-   * na grama, elas põem na tela uma criatura que não existe: o jogador vê um
-   * bicho, tenta fazer carinho nele e nada acontece, porque ali só há um ovo.
-   * Enquanto a folha não trouxer uma casca sozinha, o ovo mantém o desenho que
-   * sempre teve.
+   * E o corpo de cada uma, pintado sobre elas (ver `Wardrobe`): a animação é da
+   * espécie, a aparência é do genoma. O ovo também sai daqui — a casca de cada
+   * criatura tem a cor de quem está lá dentro.
    */
-  let eggFrames: Texture[] = [];
+  const wardrobe = new Wardrobe();
   let resourceTextures: Texture[] = [];
   let waterFrames: Texture[] = [];
   let leafTextures: Texture[] = [];
@@ -835,7 +828,7 @@ export function createRenderer(options: RendererOptions): Renderer {
    * mundo. Uma conta só, usada pelo clique e por quem precisar mirar nela.
    */
   function creatureBox(size: number): { halfWidth: number; up: number; down: number } {
-    const height = BODY_HEIGHT * (size / CREATURE_SCALE);
+    const height = BODY_PIXELS * (size / CREATURE_PIXEL);
     const foot = size * GROUND_CONTACT * ISO_SQUASH;
     return {
       halfWidth: Math.max(height / 2.4, 9),
@@ -1217,19 +1210,10 @@ export function createRenderer(options: RendererOptions): Renderer {
       // que aparece assim que a pasta chegar (e o desenho dela já sabe lidar
       // com uma animação que ainda não existe, caindo no ocioso).
       void loadClipCatalog(PROP_IN_THE_WORLD).then((loaded) => {
-        if (destroyed) {
-          for (const clip of loaded.values()) {
-            const source = clip.frames[0]?.source ?? null;
-            for (const frame of clip.frames) frame.destroy();
-            source?.destroy();
-          }
-          return;
-        }
+        if (destroyed) return;
         clips = loaded;
+        wardrobe.open(loaded);
       });
-      // O ovo, esse, é uma folha só e vem antes de tudo: ele é a primeira coisa
-      // que o jogador vê.
-      eggFrames = await loadTintimFrames();
 
       // A bola e os presentes NÃO são desenhados por código: são os ícones
       // desenhados à mão, os mesmos do cinto e do cursor. O que o jogador
@@ -1888,6 +1872,7 @@ export function createRenderer(options: RendererOptions): Renderer {
 
       // Criaturas + sombras.
       frameId += 1;
+      wardrobe.tick(dt);
       const creatures = input.creatures;
       shadowG.clear();
       // QUEM ESTÁ SENDO ACARICIADO — uma pergunta por quadro, não uma por
@@ -1915,6 +1900,7 @@ export function createRenderer(options: RendererOptions): Renderer {
         const moving = creatures.moving[i] === 1;
         const mood = creatures.mood[i]!;
         const stage = creatures.stage[i]!;
+        const look = creatures.look[i] ?? ANCESTRAL_LOOK;
 
         let slot = creatureSlots.get(id);
         if (!slot) {
@@ -1923,8 +1909,8 @@ export function createRenderer(options: RendererOptions): Renderer {
           const sprite = new Sprite();
           // Âncora no CORPO, não no meio do quadro: o quadro é largo para caber
           // a mão do jogador e o amigo do lado, e o bicho mora na esquerda dele.
-          fading.anchor.set(ANCHOR_X, ANCHOR_Y);
-          sprite.anchor.set(ANCHOR_X, ANCHOR_Y);
+          fading.anchor.set(DRESSED_ANCHOR_X, DRESSED_ANCHOR_Y);
+          sprite.anchor.set(DRESSED_ANCHOR_X, DRESSED_ANCHOR_Y);
           container.addChild(fading, sprite);
           creatureLayer.addChild(container);
           slot = {
@@ -1933,7 +1919,7 @@ export function createRenderer(options: RendererOptions): Renderer {
             fading,
             anim: new AnimationController({
               has: (key) => clips.has(key),
-              frameCount: (key) => clips.get(key)?.frames.length ?? 1,
+              frameCount: (key) => clips.get(key)?.frameCount ?? 1,
               onEvent: (emit) => playFrameEvent(emit, emitAt.x, emitAt.y, emitAt.size),
             }),
             isEgg: false,
@@ -1972,18 +1958,18 @@ export function createRenderer(options: RendererOptions): Renderer {
         //
         // Quem está na casca não anda, não tem humor, não gesticula e não tem
         // máquina de estados: só existe o quanto falta para romper. E o desenho
-        // dele não vem da pasta de animações (ver `eggFrames`), então nem a
-        // âncora nem a escala do corpo servem — são as da folha antiga.
+        // dele não vem da pasta de animações: nenhuma delas é um ovo, todas
+        // mostram o PAI ao lado do ovo.
         if (hatching >= 0) {
           if (!slot.isEgg) {
             slot.isEgg = true;
-            slot.sprite.anchor.set(0.5, 1);
+            slot.sprite.anchor.set(0.5, EGG_ANCHOR_Y);
             slot.fading.visible = false;
             slot.sprite.alpha = 1;
           }
-          const shell = eggFrames[eggFrame(hatching)];
+          const shell = wardrobe.egg(look)[eggFrameAt(hatching, EGG_CRACK_AT)];
           if (shell && slot.sprite.texture !== shell) slot.sprite.texture = shell;
-          const eggScale = size / EGG_SCALE;
+          const eggScale = (size / CREATURE_PIXEL) * EGG_FRACTION;
           // O ovo não respira nem se inclina — ele BALANÇA, e cada vez mais
           // perto da hora. Um ovo perfeitamente imóvel parece um enfeite do
           // cenário; esse tremor é o que diz que há alguém ali dentro.
@@ -2017,7 +2003,7 @@ export function createRenderer(options: RendererOptions): Renderer {
           // NASCEU. A entidade é a mesma — o nome que estava no ovo é o nome de
           // quem saiu dele —, então o slot também é, e ele troca de vida aqui.
           slot.isEgg = false;
-          slot.sprite.anchor.set(ANCHOR_X, ANCHOR_Y);
+          slot.sprite.anchor.set(DRESSED_ANCHOR_X, DRESSED_ANCHOR_Y);
           slot.container.rotation = 0;
         }
 
@@ -2061,32 +2047,24 @@ export function createRenderer(options: RendererOptions): Renderer {
 
         // O QUE DESENHAR: o que o controlador disser, e nada além disso.
         const view = slot.anim.view();
-        const clip = view ? clips.get(view.key) : undefined;
-        const texture = clip?.frames[view!.frame];
-        if (texture && slot.sprite.texture !== texture) {
-          slot.sprite.texture = texture;
-          // A ÂNCORA VEM DA TIRA. Quase todas usam a mesma, mas as que foram
-          // recortadas para perder o objeto desenhado têm o quadro mais estreito
-          // — e sem esta linha a criatura pularia de lugar ao entrar nelas.
-          slot.sprite.anchor.set(clip!.anchorX, ANCHOR_Y);
-        }
+        const texture = view ? wardrobe.dress(look, stage, view.key)?.[view.frame] : undefined;
+        if (texture && slot.sprite.texture !== texture) slot.sprite.texture = texture;
 
         // A TRAVESSIA, desenhada: a animação que sai continua na tela por um
         // instante, sumindo por baixo da que entra. É o que tira o "corte
         // seco" da troca de estado — sem isto, parar de correr é um estalo.
-        const leavingClip = view?.fadingKey ? clips.get(view.fadingKey) : undefined;
-        const leaving = leavingClip?.frames;
+        const leaving = view?.fadingKey ? wardrobe.dress(look, stage, view.fadingKey) : null;
         if (leaving && view) {
           const old = leaving[Math.min(view.fadingFrame, leaving.length - 1)];
-          if (old && slot.fading.texture !== old) {
-            slot.fading.texture = old;
-            slot.fading.anchor.set(leavingClip!.anchorX, ANCHOR_Y);
-          }
+          if (old && slot.fading.texture !== old) slot.fading.texture = old;
           slot.fading.visible = true;
           slot.fading.alpha = 1 - view.blend;
           slot.sprite.alpha = view.blend;
         } else if (slot.fading.visible) {
           slot.fading.visible = false;
+          // Solta a textura: escondido, ele não a usa — e o guarda-roupa pode
+          // querer devolvê-la à placa de vídeo.
+          slot.fading.texture = Texture.EMPTY;
           slot.sprite.alpha = 1;
         }
 
@@ -2106,7 +2084,7 @@ export function createRenderer(options: RendererOptions): Renderer {
         // quase invisível: o resto do corpo se mexe porque foi DESENHADO se
         // mexendo. Cada criatura no seu tempo, senão o jardim inteiro infla e
         // desinfla em uníssono.
-        const scale = size / CREATURE_SCALE;
+        const scale = size / CREATURE_PIXEL;
         const breath = breathOf(elapsed + slot.phase, slot.phase);
         slot.container.scale.set(slot.facing * scale, scale * breath);
         slot.container.rotation = 0;
@@ -2725,16 +2703,8 @@ export function createRenderer(options: RendererOptions): Renderer {
       treeSprites.length = 0;
       reflections.length = 0;
       ripples.length = 0;
-      // Um recorte por quadro, mas uma fonte por tira: destruir o primeiro
-      // quadro de cada animação devolve a textura inteira à placa de vídeo.
-      for (const clip of clips.values()) {
-        const source = clip.frames[0]?.source ?? null;
-        for (const frame of clip.frames) frame.destroy();
-        source?.destroy();
-      }
       clips = new Map();
-      for (const frame of eggFrames) frame.destroy();
-      eggFrames = [];
+      wardrobe.dispose();
       if (app) {
         app.destroy(true, { children: true });
         app = null;

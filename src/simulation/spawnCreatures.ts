@@ -1,5 +1,6 @@
 import type { World } from '@engine';
 import { registerCreatureComponents, spawnCreature } from '@creatures';
+import { ancestralGenome } from '@genetics';
 import {
   BOULDER_RADIUS,
   Item,
@@ -83,6 +84,14 @@ export interface SpawnGroup {
   ageFraction?: number;
   /** Começa dentro de um ovo — é assim que o jardim abre. */
   asEgg?: boolean;
+  /**
+   * O corpo do primeiro de todos, em vez de um sorteado.
+   *
+   * É assim que um jardim de verdade abre: com alguém que o jogador reconhece.
+   * Sem isto cada criatura nasceria já diferente de todas, e não haveria de
+   * quem ser diferente.
+   */
+  ancestral?: boolean;
 }
 
 export function spawnCreatures(world: World, count: number, group: SpawnGroup = {}): void {
@@ -150,7 +159,11 @@ export function spawnCreatures(world: World, count: number, group: SpawnGroup = 
         continue;
       }
     }
-    spawnCreature(world, x, y, group);
+    const { ancestral, ...options } = group;
+    spawnCreature(world, x, y, {
+      ...options,
+      ...(ancestral ? { genome: ancestralGenome(world.rng) } : {}),
+    });
     placed++;
   }
 }

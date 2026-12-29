@@ -1,4 +1,4 @@
-import { Rectangle, Texture } from 'pixi.js';
+import type { Raster } from '../creature/pose';
 
 /**
  * O CATÁLOGO DE ANIMAÇÕES.
@@ -56,16 +56,16 @@ export interface Clip {
   category: string;
   /** O rótulo legível, para o depurador e para o livro do mundo. */
   label: string;
-  frames: Texture[];
   /**
-   * A âncora horizontal DESTA tira.
+   * A tira no tamanho em que foi DESENHADA, sem a ampliação de 4×.
    *
-   * É `ANCHOR_X` para quase todas. Muda só nas tiras que foram recortadas para
-   * perder o objeto desenhado: o quadro ficou mais estreito, e o umbigo da
-   * criatura passou a ser uma fração maior dele. Guardar isto por tira é o que
-   * mantém o corpo no mesmo lugar da tela depois do corte.
+   * O que o jogo mostra não é ela: é ela vestida por alguém (ver `Wardrobe`).
+   * Aqui fica só o molde, em pixels crus.
    */
-  anchorX: number;
+  strip: Raster;
+  frameCount: number;
+  /** Coluna em que o objeto desenhado começa e deve sumir; `null` se não some. */
+  cut: number | null;
 }
 
 /**
@@ -138,11 +138,10 @@ function describe(path: string): { key: string; label: string; category: string 
 }
 
 /**
- * Carrega e fatia tudo.
+ * Carrega e confere tudo.
  *
- * Uma textura por ARQUIVO, e os quadros como recortes dela: são duzentas e
- * tantas tiras, e uma textura por quadro seriam mil e cem uploads de GPU na
- * abertura do jogo.
+ * Nada vai para a placa de vídeo aqui: a tira é um molde, e só vira textura
+ * quando alguém a veste.
  */
 export async function loadClipCatalog(
   bodyOnly: ReadonlySet<string> = new Set(),
@@ -187,32 +186,28 @@ export async function loadClipCatalog(
 
       // O CORTE DO OBJETO, quando quem pediu o catálogo diz que esta tira
       // desenha uma coisa que já existe no jardim.
-      let width = FRAME_W;
+      let cut: number | null = null;
       if (bodyOnly.has(what.key)) {
-        const cut = measureCut(image, count);
-        if (cut === null) {
+        const at = measureCut(image, count);
+        if (at === null) {
           problems.push(`${what.key}: o objeto desenhado encosta no corpo, não dá para recortar`);
         } else {
-          width = cut;
+          cut = Math.floor(at / ART_SCALE);
         }
       }
 
-      const source = Texture.from(image).source;
-      source.scaleMode = 'nearest';
-      const frames = Array.from(
-        { length: count },
-        (_unused, i) =>
-          new Texture({
-            source,
-            frame: new Rectangle(i * (FRAME_W + GUTTER), 0, width, FRAME_H),
-          }),
-      );
+      const strip = readNative(image);
+      if (!strip) {
+        problems.push(`${what.key}: o navegador não deixou ler os pixels da tira`);
+        return;
+      }
       catalog.set(what.key, {
         key: what.key,
         category: what.category,
         label: what.label,
-        frames,
-        anchorX: BODY_CENTER_X / width,
+        strip,
+        frameCount: count,
+        cut,
       });
     }),
   );
@@ -223,6 +218,20 @@ export async function loadClipCatalog(
     console.warn(`Animações com problema (${problems.length}):\n  ${problems.join('\n  ')}`);
   }
   return catalog;
+}
+
+/** Desfaz a ampliação de 4×: um pixel lido para cada bloco de 4×4. */
+function readNative(image: HTMLImageElement): Raster | null {
+  const width = Math.floor(image.width / ART_SCALE);
+  const height = Math.floor(image.height / ART_SCALE);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(image, 0, 0, width, height);
+  return { width, height, data: ctx.getImageData(0, 0, width, height).data };
 }
 
 /** Lê o alfa da tira uma vez e devolve o corte, ou `null` se não houver corte limpo. */

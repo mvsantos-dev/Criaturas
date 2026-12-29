@@ -1,3 +1,5 @@
+import type { Look } from '@core';
+
 /**
  * Buffer de projeção das criaturas para o render, em *Structure of Arrays*
  * pré-alocado. Diferente do `RenderBuffer` (plantas em batch), carrega o `id`
@@ -44,6 +46,8 @@ export interface CreatureRenderRow {
   company: number;
   /** A historinha em curso: ver `ROUTINE` na simulação. 0 = nenhuma. */
   routine: number;
+  /** O corpo dela: orelhas, cauda, pelagem, cores. */
+  look: Look;
 }
 
 export class CreatureRenderBuffer {
@@ -117,6 +121,12 @@ export class CreatureRenderBuffer {
   readonly company: Uint8Array;
   /** E a historinha em curso, que o `planSystem` já conduzia sem ninguém ver. */
   readonly routine: Uint8Array;
+  /**
+   * O CORPO. É o único canal que não é número, e de propósito: uma aparência
+   * são onze campos que nunca mudam na vida da criatura. Guardar a referência
+   * custa um ponteiro por quadro; espalhar em onze arrays custaria onze.
+   */
+  readonly look: (Look | null)[];
   count = 0;
 
   constructor(readonly capacity: number) {
@@ -150,6 +160,7 @@ export class CreatureRenderBuffer {
     this.health = new Float32Array(capacity);
     this.company = new Uint8Array(capacity);
     this.routine = new Uint8Array(capacity);
+    this.look = new Array<Look | null>(capacity).fill(null);
   }
 
   clear(): void {
@@ -198,6 +209,7 @@ export class CreatureRenderBuffer {
     this.health[i] = row.health;
     this.company[i] = row.company;
     this.routine[i] = row.routine;
+    this.look[i] = row.look;
     this.count = i + 1;
   }
 }

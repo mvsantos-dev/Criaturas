@@ -185,6 +185,7 @@ export function writeCreatureBuffer(world: World, buffer: CreatureRenderBuffer):
       health: need?.health ?? 1,
       company: companyOf(world, entity, isBaby(bio)),
       routine: plans?.get(entity)?.routine ?? 0,
+      look: appearance.look,
     });
   });
 
@@ -231,6 +232,7 @@ export function writeCreatureBuffer(world: World, buffer: CreatureRenderBuffer):
       health: 1,
       company: COMPANY.alone,
       routine: 0,
+      look: appearance.look,
     });
   });
 }

@@ -12,6 +12,7 @@ import {
   type SceneryPiece,
 } from '@world';
 import { spawnCreature } from '@creatures';
+import { strangerGenome } from '@genetics';
 import { chronicle } from './chronicle';
 import { isBuddingPhase } from './species';
 import { showAndTell } from './systems/teachingSystem';
@@ -167,6 +168,7 @@ export function placeEgg(world: World, x: number, y: number): EggReply {
   spawnCreature(world, x, y, {
     ageFraction: 0,
     asEgg: true,
+    genome: strangerGenome(world.rng),
     ...(isBuddingPhase(world) ? { sex: 'none' as const } : {}),
   });
   return 'placed';

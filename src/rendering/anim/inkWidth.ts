@@ -106,6 +106,31 @@ export function alphaReader(path: string): (x: number, y: number) => number {
   };
 }
 
+/**
+ * A tira inteira em RGBA, já sem a ampliação de `scale` vezes.
+ *
+ * É o que o pintor de corpos recebe no jogo — lido de um canvas lá, do disco
+ * aqui. Assim o teste pinta as 1115 imagens de verdade.
+ */
+export function readRaster(path: string, scale: number): {
+  width: number;
+  height: number;
+  data: Uint8Array;
+} {
+  const { width, height, channels, data } = decodePng(path);
+  if (channels !== 4) throw new Error(`${path}: esperava RGBA, veio com ${channels} canais`);
+  const w = Math.floor(width / scale);
+  const h = Math.floor(height / scale);
+  const out = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const from = (y * scale * width + x * scale) * 4;
+      for (let c = 0; c < 4; c++) out[(y * w + x) * 4 + c] = data[from + c]!;
+    }
+  }
+  return { width: w, height: h, data: out };
+}
+
 /** A maior largura de tinta entre os quadros da tira, em pixels da arte. */
 export function widestInk(path: string, frameWidth: number, gutter: number): number {
   const { width, height, channels, data } = decodePng(path);

@@ -1,8 +1,15 @@
 import { clamp01, type Rng } from '@core';
-import { GENE_COUNT, type Genome } from './genome';
+import { CORE_GENES, GENE_COUNT, bodyRng, type Genome } from './genome';
 
 const MUTATION_CHANCE = 0.12;
 const MUTATION_STRENGTH = 0.14;
+/**
+ * Os genes do corpo mutam mais, e com mais força. Uma diferença de
+ * temperamento o jogador leva minutos para perceber; uma orelha nova ele vê no
+ * instante em que a casca abre — e é isso que faz cada ovo valer a espera.
+ */
+const BODY_MUTATION_CHANCE = 0.2;
+const BODY_MUTATION_STRENGTH = 0.2;
 
 /**
  * Cruzamento uniforme: cada gene vem de um dos pais, com pequena chance de
@@ -11,12 +18,24 @@ const MUTATION_STRENGTH = 0.14;
  */
 export function breed(parentA: Genome, parentB: Genome, rng: Rng): Genome {
   const child = new Float32Array(GENE_COUNT);
-  for (let i = 0; i < GENE_COUNT; i++) {
+  for (let i = 0; i < CORE_GENES; i++) {
     const a = parentA[i] ?? 0.5;
     const b = parentB[i] ?? 0.5;
     let gene = rng.chance(0.25) ? (a + b) / 2 : rng.chance(0.5) ? a : b;
     if (rng.chance(MUTATION_CHANCE)) {
       gene += rng.range(-MUTATION_STRENGTH, MUTATION_STRENGTH);
+    }
+    child[i] = clamp01(gene);
+  }
+  // O CORPO SE HERDA INTEIRO, NÃO MISTURADO. O filhote tem a orelha da mãe ou a
+  // do pai — nunca a média das duas. Se misturasse, toda forma nova se diluiria
+  // de volta no meio em três gerações, e o meio é o corpo do ancestral: a
+  // espécie passaria a vida inventando e desinventando a mesma orelha.
+  const body = bodyRng(rng, child);
+  for (let i = CORE_GENES; i < GENE_COUNT; i++) {
+    let gene = (body.chance(0.5) ? parentA[i] : parentB[i]) ?? 0.5;
+    if (body.chance(BODY_MUTATION_CHANCE)) {
+      gene += body.range(-BODY_MUTATION_STRENGTH, BODY_MUTATION_STRENGTH);
     }
     child[i] = clamp01(gene);
   }
@@ -37,13 +56,24 @@ export function breed(parentA: Genome, parentB: Genome, rng: Rng): Genome {
  */
 const BUD_MUTATION_CHANCE = 0.16;
 const BUD_MUTATION_STRENGTH = 0.14;
+/** Sem segundo genitor, o corpo só varia se a mutação for generosa. */
+const BUD_BODY_CHANCE = 0.32;
+const BUD_BODY_STRENGTH = 0.26;
 
 export function mutate(parent: Genome, rng: Rng): Genome {
   const child = new Float32Array(GENE_COUNT);
-  for (let i = 0; i < GENE_COUNT; i++) {
+  for (let i = 0; i < CORE_GENES; i++) {
     let gene = parent[i] ?? 0.5;
     if (rng.chance(BUD_MUTATION_CHANCE)) {
       gene += rng.range(-BUD_MUTATION_STRENGTH, BUD_MUTATION_STRENGTH);
+    }
+    child[i] = clamp01(gene);
+  }
+  const body = bodyRng(rng, child);
+  for (let i = CORE_GENES; i < GENE_COUNT; i++) {
+    let gene = parent[i] ?? 0.5;
+    if (body.chance(BUD_BODY_CHANCE)) {
+      gene += body.range(-BUD_BODY_STRENGTH, BUD_BODY_STRENGTH);
     }
     child[i] = clamp01(gene);
   }

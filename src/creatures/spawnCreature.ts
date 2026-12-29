@@ -149,6 +149,7 @@ export function spawnCreature(
     strength: phenotype.strength,
     fertility: phenotype.fertility,
     size: phenotype.size,
+    insulation: phenotype.insulation,
   });
 
   world.store(Appearance).set(entity, {
@@ -157,6 +158,7 @@ export function spawnCreature(
     eyeColor: phenotype.eyeColor,
     features: phenotype.features,
     speciesIndex: phenotype.species.index,
+    look: phenotype.look,
   });
 
   world.store(Memory).set(entity, new CreatureMemory());

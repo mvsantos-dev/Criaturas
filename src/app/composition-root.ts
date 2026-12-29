@@ -150,7 +150,12 @@ export function createApp(rootElement: HTMLElement): AppInstance {
   // a população cruzar o limiar.
   // E começa DENTRO DE UM OVO. A primeira coisa que o jogador vê não é uma
   // criatura andando: é uma casca parada no chão, com alguém lá dentro.
-  spawnCreatures(world, INITIAL_CREATURES, { sex: 'none', ageFraction: 0.05, asEgg: true });
+  spawnCreatures(world, INITIAL_CREATURES, {
+    sex: 'none',
+    ageFraction: 0.05,
+    asEgg: true,
+    ancestral: true,
+  });
   world.setResource(BrainResource, createUtilityBrain());
   world.setResource(PlayerResource, { x: 0, y: 0, present: false });
   world.setResource(DeathsResource, []);
@@ -921,6 +926,17 @@ export function createApp(rootElement: HTMLElement): AppInstance {
     else if (event.key === '0') state.setSpeed(32);
   };
   window.addEventListener('keydown', onKeyDown);
+
+  // Em desenvolvimento, o jardim fica ao alcance do console — e dos roteiros
+  // que tiram retrato da tela. Na versão publicada isto não existe.
+  if (import.meta.env.DEV) {
+    (window as unknown as Record<string, unknown>).__jardim = {
+      world,
+      store,
+      step,
+      renderer: () => activeRenderer,
+    };
+  }
 
   const root = createRoot(rootElement);
   root.render(createElement(StrictMode, null, createElement(App, { mountCanvas })));
