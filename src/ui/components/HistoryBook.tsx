@@ -4,42 +4,47 @@ import type { ChronicleEntry, Grave, LineageRecord } from '@simulation';
 import { useUiStore, type GardenCard } from '../store/simulationStore';
 import { StillPortrait } from '../portrait/LivePortrait';
 import { PixelIcon, type IconName } from './PixelIcon';
+import { Families, Findings } from './Album';
+import { whenOf } from './when';
 
 /**
  * O LIVRO DO JARDIM.
  *
  * - **O sussurro**: as últimas coisas que aconteceram passam no canto e somem.
  * - **O livro** (o ícone no canto, ou a tecla H), com cinco capítulos:
- *   a história, a ÁRVORE DA VIDA — quem descende de quem, com o rosto de cada
- *   povo —, o seu caderno da LÍNGUA DELAS, as pedras de quem já se foi e a
- *   estante dos seus jardins.
+ *   a história; as FAMÍLIAS — a vida de cada uma, os povos e as pedras de quem
+ *   já se foi —; as DESCOBERTAS, que se escrevem jogando; o seu caderno da LÍNGUA
+ *   DELAS; e a estante dos seus jardins.
  *
  * Sem isto, uma morte é um desenho a menos e uma espécie nova é uma cor
  * diferente. Com isto, têm nome, data e parentes.
  */
-type Chapter = 'story' | 'tree' | 'words' | 'stones' | 'gardens';
+type Chapter = 'story' | 'tree' | 'finds' | 'words' | 'gardens';
 const CHAPTERS: ReadonlyArray<{ key: Chapter; icon: IconName; label: string }> = [
   { key: 'story', icon: 'book', label: 'a história' },
-  { key: 'tree', icon: 'tree', label: 'árvore da vida' },
+  { key: 'tree', icon: 'tree', label: 'famílias' },
+  { key: 'finds', icon: 'star', label: 'descobertas' },
   { key: 'words', icon: 'speech', label: 'a língua delas' },
-  { key: 'stones', icon: 'stone', label: 'quem já se foi' },
   { key: 'gardens', icon: 'sprout', label: 'jardins' },
 ];
-
-/** Passos da simulação por minuto de jardim. */
-const TICKS_PER_MINUTE = 20 * 60;
-const whenOf = (tick: number): string => {
-  const minutes = Math.floor(tick / TICKS_PER_MINUTE);
-  return minutes < 60
-    ? `${minutes} min`
-    : `${Math.floor(minutes / 60)}h${String(minutes % 60).padStart(2, '0')}`;
-};
 
 export function HistoryBook() {
   const recent = useUiStore((state) => state.recent);
   const open = useUiStore((state) => state.bookOpen);
   const setOpen = useUiStore((state) => state.setBookOpen);
   const [chapter, setChapter] = useState<Chapter>('story');
+  const reading = useUiStore((state) => state.reading);
+  const fresh = useUiStore((state) => state.fresh);
+  const readFinds = useUiStore((state) => state.actions.readFinds);
+
+  // Alguém pediu para ler uma vida, de qualquer lugar da tela: o livro abre nela.
+  useEffect(() => {
+    if (reading !== null) setChapter('tree');
+  }, [reading]);
+  // Ler as descobertas é o que faz deixarem de ser novidade.
+  useEffect(() => {
+    if (open && chapter === 'finds' && fresh > 0) readFinds();
+  }, [open, chapter, fresh, readFinds]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
@@ -61,6 +66,7 @@ export function HistoryBook() {
         aria-label="Abrir o livro do jardim"
       >
         <PixelIcon name="book" size={27} />
+        {fresh > 0 && <span className="fresh">{fresh}</span>}
       </button>
       {!open && recent.length > 0 && (
         <div className="whisper">
@@ -88,6 +94,7 @@ export function HistoryBook() {
                 >
                   <PixelIcon name={item.icon} />
                   <span>{item.label}</span>
+                  {item.key === 'finds' && fresh > 0 && <span className="fresh">{fresh}</span>}
                 </button>
               ))}
               <button
@@ -101,9 +108,9 @@ export function HistoryBook() {
             </header>
             <div className="book__body">
               {chapter === 'story' && <Story />}
-              {chapter === 'tree' && <TreeOfLife />}
+              {chapter === 'tree' && <Ancestry />}
+              {chapter === 'finds' && <Findings />}
               {chapter === 'words' && <Tongues />}
-              {chapter === 'stones' && <Stones />}
               {chapter === 'gardens' && <Gardens />}
             </div>
           </div>
@@ -136,6 +143,40 @@ function Story() {
           </li>
         ))}
       </ol>
+    </>
+  );
+}
+
+type Branch = 'lives' | 'peoples' | 'stones';
+const BRANCHES: ReadonlyArray<{ key: Branch; label: string }> = [
+  { key: 'lives', label: 'a vida de cada uma' },
+  { key: 'peoples', label: 'árvore dos povos' },
+  { key: 'stones', label: 'as pedras' },
+];
+
+function Ancestry() {
+  const [branch, setBranch] = useState<Branch>('lives');
+  const reading = useUiStore((state) => state.reading);
+  useEffect(() => {
+    if (reading !== null) setBranch('lives');
+  }, [reading]);
+  return (
+    <>
+      <nav className="tabs book__branches">
+        {BRANCHES.map((one) => (
+          <button
+            key={one.key}
+            type="button"
+            className={branch === one.key ? 'tabs__tab tabs__tab--on' : 'tabs__tab'}
+            onClick={() => setBranch(one.key)}
+          >
+            <span>{one.label}</span>
+          </button>
+        ))}
+      </nav>
+      {branch === 'lives' && <Families />}
+      {branch === 'peoples' && <TreeOfLife />}
+      {branch === 'stones' && <Stones />}
     </>
   );
 }

@@ -538,10 +538,20 @@ function climateText(creature: CreatureSnapshot): string {
 
 function Kinfolk({ creature }: { creature: CreatureSnapshot }) {
   const { family } = creature;
+  const actions = useUiStore((state) => state.actions);
   const empty = family.parents.length + family.siblings.length + family.children.length === 0;
   return (
     <>
       <p className="note">{creature.origin}</p>
+      {creature.serial > 0 && (
+        <button
+          type="button"
+          className="pixbtn pixbtn--word"
+          onClick={() => actions.readLife(creature.serial)}
+        >
+          <PixelIcon name="book" /> a vida dela
+        </button>
+      )}
       {empty && <p className="note">Por enquanto, ela é a família inteira.</p>}
       <Relatives
         title={family.parents.length === 1 ? 'de quem brotou' : 'pais'}
@@ -574,10 +584,9 @@ function Relatives({ title, kin }: { title: string; kin: Kin[] }) {
           <button
             key={one.serial}
             type="button"
-            className="kin__one"
-            disabled={!one.alive}
-            onClick={() => actions.select(one.entity)}
-            title={one.alive ? `Ir até ${one.name}` : `${one.name} já se foi`}
+            className={one.alive ? 'kin__one' : 'kin__one kin__one--gone'}
+            onClick={() => (one.alive ? actions.select(one.entity) : actions.readLife(one.serial))}
+            title={one.alive ? `Ir até ${one.name}` : `A vida de ${one.name}, que já se foi`}
           >
             <StillPortrait look={one.look} gone={!one.alive} />
             <span>{one.name}</span>

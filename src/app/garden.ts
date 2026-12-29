@@ -44,6 +44,10 @@ import {
   PleasResource,
   createPleas,
   registrySystem,
+  biographySystem,
+  discoverySystem,
+  DiscoveriesResource,
+  createDiscoveries,
   reproductionSystem,
   rewardSystem,
   sagaSystem,
@@ -147,6 +151,7 @@ export function createGarden(seed: number): Garden {
   // anunciou — um grupo que se formou, um recorde, um costume.
   world.setResource(SagaResource, createSaga());
   world.setResource(RegistryResource, createRegistry());
+  world.setResource(DiscoveriesResource, createDiscoveries());
   world.setResource(LineagesResource, createLineages());
   world.setResource(WatchedResource, createWatched());
   world.setResource(SpeciesResource, {
@@ -213,7 +218,11 @@ export function createGarden(seed: number): Garden {
     .add(propSystem)
     .add(plantGrowthSystem)
     .add(plantSpreadSystem)
-    .add(sceneryGrowthSystem);
+    .add(sceneryGrowthSystem)
+    // Por último, quem só olha: o que foi este passo na vida de cada uma, e o que
+    // nele nunca se tinha visto.
+    .add(biographySystem)
+    .add(discoverySystem);
 
   return { world, scheduler };
 }

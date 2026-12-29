@@ -7,10 +7,14 @@ import type {
   ChronicleEntry,
   ComputerView,
   CreatureSnapshot,
+  FindCard,
+  GeneLine,
   Grave,
   Key,
+  Life,
   LineageRecord,
   Moment,
+  PersonLine,
 } from '@simulation';
 
 /**
@@ -187,6 +191,10 @@ export interface GardenActions {
   openGarden(id: string): void;
   plantGarden(): void;
   forgetGarden(id: string): void;
+  /** Abre o livro na vida de alguém, viva ou não. `null` volta para a lista. */
+  readLife(serial: number | null): void;
+  /** As descobertas novas foram lidas. */
+  readFinds(): void;
   /** Arrisca o que uma palavra delas quer dizer. */
   guessWord(form: string, meaning: number): boolean;
   /** Mandar quem está no painel. A resposta aparece em cima dela. */
@@ -220,6 +228,8 @@ const NOBODY: GardenActions = {
   openGarden: () => {},
   plantGarden: () => {},
   forgetGarden: () => {},
+  readLife: () => {},
+  readFinds: () => {},
   guessWord: () => false,
   order: () => {},
   pressKey: () => {},
@@ -296,6 +306,14 @@ interface UiState {
   bookOpen: boolean;
   lineages: LineageRecord[];
   graves: Grave[];
+  /** Todas as que o jardim lembra, e a vida aberta agora. */
+  people: PersonLine[];
+  reading: number | null;
+  life: Life | null;
+  finds: FindCard[];
+  /** Descobertas que ninguém leu ainda. */
+  fresh: number;
+  genes: GeneLine[];
   language: Language;
   map: MapView | null;
   dots: MapDot[];
@@ -309,6 +327,10 @@ interface UiState {
   actions: GardenActions;
   setBookOpen: (open: boolean) => void;
   setAncestry: (lineages: LineageRecord[], graves: Grave[]) => void;
+  setAlbum: (
+    album: Partial<Pick<UiState, 'people' | 'reading' | 'life' | 'finds' | 'genes'>>,
+  ) => void;
+  setFresh: (fresh: number) => void;
   setLanguage: (language: Language) => void;
   setMap: (map: MapView | null) => void;
   setMapState: (dots: MapDot[], frame: UiState['frame']) => void;
@@ -374,6 +396,12 @@ export const useUiStore = create<UiState>((set) => ({
   bookOpen: false,
   lineages: [],
   graves: [],
+  people: [],
+  reading: null,
+  life: null,
+  finds: [],
+  fresh: 0,
+  genes: [],
   language: { words: [], spoken: 0, known: 0, yourName: null },
   map: null,
   dots: [],
@@ -384,6 +412,8 @@ export const useUiStore = create<UiState>((set) => ({
   actions: NOBODY,
   setBookOpen: (open) => set({ bookOpen: open }),
   setAncestry: (lineages, graves) => set({ lineages, graves }),
+  setAlbum: (album) => set(album),
+  setFresh: (fresh) => set({ fresh }),
   setLanguage: (language) => set({ language }),
   setMap: (map) => set({ map }),
   setMapState: (dots, frame) => set({ dots, frame }),

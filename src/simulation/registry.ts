@@ -60,6 +60,28 @@ export interface Person {
   children: number;
   /** O jogador deu este nome a ela. */
   named: boolean;
+  // --- A HISTÓRIA (ver `biography`). Quem veio antes disto não tem, e tudo bem.
+  story?: LifeLine[];
+  /** Até que instante a memória dela já foi lida. */
+  read?: number;
+  /** O jeito dela, em palavras. */
+  traits?: string[];
+  /** Quantas palavras sabia. */
+  words?: number;
+  /** De quem mais gostou. */
+  friend?: string;
+}
+
+/** Uma linha da vida de alguém, na voz dela. */
+export interface LifeLine {
+  tick: number;
+  text: string;
+  /** O quanto importou, 0..1. A que menos importa é a que sai quando não cabe. */
+  weight: number;
+  sad?: boolean;
+  /** Quantas vezes já aconteceu. */
+  times?: number;
+  key?: string;
 }
 
 /** Uma pedrinha com nome. */
@@ -319,7 +341,7 @@ export interface Kin {
   alive: boolean;
   generation: number;
 }
-const asKin = (person: Person): Kin => ({
+export const asKin = (person: Person): Kin => ({
   serial: person.serial,
   name: person.name,
   look: person.look,
@@ -371,7 +393,11 @@ export function readFamily(world: World, entity: number): Family {
 /** Uma frase sobre de onde ela veio. */
 export function originOf(world: World, entity: number): string {
   const person = personOf(world, entity);
-  if (!person) return '';
+  return person ? originOfPerson(world, person) : '';
+}
+
+/** O mesmo, para quem talvez já não esteja aqui. */
+export function originOfPerson(world: World, person: Person): string {
   const { people } = world.getResource(RegistryResource);
   const where = BIOME_IN[person.birthplace] ?? 'no jardim';
   const names = [person.parentA, person.parentB]

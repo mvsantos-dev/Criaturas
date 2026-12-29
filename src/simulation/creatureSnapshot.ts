@@ -155,6 +155,8 @@ export interface CreatureSnapshot {
   /** O que o corpo dela tem de diferente do primeiro de todos. */
   body: string;
   origin: string;
+  /** O número da vida dela no livro. */
+  serial: number;
   people: string | null;
   family: Family;
   /** Você já lhe deu um nome? */
@@ -249,6 +251,7 @@ export function readCreatureSnapshot(world: World, id: number): CreatureSnapshot
     insulation: attributes.insulation,
     body: describeLook(appearance.look),
     origin: originOf(world, id),
+    serial: personOf(world, id)?.serial ?? -1,
     people: lineageOf(world, id)?.name ?? null,
     family: readFamily(world, id),
     named: personOf(world, id)?.named ?? false,

@@ -43,6 +43,8 @@ const TOXIN_DAMAGE = 0.22;
 const INTERACT_COOLDOWN = 2.5;
 /** Com esta saúde a outra já está no chão, e ninguém bate em quem está no chão. */
 const MERCY = 0.3;
+/** Em tiques: mordidas mais perto que isto são da mesma refeição. */
+const SAME_MEAL = 20 * 40;
 /** Quanto dura mastigar uma fruta inteira, em segundos. */
 const CHEWING = 2.4;
 /**
@@ -172,9 +174,15 @@ export const actionSystem: System = {
             emotions.stress = clamp01(emotions.stress + 0.35 * lesson);
             emotions.happiness = clamp01(emotions.happiness - 0.2 * lesson);
             memory.record(subjects.food(variant), -1, 0.5 * lesson);
-            if (bite > 0.05) {
+            // Uma refeição ruim é UMA lembrança. Cada mordida virava outra, e um pé de
+            // cogumelo sozinho empurrava para fora da memória tudo o que ela tinha vivido.
+            const text = `Comi ${nameOf(variant)} e passei mal`;
+            const told = memory.episodes.some(
+              (one) => one.text === text && world.tick - one.tick < SAME_MEAL,
+            );
+            if (bite > 0.05 && !told) {
               memory.addEpisode({
-                text: `Comi ${nameOf(variant)} e passei mal`,
+                text,
                 valence: -0.8,
                 intensity: 0.75,
                 emotion: 'mal-estar',

@@ -222,7 +222,20 @@ export {
   originOf,
   describeLook,
 } from './registry';
-export type { Registry, Person, Grave, Kin, Family } from './registry';
+export type { Registry, Person, Grave, Kin, Family, LifeLine } from './registry';
+export { biographySystem, readLife, readPeople, readGenePool } from './biography';
+export type { Life, PersonLine, GeneLine } from './biography';
+export {
+  CATALOG,
+  DiscoveriesResource,
+  createDiscoveries,
+  discover,
+  discoverySystem,
+  freshFinds,
+  markFindsRead,
+  readDiscoveries,
+} from './discoveries';
+export type { Discoveries, Find, FindCard, FindEntry, FindGroup } from './discoveries';
 export {
   lineageSystem,
   LineagesResource,

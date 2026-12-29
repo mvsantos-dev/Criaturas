@@ -100,6 +100,12 @@ import {
   LineagesResource,
   RegistryResource,
   renameCreature,
+  freshFinds,
+  markFindsRead,
+  readDiscoveries,
+  readGenePool,
+  readLife,
+  readPeople,
   isEgg,
   forEachEgg,
   shakeFruitFrom,
@@ -802,6 +808,17 @@ export function createApp(
     });
   };
 
+  /** As vidas e as descobertas. São centenas de linhas: só com o livro aberto. */
+  const pushAlbum = (): void => {
+    const { reading } = store.getState();
+    store.getState().setAlbum({
+      people: readPeople(world),
+      life: reading === null ? null : readLife(world, reading),
+      finds: readDiscoveries(world),
+      genes: readGenePool(world),
+    });
+  };
+
   /**
    * As linhagens e as pedras.
    *
@@ -818,7 +835,10 @@ export function createApp(
       lastGraves = signature;
       activeRenderer.setGraves(graves.map((grave) => ({ ...grave, color: grave.look.body })));
     }
+    const fresh = freshFinds(world);
+    if (fresh !== state.fresh) state.setFresh(fresh);
     if (!state.bookOpen) return;
+    pushAlbum();
     state.setLanguage(readLanguage(world));
     const lineages = world.getResource(LineagesResource).list;
     state.setAncestry(
@@ -1473,6 +1493,15 @@ export function createApp(
     openGarden: (id) => void archive?.open(id),
     plantGarden: () => void archive?.plant(),
     forgetGarden: (id) => void archive?.forget(id).then(pushGardens),
+    readLife: (reading) => {
+      store.getState().setAlbum({ reading });
+      if (reading !== null) store.getState().setBookOpen(true);
+      pushAlbum();
+    },
+    readFinds: () => {
+      markFindsRead(world);
+      store.getState().setFresh(0);
+    },
     guessWord: (form, meaning) => {
       const right = guessWord(world, form, meaning);
       store.getState().setLanguage(readLanguage(world));
