@@ -1,6 +1,6 @@
-import { subjects, toOklch } from '@core';
-import { Appearance, Attributes, Bio, Egg, Emotions, Memory, Mind } from '@creatures';
-import { lifeStage } from '@simulation';
+import { subjects, toOklch, type Feel } from '@core';
+import { Appearance, Attributes, Bio, Egg, Memory, Mind } from '@creatures';
+import { feltBy, lifeStage } from '@simulation';
 import type { World } from '@engine';
 import type { Throat, VoiceFeeling } from '@audio';
 
@@ -19,37 +19,35 @@ export function throatOf(world: World, id: number): Throat | null {
   return { stage: lifeStage(bio), size: body.size, tone: hue };
 }
 
+/** O som de cada sentimento. */
+const SOUND: Record<Feel, VoiceFeeling> = {
+  calm: 'greet',
+  hungry: 'hungry',
+  thirsty: 'thirsty',
+  sleepy: 'sleepy',
+  afraid: 'afraid',
+  hurt: 'hurt',
+  lonely: 'lonely',
+  bored: 'bored',
+  cold: 'cold',
+  hot: 'thirsty',
+  sick: 'sad',
+  angry: 'angry',
+  sad: 'sad',
+  happy: 'happy',
+  loved: 'happy',
+  curious: 'ask',
+};
+
 /**
  * O que ela diz sem palavras. `toYou` é quando quem chamou foi você: aí a
  * resposta é também sobre vocês dois, e não só sobre o dia dela.
  */
 export function feelingOf(world: World, id: number, toYou = false): VoiceFeeling {
-  const mind = world.store(Mind).get(id);
-  const feel = world.store(Emotions).get(id);
-  if (!mind || !feel) return 'ask';
-  if (mind.intent === 'sleep') return 'sleepy';
+  if (!world.store(Mind).get(id)) return 'ask';
+  const { feel } = feltBy(world, id);
   const bond = world.store(Memory).get(id)?.valenceOf(subjects.player()) ?? 0;
-  if (toYou && bond < -0.25) return 'afraid';
-  switch (mind.mood) {
-    case 'angry':
-      return 'angry';
-    case 'afraid':
-    case 'surprised':
-      return 'afraid';
-    case 'sad':
-    case 'needy':
-      return 'sad';
-    case 'sleepy':
-      return 'sleepy';
-    case 'happy':
-    case 'playful':
-    case 'loved':
-      return 'happy';
-    case 'hungry':
-    case 'thirsty':
-    case 'curious':
-      return 'ask';
-    default:
-      return toYou && bond > 0.3 ? 'happy' : 'greet';
-  }
+  if (toYou && bond < -0.25 && feel !== 'sleepy') return 'afraid';
+  if (feel === 'calm' && toYou && bond > 0.3) return 'happy';
+  return SOUND[feel];
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { AmbientVoice, ambientKindFor, AMBIENT_QUIET } from './ambientSignals';
+import { AmbientVoice, AMBIENT_QUIET } from './ambientSignals';
 
 /**
  * A INTERROGAÇÃO INFINITA.
@@ -86,21 +86,6 @@ describe('os balões espontâneos', () => {
     const maior = Math.max(...intervalos);
     console.log(`intervalos entre ${menor.toFixed(1)}s e ${maior.toFixed(1)}s`);
     expect(maior - menor, 'todos os balões saem no mesmo compasso').toBeGreaterThan(2);
-  });
-
-  it('o que ela mostra sai do que ela está sentindo, na ordem da urgência', () => {
-    const calma = { intent: 'wander', affection: 0, attention: 0, anger: 0, happiness: 0.2 };
-    expect(ambientKindFor(calma), 'balão sem motivo nenhum').toBeNull();
-
-    expect(ambientKindFor({ ...calma, intent: 'seekWater' })).toBe('drop');
-    expect(ambientKindFor({ ...calma, intent: 'sleep' })).toBe('sleep');
-    expect(ambientKindFor({ ...calma, affection: 0.5 })).toBe('heart');
-    expect(ambientKindFor({ ...calma, anger: 0.8 })).toBe('anger');
-    expect(ambientKindFor({ ...calma, attention: 1 })).toBe('question');
-    expect(ambientKindFor({ ...calma, happiness: 0.9 })).toBe('heart');
-
-    // A sede vence o carinho: um corpo apertado fala mais alto que um humor.
-    expect(ambientKindFor({ ...calma, intent: 'seekWater', affection: 1 })).toBe('drop');
   });
 
   it('esquece o silêncio de quem morreu', () => {

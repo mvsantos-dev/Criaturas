@@ -2382,7 +2382,7 @@ export function createRenderer(options: RendererOptions): Renderer {
       if (!bubbles) return;
       // QUEM FALA, FALA COM O CORPO. O balão por si só é uma legenda; com a
       // animação junto, é a criatura dizendo.
-      if (speaker >= 0) gestureOn(speaker, 'falar');
+      if (speaker >= 0 && speech.tone !== 'thought') gestureOn(speaker, 'falar');
       bubbles.say(speaker, isoX(worldX, worldY), isoY(worldX, worldY), speech);
     },
 

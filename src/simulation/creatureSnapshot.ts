@@ -28,6 +28,7 @@ import {
 } from '@creatures';
 import { isBaby, isElder, lifeStage } from './age';
 import { chillOf } from './climate';
+import { feltBy, type Felt } from './felt';
 import { innerVoice, type InnerVoice } from './innerVoice';
 import { lineageOf } from './lineages';
 import { describeLook, originOf, personOf, readFamily, type Family } from './registry';
@@ -58,8 +59,10 @@ export interface CreatureSnapshot {
   /** A história em curso, em palavras — vazio se não houver nenhuma. */
   story: string;
   mood: Mood;
+  /** O que fala mais alto dentro dela, com nome e desenho. */
+  felt: Felt;
 
-  needs: { hunger: number; thirst: number; energy: number; health: number };
+  needs: { hunger: number; thirst: number; energy: number; health: number; play: number };
   emotions: Emotions;
   traits: PersonalityTraits;
   personality: string[];
@@ -204,6 +207,7 @@ export function readCreatureSnapshot(world: World, id: number): CreatureSnapshot
     story: storyOf(world, id),
     friend: friendName(world, id),
     mood: mind.mood,
+    felt: feltBy(world, id),
     needs: { ...needs },
     emotions: { ...emotions },
     traits: { ...traits },

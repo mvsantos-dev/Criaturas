@@ -351,6 +351,7 @@ function pickMood(
   if (mind.intent === 'sleep') return 'sleepy';
   if (mind.surprise > 0) return 'surprised';
   if (emotions.fear > 0.45) return 'afraid';
+  if (emotions.pain > 0.45) return 'hurt';
   if (emotions.anger > 0.5) return 'angry';
   if (mind.intent === 'play' || mind.intent === 'mate') return 'playful';
   if (mind.intent === 'seekWater' || needs.thirst > 0.75) return 'thirsty';
@@ -360,6 +361,7 @@ function pickMood(
   if (emotions.loneliness > 0.7 && emotions.happiness < 0.55) return 'needy';
   if (emotions.happiness < 0.3 || emotions.stress > 0.55) return 'sad';
   if (emotions.sleepiness > 0.7) return 'sleepy';
+  if (needs.play > 0.7) return 'bored';
   if (emotions.curiosity > 0.7) return 'curious';
   return 'neutral';
 }

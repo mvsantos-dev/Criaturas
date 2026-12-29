@@ -1245,7 +1245,7 @@ export const STATES: readonly StateRule[] = [
       Math.min(1.7, Math.max(0.55, s.speed / WALK_SPEED)) *
       (s.mood === MOOD.happy || s.mood === MOOD.playful
         ? 1.25
-        : s.mood === MOOD.sad || s.energy < 0.3
+        : s.mood === MOOD.sad || s.mood === MOOD.hurt || s.mood === MOOD.bored || s.energy < 0.3
           ? 0.7
           : 1),
   },
@@ -1258,36 +1258,38 @@ export const STATES: readonly StateRule[] = [
     clip: (s) =>
       s.mood === MOOD.sleepy
         ? 'descansar'
-        : s.mood === MOOD.sad
-          ? s.happiness < 0.2
-            ? 'chorando'
-            : 'triste'
-          : s.mood === MOOD.happy
-            ? s.happiness > 0.85
-              ? 'muitoFeliz'
-              : 'feliz'
-            : s.mood === MOOD.loved
-              ? 'carinhoso'
-              : s.mood === MOOD.angry
-                ? 'bravo'
-                : s.mood === MOOD.needy
-                  ? 'solitario'
-                  : s.mood === MOOD.surprised
-                    ? 'surpreso'
-                    : s.mood === MOOD.hungry
-                      ? 'pedirComida'
-                      : s.mood === MOOD.thirsty
-                        ? 'pedirAgua'
-                        : s.mood === MOOD.playful
-                          ? 'muitoFeliz'
-                          : // O FILHOTE PARADO FICA PARADO, e não com uma
-                            // interrogação eterna na cabeça. `filhoteExplora`
-                            // era o laço do filhote sem humor nenhum, e tem um
-                            // "?" desenhado dentro: o bicho recém-nascido
-                            // aparecia perguntando alguma coisa a vida toda. A
-                            // tira é boa — virou microanimação, uma vez de vez
-                            // em quando, que é o que um pensamento é.
-                            'idle',
+        : s.mood === MOOD.hurt
+          ? 'chorando'
+          : s.mood === MOOD.sad
+            ? s.happiness < 0.2
+              ? 'chorando'
+              : 'triste'
+            : s.mood === MOOD.happy
+              ? s.happiness > 0.85
+                ? 'muitoFeliz'
+                : 'feliz'
+              : s.mood === MOOD.loved
+                ? 'carinhoso'
+                : s.mood === MOOD.angry
+                  ? 'bravo'
+                  : s.mood === MOOD.needy
+                    ? 'solitario'
+                    : s.mood === MOOD.surprised
+                      ? 'surpreso'
+                      : s.mood === MOOD.hungry
+                        ? 'pedirComida'
+                        : s.mood === MOOD.thirsty
+                          ? 'pedirAgua'
+                          : s.mood === MOOD.playful
+                            ? 'muitoFeliz'
+                            : // O FILHOTE PARADO FICA PARADO, e não com uma
+                              // interrogação eterna na cabeça. `filhoteExplora`
+                              // era o laço do filhote sem humor nenhum, e tem um
+                              // "?" desenhado dentro: o bicho recém-nascido
+                              // aparecia perguntando alguma coisa a vida toda. A
+                              // tira é boa — virou microanimação, uma vez de vez
+                              // em quando, que é o que um pensamento é.
+                              'idle',
     enter: (_s, from) => (from === 'Run' ? 'frear' : null),
     priority: PRIORITY.idle,
     fillers: moodFillers,

@@ -315,6 +315,8 @@ const MOOD_FRAME: readonly number[] = [
   FRAME.surprised, // faminta: boca aberta
   FRAME.surprised, // com sede
   FRAME.happy, // brincalhona
+  FRAME.idle, // entediada
+  FRAME.sad, // com dor
 ];
 
 /**

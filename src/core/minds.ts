@@ -61,6 +61,9 @@ export const MOOD_NAMES = [
   'hungry',
   'thirsty',
   'playful',
+  // No fim da fila, e não no meio: a ordem é o código.
+  'bored',
+  'hurt',
 ] as const;
 
 export type Mood = (typeof MOOD_NAMES)[number];

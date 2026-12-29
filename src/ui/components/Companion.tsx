@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { BIOME_NAME } from '@core';
+import { BIOME_NAME, type Feel } from '@core';
 import {
   DEED_TEXT,
   KNOWS,
@@ -10,7 +10,7 @@ import {
 } from '@simulation';
 import { useUiStore } from '../store/simulationStore';
 import { LivePortrait, StillPortrait } from '../portrait/LivePortrait';
-import { PixelIcon, type IconName } from './PixelIcon';
+import { FeelIcon, PixelIcon, type IconName } from './PixelIcon';
 
 /**
  * A COMPANHEIRA.
@@ -108,6 +108,13 @@ export function Companion() {
           </button>
         </div>
       </div>
+
+      {!egg && (
+        <p className={creature.felt.strength > 0.75 ? 'felt felt--strong' : 'felt'}>
+          <FeelIcon feel={creature.felt.feel} size={22} />
+          {creature.felt.text}
+        </p>
+      )}
 
       <p className={`bubble bubble--${creature.voice.how}`}>
         {creature.voice.how === 'body' ? creature.voice.text : `“${creature.voice.text}”`}
@@ -298,7 +305,7 @@ function bondText(bond: number): string {
 // --- AS PÁGINAS ----------------------------------------------------------------
 
 function Now({ creature }: { creature: CreatureSnapshot }) {
-  const { needs } = creature;
+  const { needs, emotions } = creature;
   return (
     <>
       <div className="meters">
@@ -306,6 +313,13 @@ function Now({ creature }: { creature: CreatureSnapshot }) {
         <Meter icon="drop" label="água" value={1 - needs.thirst} />
         <Meter icon="moon" label="energia" value={needs.energy} />
         <Meter icon="sprout" label="saúde" value={needs.health} />
+      </div>
+      <div className="aches" role="group" aria-label="O que incomoda">
+        <Ache feel="afraid" label="medo" value={emotions.fear} />
+        <Ache feel="hurt" label="dor" value={emotions.pain} />
+        <Ache feel="lonely" label="solidão" value={emotions.loneliness} />
+        <Ache feel="bored" label="tédio" value={needs.play} />
+        <Ache feel="sleepy" label="sono" value={emotions.sleepiness} />
       </div>
       <p className="note">
         <b>{bondText(creature.bond)}</b>
@@ -374,6 +388,25 @@ function Meter({ icon, label, value }: { icon: IconName; label: string; value: n
           <i key={i} className={i < full ? (full <= 2 ? 'low' : 'on') : ''} />
         ))}
       </span>
+    </div>
+  );
+}
+
+/**
+ * UM INCÔMODO. O contrário das barras de cima: aqui, quanto mais cheio, pior.
+ *
+ * Por isso não são barras iguais — duas leituras opostas com o mesmo desenho é
+ * como se erra. O desenho aparece apagado e vai acendendo.
+ */
+function Ache({ feel, label, value }: { feel: Feel; label: string; value: number }) {
+  const level = value > 0.7 ? 'bad' : value > 0.4 ? 'some' : 'none';
+  return (
+    <div className={`ache ache--${level}`} title={`${label}: ${Math.round(value * 100)}%`}>
+      <FeelIcon feel={feel} size={22} />
+      <span>{label}</span>
+      <i>
+        <b style={{ width: `${Math.round(value * 100)}%` }} />
+      </i>
     </div>
   );
 }

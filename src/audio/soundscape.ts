@@ -27,7 +27,23 @@ export interface Scene {
 }
 
 export type VoiceFeeling =
-  'greet' | 'happy' | 'purr' | 'ask' | 'sad' | 'angry' | 'afraid' | 'sleepy' | 'born' | 'word';
+  | 'greet'
+  | 'happy'
+  | 'purr'
+  | 'ask'
+  | 'sad'
+  | 'angry'
+  | 'afraid'
+  | 'sleepy'
+  | 'born'
+  | 'word'
+  // Os incômodos, cada um com o seu: dá para saber o que é sem olhar
+  | 'hungry'
+  | 'thirsty'
+  | 'bored'
+  | 'lonely'
+  | 'hurt'
+  | 'cold';
 
 /** De quem é a voz: sai do corpo, então filha soa parecida com mãe. */
 export interface Throat {
@@ -465,6 +481,40 @@ export function createSoundscape(): Soundscape {
       case 'sleepy':
         syllable(0, 1.05, 0.6, 0.6, 0.12);
         length = 0.9;
+        break;
+      case 'hungry':
+        // A barriga ronca, e depois ela pergunta.
+        for (let i = 0; i < 6; i++) syllable(i * 0.07, 0.34 * r(0.2), 0.27, 0.075, 0.36);
+        syllable(0.52, 0.95, 1.5, 0.26, 0.16);
+        length = 0.9;
+        break;
+      case 'thirsty':
+        // Dois estalos de boca seca, e um fio de voz.
+        syllable(0, 2.3, 1.5, 0.03, 0.3);
+        syllable(0.13, 2.4, 1.6, 0.03, 0.3);
+        syllable(0.34, 1.45, 1.15, 0.36, 0.1);
+        length = 0.8;
+        break;
+      case 'bored':
+        // Um suspiro que não acaba.
+        syllable(0, 1.02, 0.98, 0.18, 0.12);
+        syllable(0.2, 1, 0.5, 0.75, 0.15);
+        length = 1.1;
+        break;
+      case 'lonely':
+        // Um chamado que sobe, e fica esperando alguém responder.
+        syllable(0, 0.8, 1.35, 0.32, 0.17);
+        syllable(0.36, 1.4, 1.02, 0.6, 0.17);
+        length = 1.1;
+        break;
+      case 'hurt':
+        syllable(0, 2.2, 1.3, 0.1, 0.34);
+        syllable(0.15, 1.7, 0.95, 0.32, 0.2);
+        break;
+      case 'cold':
+        // Batendo os dentes.
+        for (let i = 0; i < 9; i++) syllable(i * 0.062, 1.25 * r(0.12), 1.2, 0.034, 0.15);
+        length = 0.7;
         break;
       case 'born':
         syllable(0, 1.2, 1.9, 0.09);

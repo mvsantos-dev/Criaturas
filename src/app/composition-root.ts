@@ -26,7 +26,7 @@ import {
   NoisesResource,
   makeNoise,
 } from '@world';
-import { Appearance, Bio, Creature, Egg, Emotions, Identity, Memory, Mind } from '@creatures';
+import { Appearance, Bio, Creature, Egg, Identity, Memory } from '@creatures';
 import {
   ICON_COUNT,
   MEANING_TEXT,
@@ -42,6 +42,7 @@ import {
   TILE,
   tileColOf,
   tileRowOf,
+  type Feel,
 } from '@core';
 import {
   MomentsResource,
@@ -50,6 +51,7 @@ import {
   callAttention,
   did,
   endBeginning,
+  feltBy,
   personOf,
   theMachine,
   wordText,
@@ -116,7 +118,7 @@ import {
   tickle,
 } from '@simulation';
 import { createRenderer, type FeedbackKind, type Miniature, type Renderer } from '@rendering';
-import { AmbientVoice, ambientKindFor } from './ambientSignals';
+import { AmbientVoice } from './ambientSignals';
 import {
   createMusic,
   createSoundscape,
@@ -697,6 +699,7 @@ export function createApp(
       pushBeginning();
       pushMoments();
       emitAmbientSignals();
+      showChosen();
       pushChronicle();
       pushMap();
       pushAncestry();
@@ -878,6 +881,36 @@ export function createApp(
    * sorteado para não bater como metrônomo.
    */
   const voice = new AmbientVoice();
+
+  /** O que ela sente, numa nuvem em cima da cabeça. */
+  const think = (id: number, feel: Feel): void => {
+    const spot = world.store(Transform).get(id);
+    if (!spot) return;
+    activeRenderer?.say({ text: feel, tone: 'thought', feel, life: 3.4 }, spot.x, spot.y, id);
+  };
+
+  /**
+   * QUEM VOCÊ ESTÁ OLHANDO SE EXPLICA NA HORA.
+   *
+   * As outras têm um pensamento de vez em quando. A escolhida mostra assim que
+   * muda: a fruta caiu na barriga, a nuvem de fome vira estrela, e você vê que
+   * foi aquilo.
+   */
+  let watchedFeel = '';
+  const showChosen = (): void => {
+    const id = store.getState().selectedId;
+    if (id === null || !world.store(Creature).has(id)) {
+      watchedFeel = '';
+      return;
+    }
+    const { feel } = feltBy(world, id);
+    const key = `${id}|${feel}`;
+    if (key === watchedFeel) return;
+    watchedFeel = key;
+    if (feel === 'calm') return;
+    think(id, feel);
+    speakUp(id, feelingOf(world, id), 1.5);
+  };
   let ambientCursor = 0;
 
   const emitAmbientSignals = (): void => {
@@ -891,23 +924,12 @@ export function createApp(
     ambientCursor += 1;
     if (picked < 0) return;
 
-    const mind = world.store(Mind).get(picked);
-    const feel = world.store(Emotions).get(picked);
-    if (!mind || !feel) return;
-
-    const kind = ambientKindFor({
-      intent: mind.intent,
-      affection: mind.affection,
-      attention: mind.attention,
-      anger: feel.anger,
-      happiness: feel.happiness,
-    });
-    if (!kind) return;
+    const felt = feltBy(world, picked);
+    if (felt.feel === 'calm') return;
     // O relógio corre no tempo do MUNDO, e não em quadros: acelerado em trinta e
     // dois, o jardim que o jogador está olhando é o mesmo jardim.
     if (!voice.speak(picked, world.tick * FIXED_DT)) return;
-
-    signal(kind, picked);
+    think(picked, felt.feel);
     speakUp(picked, feelingOf(world, picked), 2);
     if (voice.size > CREATURE_CAPACITY) voice.forget((entity) => creatures.has(entity));
   };

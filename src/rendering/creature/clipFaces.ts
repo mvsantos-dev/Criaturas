@@ -137,6 +137,8 @@ const MOOD_FACE: Readonly<Record<number, FaceId>> = {
   [MOOD.hungry]: FACE.hungry,
   [MOOD.thirsty]: FACE.hungry,
   [MOOD.playful]: FACE.playful,
+  [MOOD.bored]: FACE.bored,
+  [MOOD.hurt]: FACE.hurt,
 };
 
 export const faceOfMood = (mood: number): FaceId => MOOD_FACE[mood] ?? FACE.calm;

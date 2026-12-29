@@ -1,3 +1,5 @@
+import { FEEL_ART, FEEL_INK, type Feel } from '@core';
+
 /**
  * OS ÍCONES, desenhados em letras.
  *
@@ -301,6 +303,37 @@ const ART = {
 } as const;
 
 export type IconName = keyof typeof ART;
+
+/** O desenho de um sentimento: o mesmo que aparece na nuvem em cima dela. */
+export function FeelIcon({ feel, size = 18 }: { feel: Feel; size?: number }) {
+  return (
+    <svg
+      className="icon"
+      width={size}
+      height={size}
+      viewBox="0 0 9 9"
+      shapeRendering="crispEdges"
+      aria-hidden
+    >
+      {FEEL_ART[feel].flatMap((row, y) =>
+        [...row].map((letter, x) => {
+          const ink = FEEL_INK[letter];
+          if (ink === undefined) return null;
+          return (
+            <rect
+              key={y * 9 + x}
+              x={x}
+              y={y}
+              width={1}
+              height={1}
+              fill={`#${ink.toString(16).padStart(6, '0')}`}
+            />
+          );
+        }),
+      )}
+    </svg>
+  );
+}
 
 export function PixelIcon({ name, size = 18 }: { name: IconName; size?: number }) {
   const rects = [];

@@ -139,6 +139,8 @@ export {
   renameWord,
   wordText,
 } from './vocabulary';
+export { STRONG, feltBy } from './felt';
+export type { Felt } from './felt';
 export { MomentsResource, moment } from './moments';
 export type { Moment, MomentKind } from './moments';
 export {

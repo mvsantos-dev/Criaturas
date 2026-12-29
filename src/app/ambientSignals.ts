@@ -1,10 +1,8 @@
-import type { FeedbackKind } from '@rendering';
-
 /**
  * QUANDO UM BALÃO ESCAPA DA CABEÇA DE UMA CRIATURA.
  *
- * O jardim se explica sem texto: uma gota quando ela vai beber, um coração
- * quando está com carinho, um "?" quando reparou em alguma coisa. É bom — desde
+ * O jardim se explica sem texto: uma gota quando está com sede, um coração quando
+ * ganhou carinho, um relógio quando está entediada — quem escolhe é `feltBy`. É bom — desde
  * que seja RARO. Um símbolo que volta a cada meio segundo deixa de ser um
  * pensamento e vira um LED aceso.
  *
@@ -26,15 +24,6 @@ import type { FeedbackKind } from '@rendering';
  * dentro de um fechamento de novecentas linhas.
  */
 
-/** O que o balão precisa saber sobre a criatura. Nada além disto. */
-export interface AmbientMood {
-  intent: string;
-  affection: number;
-  attention: number;
-  anger: number;
-  happiness: number;
-}
-
 /**
  * Silêncio médio de uma criatura entre dois balões, em segundos.
  *
@@ -44,17 +33,6 @@ export interface AmbientMood {
  * por segundo parece estar com defeito.
  */
 export const AMBIENT_QUIET = 10;
-
-/** O balão que esta criatura mostraria agora, se pudesse. */
-export function ambientKindFor(mood: AmbientMood): FeedbackKind | null {
-  if (mood.intent === 'seekWater') return 'drop';
-  if (mood.intent === 'sleep') return 'sleep';
-  if (mood.affection > 0) return 'heart';
-  if (mood.anger > 0.5) return 'anger';
-  if (mood.attention > 0) return 'question';
-  if (mood.happiness > 0.75) return 'heart';
-  return null;
-}
 
 /**
  * O relógio dos balões — um por criatura.

@@ -47,6 +47,10 @@ export function faceOf(feeling: Feeling): FaceId {
       return happiness < 0.2 || pain > 0.35 ? FACE.crying : FACE.sad;
     case 'afraid':
       return FACE.afraid;
+    case 'bored':
+      return FACE.bored;
+    case 'hurt':
+      return FACE.hurt;
     case 'curious':
       return FACE.curious;
     case 'hungry':

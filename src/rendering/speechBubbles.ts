@@ -1,3 +1,4 @@
+import { FEEL_ART, FEEL_INK, type Feel } from '@core';
 import { Container, Graphics, Text } from 'pixi.js';
 
 /**
@@ -25,13 +26,17 @@ export type SpeechTone =
   /** Você falando. Sem rabicho: a voz vem de cima. */
   | 'god'
   /** Não é fala: é o jogo contando, em letra miúda, por que ela não foi. */
-  | 'note';
+  | 'note'
+  /** Não é fala: é o que ela sente, num desenho, dentro de uma nuvem. */
+  | 'thought';
 
 export interface Speech {
   text: string;
   /** Uma segunda linha, menor: a tradução, quando você já a decifrou. */
   under?: string | undefined;
   tone?: SpeechTone;
+  /** O desenho, num pensamento. */
+  feel?: Feel;
   /** Segundos no ar. */
   life?: number;
 }
@@ -41,6 +46,7 @@ interface Bubble {
   speaker: number;
   /** Recado e fala da mesma criatura convivem: um não apaga o outro. */
   note: boolean;
+  thought: boolean;
   x: number;
   y: number;
   text: string;
@@ -59,11 +65,14 @@ const POP = 0.16;
 const LIFE = 4;
 /** Mais que isto na tela ao mesmo tempo não é conversa, é ruído. */
 const CROWD = 9;
+/** E pensamentos, menos: seis nuvens já contam como está o jardim. */
+const THOUGHTS = 6;
 
 const COLORS: Record<SpeechTone, { edge: number; fill: number; ink: number; soft: number }> = {
   creature: { edge: 0x241a12, fill: 0xfdf6dc, ink: 0x3a2c1e, soft: 0x8a6f4e },
   plea: { edge: 0x9a5b12, fill: 0xfff1b8, ink: 0x4a2c08, soft: 0x9a6a20 },
   god: { edge: 0x2b3a63, fill: 0xeaf2ff, ink: 0x24325c, soft: 0x5a6b9c },
+  thought: { edge: 0x5a4a5e, fill: 0xffffff, ink: 0x3a2c1e, soft: 0x8a6f4e },
   note: { edge: 0x2a1d15, fill: 0x3d2b20, ink: 0xfff3d8, soft: 0xd8c4a0 },
 };
 
@@ -81,6 +90,9 @@ export class SpeechBubbles {
    */
   say(speaker: number, x: number, y: number, speech: Speech): boolean {
     const note = speech.tone === 'note';
+    const thought = speech.tone === 'thought';
+    // Quem está falando não precisa de nuvem.
+    if (thought && this.alive.some((b) => b.speaker === speaker && !b.thought)) return false;
     const mine =
       speaker >= 0
         ? this.alive.find((b) => b.speaker === speaker && b.note === note)
@@ -90,10 +102,12 @@ export class SpeechBubbles {
       return false;
     }
     if (mine) this.drop(mine);
+    if (thought && this.alive.filter((b) => b.thought).length >= THOUGHTS) return false;
     // Lotado: quem PEDE alguma coisa a você passa na frente de quem conversa.
     if (this.alive.length >= CROWD) {
-      if (!speech.tone || speech.tone === 'creature') return false;
-      this.drop(this.alive[0]!);
+      const cloud = this.alive.find((b) => b.thought);
+      if (thought || (!cloud && (!speech.tone || speech.tone === 'creature'))) return false;
+      this.drop(cloud ?? this.alive[0]!);
     }
 
     const { view, width, height } = draw(speech);
@@ -102,6 +116,7 @@ export class SpeechBubbles {
       view,
       speaker,
       note,
+      thought,
       x,
       y,
       text: speech.text,
@@ -192,6 +207,7 @@ export class SpeechBubbles {
 
 /** Desenha o balão com o pé do rabicho em (0, 0). */
 function draw(speech: Speech): { view: Container; width: number; height: number } {
+  if (speech.tone === 'thought' && speech.feel) return cloud(speech.feel);
   const tone = speech.tone ?? 'creature';
   const color = COLORS[tone];
   const view = new Container();
@@ -251,5 +267,65 @@ function draw(speech: Speech): { view: Container; width: number; height: number 
 
   view.addChild(box, main);
   if (under) view.addChild(under);
+  return { view, width, height };
+}
+
+/**
+ * A NUVEM: um pensamento, e não uma fala.
+ *
+ * Balão com rabicho é o que se DIZ. O que se sente vem numa nuvem de bolinhas
+ * subindo — todo mundo que leu um gibi sabe a diferença, e não é preciso explicar.
+ */
+const PUFF = [
+  '....eeeee.eeee...',
+  '..eefffffeffffe..',
+  '.efffffffffffffe.',
+  '.efffffffffffffe.',
+  'efffffffffffffffe',
+  'efffffffffffffffe',
+  'efffffffffffffffe',
+  'efffffffffffffffe',
+  'efffffffffffffffe',
+  'efffffffffffffffe',
+  'efffffffffffffffe',
+  '.efffffffffffffe.',
+  '.efffffffffffffe.',
+  '..eeffffefffffe..',
+  '....eeeeeeeeee...',
+  '.................',
+  '.......eee.......',
+  '.......efe.......',
+  '.......eee.......',
+  '.................',
+  '........e........',
+];
+
+/** Maior que o de um balão: é para se ler do outro lado do lago. */
+const PUFF_DOT = 3;
+
+function cloud(feel: Feel): { view: Container; width: number; height: number } {
+  const view = new Container();
+  const box = new Graphics();
+  const width = PUFF[0]!.length * PUFF_DOT;
+  const height = PUFF.length * PUFF_DOT;
+  const paint = (
+    rows: readonly string[],
+    left: number,
+    top: number,
+    ink: (c: string) => number | undefined,
+  ): void => {
+    rows.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) {
+        const color = ink(row[x]!);
+        if (color === undefined) continue;
+        box.rect(left + x * PUFF_DOT, top + y * PUFF_DOT, PUFF_DOT, PUFF_DOT).fill(color);
+      }
+    });
+  };
+  paint(PUFF, -width / 2, -height, (c) =>
+    c === 'e' ? COLORS.thought.edge : c === 'f' ? COLORS.thought.fill : undefined,
+  );
+  paint(FEEL_ART[feel], -4.5 * PUFF_DOT, -height + PUFF_DOT * 3, (c) => FEEL_INK[c]);
+  view.addChild(box);
   return { view, width, height };
 }
