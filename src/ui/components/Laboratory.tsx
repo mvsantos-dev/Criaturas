@@ -55,7 +55,7 @@ export function LabButton() {
       title="O laboratório (L)"
       aria-label="Abrir o laboratório"
     >
-      <PixelIcon name="dna" size={27} />
+      <PixelIcon name="scope" size={27} />
     </button>
   );
 }
@@ -129,7 +129,7 @@ function Bench() {
   return (
     <>
       <header className="lab__top">
-        <PixelIcon name="dna" size={27} />
+        <PixelIcon name="scope" size={27} />
         <h3>laboratório</h3>
         <button
           type="button"
@@ -392,7 +392,7 @@ function Outcome({
           disabled={rest > 0}
           onClick={onMake}
         >
-          <PixelIcon name="dna" />
+          <PixelIcon name="scope" />
           {rest > 0 ? `esfriando: ${rest}s` : alone ? 'fazer uma cópia' : 'fazer o ovo'}
         </button>
         {mixture.extra > 0 && (

@@ -64,3 +64,4 @@ export { FEEL_ART, FEEL_INK, FEEL_NAMES } from './feels';
 export type { Feel } from './feels';
 export * from './chemistry';
 export * from './trasgo';
+export * from './parcel';

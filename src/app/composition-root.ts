@@ -110,6 +110,14 @@ import {
   markFindsRead,
   readDiscoveries,
   readGenePool,
+  findCode,
+  issuePassport,
+  keepHair,
+  nameGarden,
+  readMail,
+  readPassport,
+  sendAway,
+  welcome as letIn,
   readLab,
   readMixture,
   mixSamples,
@@ -896,6 +904,7 @@ export function createApp(
       pushPleas();
       desk.refresh(STATS_INTERVAL_FRAMES / 60);
       pushBeginning();
+      answerTheDoor();
       pushMoments();
       pushBroods();
       emitAmbientSignals();
@@ -1076,6 +1085,30 @@ export function createApp(
     }
     pushAlbum();
     pushLab(focus);
+  };
+
+  /** Um link chegou: a visita espera até a primeira de todas ter nome. */
+  let knocking: string | null = null;
+  const openMail = (open: boolean, id?: number, arriving: string | null = null): void => {
+    if (!open) return store.getState().setMail(null);
+    pushAlbum();
+    store.getState().setMail({ ...readMail(world), focus: id ?? null, arriving });
+  };
+  const refreshMail = (): void => {
+    const mail = store.getState().mail;
+    if (mail) store.getState().setMail({ ...mail, ...readMail(world) });
+  };
+  const answerTheDoor = (): void => {
+    if (knocking === null || store.getState().beginning || store.getState().comeback) return;
+    openMail(true, undefined, knocking);
+    knocking = null;
+  };
+  const onLink = (): void => {
+    const code = findCode(window.location.hash);
+    if (!code) return;
+    knocking = code;
+    // O link não fica na barra: recarregar a página não é receber de novo.
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
   };
 
   const pushAlbum = (): void => {
@@ -1896,6 +1929,38 @@ export function createApp(
       visit(egg);
       return reply;
     },
+    openMail,
+    nameGarden: (text) => {
+      nameGarden(world, text);
+      refreshMail();
+    },
+    issuePassport: (id) => issuePassport(world, id),
+    sendAway: (id) => {
+      const spot = world.store(Transform).get(id);
+      const at = spot && { ...spot };
+      const sent = sendAway(world, id);
+      if (sent.reply !== 'left') return sent;
+      if (at) activeRenderer?.emit('star', at.x, at.y - 10);
+      if (store.getState().selectedId === id) clearSelection();
+      pushAlbum();
+      refreshMail();
+      // Ela agora só existe no link e aqui: isto não espera o próximo minuto.
+      keepNow();
+      return sent;
+    },
+    readPassport: (code) => readPassport(world, code),
+    welcome: (code) => {
+      const [x, y] = activeRenderer?.center() ?? [world.config.width / 2, world.config.height / 2];
+      const { reply, entity } = letIn(world, code, x, y);
+      if (reply !== 'welcome') return reply;
+      openMail(false);
+      const spot = world.store(Transform).get(entity);
+      if (spot) activeRenderer?.emit('star', spot.x, spot.y - 10);
+      visit(entity);
+      keepNow();
+      return reply;
+    },
+    keepHair: (code) => keepHair(world, code),
     readFinds: () => {
       markFindsRead(world);
       store.getState().setFresh(0);
@@ -1968,7 +2033,13 @@ export function createApp(
       desk.leaveComputer();
       return;
     }
-    if (state.tool === TOOL.hand && state.selectedId !== null && !state.bookOpen && !state.lab)
+    if (
+      state.tool === TOOL.hand &&
+      state.selectedId !== null &&
+      !state.bookOpen &&
+      !state.lab &&
+      !state.mail
+    )
       clearSelection();
   };
   // Na captura: antes de o cinto guardar a ferramenta, para não largar as duas de uma vez.
@@ -2025,6 +2096,8 @@ export function createApp(
       state.setSpeed(SPEEDS[gear - 1] ?? state.speed);
   };
   window.addEventListener('keydown', onKeyDown);
+  window.addEventListener('hashchange', onLink);
+  onLink();
 
   // Em desenvolvimento, o jardim fica ao alcance do console — e dos roteiros
   // que tiram retrato da tela. Na versão publicada isto não existe.
@@ -2043,6 +2116,7 @@ export function createApp(
   return {
     dispose(): void {
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('hashchange', onLink);
       window.removeEventListener('keydown', onEscape, true);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);

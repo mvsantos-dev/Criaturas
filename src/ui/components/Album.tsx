@@ -78,11 +78,11 @@ function Face({ one, onOpen }: { one: Kin; onOpen(serial: number): void }) {
   return (
     <button
       type="button"
-      className={one.alive ? 'kin__one' : 'kin__one kin__one--gone'}
+      className={one.alive || one.away ? 'kin__one' : 'kin__one kin__one--gone'}
       onClick={() => onOpen(one.serial)}
       title={`A vida de ${one.name}`}
     >
-      <StillPortrait look={one.look} gone={!one.alive} />
+      <StillPortrait look={one.look} gone={!one.alive && !one.away} />
       <span>{one.name}</span>
     </button>
   );
@@ -174,7 +174,9 @@ function OneLife({ life }: { life: Life }) {
         </div>
       </header>
       <p className="life__facts">
-        {life.origin} Tem {life.body}.{facts.length > 0 && ` ${sentence(facts.join(' · '))}`}
+        {life.origin}
+        {life.stamps.length > 1 && ` Já passou por ${life.stamps.slice(1).join(', ')}.`} Tem{' '}
+        {life.body}.{facts.length > 0 && ` ${sentence(facts.join(' · '))}`}
       </p>
 
       <ol className="story life__story">
@@ -187,9 +189,9 @@ function OneLife({ life }: { life: Life }) {
             </span>
           </li>
         ))}
-        {gone && (
+        {life.ending && (
           <li className="mark mark--end">
-            <time>{whenOf(life.died ?? 0)}</time>
+            {gone && <time>{whenOf(life.died ?? 0)}</time>}
             <span>{life.ending}</span>
           </li>
         )}

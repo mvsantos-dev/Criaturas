@@ -495,8 +495,17 @@ function Body({ creature }: { creature: CreatureSnapshot }) {
         onClick={() => useUiStore.getState().actions.openLab(true, creature.id)}
         title="Tira um fio de pelo e abre o laboratório"
       >
-        <PixelIcon name="dna" />
+        <PixelIcon name="scope" />
         levar um fio ao laboratório
+      </button>
+      <button
+        type="button"
+        className="pixbtn pixbtn--word"
+        onClick={() => useUiStore.getState().actions.openMail(true, creature.id)}
+        title="Vira um link ou um cartão, para o jardim de outra pessoa"
+      >
+        <PixelIcon name="mail" />
+        mandar para alguém
       </button>
     </>
   );
@@ -609,11 +618,15 @@ function Relatives({ title, kin }: { title: string; kin: Kin[] }) {
           <button
             key={one.serial}
             type="button"
-            className={one.alive ? 'kin__one' : 'kin__one kin__one--gone'}
+            className={one.alive || one.away ? 'kin__one' : 'kin__one kin__one--gone'}
             onClick={() => (one.alive ? actions.select(one.entity) : actions.readLife(one.serial))}
-            title={one.alive ? `Ir até ${one.name}` : `A vida de ${one.name}, que já se foi`}
+            title={
+              one.alive
+                ? `Ir até ${one.name}`
+                : `A vida de ${one.name}, que ${one.away ? 'está viajando' : 'já se foi'}`
+            }
           >
-            <StillPortrait look={one.look} gone={!one.alive} />
+            <StillPortrait look={one.look} gone={!one.alive && !one.away} />
             <span>{one.name}</span>
           </button>
         ))}

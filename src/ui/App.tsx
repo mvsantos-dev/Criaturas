@@ -12,6 +12,7 @@ import { Pleas } from './components/Pleas';
 import { HandHint } from './components/HandHint';
 import { Nest } from './components/Nest';
 import { LabButton, Laboratory } from './components/Laboratory';
+import { MailButton, Mailroom } from './components/Mailroom';
 import { Pouch } from './components/Pouch';
 import { Return } from './components/Return';
 import { Rival } from './components/Rival';
@@ -49,6 +50,7 @@ export function App({ mountCanvas }: AppProps) {
       <TimeControl />
       <SoundButton />
       <LabButton />
+      <MailButton />
       <DebugPanel />
       <Pleas />
       <Computer />
@@ -60,6 +62,7 @@ export function App({ mountCanvas }: AppProps) {
       <Pouch />
       <Rival />
       <Laboratory />
+      <Mailroom />
       <Return />
     </div>
   );

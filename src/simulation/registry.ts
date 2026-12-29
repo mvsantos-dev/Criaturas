@@ -61,6 +61,10 @@ export interface Person {
   children: number;
   /** O jogador deu este nome a ela. */
   named: boolean;
+  /** Já viajou, ou veio de fora: quem é em qualquer jardim, e por onde passou. */
+  visa?: Visa;
+  /** Está em outro jardim agora. O que ela deixou aqui, para quando voltar. */
+  away?: Away;
   // --- A HISTÓRIA (ver `biography`). Quem veio antes disto não tem, e tudo bem.
   story?: LifeLine[];
   /** Até que instante a memória dela já foi lida. */
@@ -71,6 +75,18 @@ export interface Person {
   words?: number;
   /** De quem mais gostou. */
   friend?: string;
+}
+
+export interface Visa {
+  uid: number;
+  stamps: string[];
+}
+export interface Away {
+  tick: number;
+  /** Quem gostava dela, e de quem ela gostava — pelo número de vida. */
+  bonds: Array<{ serial: number; theirs: number; hers: number }>;
+  /** O que ela achava de você. */
+  player: number;
 }
 
 /** Uma linha da vida de alguém, na voz dela. */
@@ -166,6 +182,16 @@ export const registrySystem: System = {
     if (registry.people.size > MAX_PEOPLE) forget(registry);
   },
 };
+
+/** Inscreve agora, sem esperar o próximo passo: quem chega de viagem já traz papéis. */
+export function enrollNow(world: World, entity: number): Person | null {
+  const name = world.store(Identity).get(entity)?.name;
+  if (name === undefined || !world.hasResource(RegistryResource)) return null;
+  if (!personOf(world, entity)) {
+    enroll(world, world.getResource(RegistryResource), entity, name);
+  }
+  return personOf(world, entity);
+}
 
 function enroll(world: World, registry: Registry, entity: number, name: string): void {
   const look = world.store(Appearance).get(entity)?.look;
@@ -341,6 +367,8 @@ export interface Kin {
   look: Look;
   entity: number;
   alive: boolean;
+  /** Viva, em outro jardim. */
+  away: boolean;
   generation: number;
 }
 export const asKin = (person: Person): Kin => ({
@@ -349,6 +377,7 @@ export const asKin = (person: Person): Kin => ({
   look: person.look,
   entity: person.entity,
   alive: person.died === null && person.entity >= 0,
+  away: person.died === null && !!person.away,
   generation: person.generation,
 });
 
@@ -405,6 +434,7 @@ export function originOfPerson(world: World, person: Person): string {
   const names = [person.parentA, person.parentB]
     .map((serial) => people.get(serial)?.name)
     .filter((name): name is string => !!name);
+  if (names.length === 0 && person.visa?.stamps[0]) return `Veio de ${person.visa.stamps[0]}.`;
   if (names.length === 0) return `Nasceu ${where}, sem mãe nem pai.`;
   if (names.length === 1) return `Brotou de ${names[0]} ${where}.`;
   return `Filha de ${names[0]} e ${names[1]}, nasceu ${where}.`;

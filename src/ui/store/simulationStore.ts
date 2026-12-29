@@ -12,6 +12,10 @@ import type {
   FindCard,
   GeneLine,
   LabView,
+  LeaveReply,
+  MailView,
+  PassportView,
+  WelcomeReply,
   MixReply,
   Mixture,
   Recipe,
@@ -231,6 +235,14 @@ export interface GardenActions {
   dropSample(id: number): void;
   readMixture(a: number, b: number | null, recipe: Recipe): Mixture | null;
   mix(a: number, b: number | null, recipe: Recipe): MixReply;
+  /** O correio. Com `id`, já com o cartão dela na mesa. */
+  openMail(open: boolean, id?: number): void;
+  nameGarden(text: string): void;
+  issuePassport(id: number): { code: string; view: PassportView } | null;
+  sendAway(id: number): { reply: LeaveReply; code: string };
+  readPassport(code: string): PassportView | null;
+  welcome(code: string): WelcomeReply;
+  keepHair(code: string): SampleReply;
 }
 
 const NOBODY: GardenActions = {
@@ -265,6 +277,13 @@ const NOBODY: GardenActions = {
   dropSample: () => {},
   readMixture: () => null,
   mix: () => 'gone',
+  openMail: () => {},
+  nameGarden: () => {},
+  issuePassport: () => null,
+  sendAway: () => ({ reply: 'gone', code: '' }),
+  readPassport: () => null,
+  welcome: () => 'broken',
+  keepHair: () => 'gone',
 };
 
 export const SILENT: SpeechCard = { open: false, answers: [], naming: null, verbs: [], nouns: [] };
@@ -294,6 +313,12 @@ export type ComebackCard =
 /** O laboratório, com o fio que já chega na bancada. */
 export interface LabCard extends LabView {
   focus: number | null;
+}
+
+/** O correio, com quem se quer mandar ou com o código de quem está batendo à porta. */
+export interface MailCard extends MailView {
+  focus: number | null;
+  arriving: string | null;
 }
 
 interface UiState {
@@ -360,6 +385,7 @@ interface UiState {
   thinking: { options: ScoredOption[]; tick: number } | null;
   /** O laboratório, quando aberto. */
   lab: LabCard | null;
+  mail: MailCard | null;
   /** O livro está aberto? Só então vale a pena copiar linhagens e pedras. */
   bookOpen: boolean;
   lineages: LineageRecord[];
@@ -433,6 +459,7 @@ interface UiState {
   setComeback: (comeback: ComebackCard | null) => void;
   setRival: (rival: TrasgoCard | null) => void;
   setLab: (lab: LabCard | null) => void;
+  setMail: (mail: MailCard | null) => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -469,6 +496,7 @@ export const useUiStore = create<UiState>((set) => ({
   debug: false,
   thinking: null,
   lab: null,
+  mail: null,
   bookOpen: false,
   lineages: [],
   graves: [],
@@ -543,6 +571,7 @@ export const useUiStore = create<UiState>((set) => ({
   setComeback: (comeback) => set({ comeback }),
   setRival: (rival) => set({ rival }),
   setLab: (lab) => set({ lab }),
+  setMail: (mail) => set({ mail }),
   nextMoment: () => set((state) => ({ moments: state.moments.slice(1) })),
   setSpeech: (speech) => set((state) => ({ speech: { ...state.speech, ...speech } })),
 }));

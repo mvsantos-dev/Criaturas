@@ -283,6 +283,9 @@ export const CATALOG: readonly FindEntry[] = [
     'O mesmo corpo, outra pessoa. Vive menos.',
     'um fio, e mais nada',
   ),
+  act('visit', 'vir de longe', 'Fala diferente, e olha tudo.', 'alguém de outro jardim (K)'),
+  act('leave', 'ir conhecer o mundo', 'O lugar dela fica guardado.', 'uma viagem (K)'),
+  act('return', 'voltar para casa', 'E todo mundo lembra.', 'alguém que tinha ido'),
   act('caged', 'ficar presa', 'E esperar que alguém abra.', 'um cerco de pedras'),
 ];
 

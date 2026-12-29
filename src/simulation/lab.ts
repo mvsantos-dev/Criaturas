@@ -24,13 +24,12 @@ import {
   Mind,
   spawnCreature,
 } from '@creatures';
-import { TerrainResource, isWaterAt } from '@world';
 import { GENE_TEXT } from './biography';
 import { chronicle } from './chronicle';
 import { discover } from './discoveries';
+import { dryNear } from './ground';
 import { Machine } from './machines';
 import { moment } from './moments';
-import { misty } from './regions';
 import { RegistryResource, personOf } from './registry';
 import { isFull } from './room';
 import { isBuddingPhase } from './species';
@@ -258,29 +257,7 @@ function cradle(world: World, x: number, y: number): { x: number; y: number } | 
       nursed = true;
     });
   }
-  const terrain = world.getResource(TerrainResource);
-  const free = (px: number, py: number): boolean => {
-    if (px < 20 || py < 20 || px > world.config.width - 20 || py > world.config.height - 20) {
-      return false;
-    }
-    if (isWaterAt(terrain, px, py) || misty(world, px, py)) return false;
-    let clear = true;
-    world.store(Egg).forEach((_egg, id) => {
-      const at = world.store(Transform).get(id);
-      if (at && Math.hypot(at.x - px, at.y - py) < 16) clear = false;
-    });
-    return clear;
-  };
-  for (let ring = 0; ring < 60; ring++) {
-    const turns = ring === 0 ? 1 : 6 + ring;
-    for (let i = 0; i < turns; i++) {
-      const turn = (i / turns) * Math.PI * 2;
-      const px = from.x + Math.cos(turn) * ring * 14;
-      const py = from.y + Math.sin(turn) * ring * 14;
-      if (free(px, py)) return { x: px, y: py };
-    }
-  }
-  return null;
+  return dryNear(world, from.x, from.y);
 }
 
 // --- PARA LER ---------------------------------------------------------------------------

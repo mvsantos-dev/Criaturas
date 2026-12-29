@@ -82,9 +82,11 @@ import {
   beastSystem,
   BurrowResource,
   LabResource,
+  MailResource,
   Trasgo,
   createBurrow,
   createLab,
+  createMail,
   letGoOfTrasgos,
   trasgoSystem,
   Ties,
@@ -186,6 +188,7 @@ export function createGarden(seed: number): Garden {
   world.setResource(PouchResource, createPouch());
   world.setResource(BurrowResource, createBurrow());
   world.setResource(LabResource, createLab(seed));
+  world.setResource(MailResource, createMail());
   world.setResource(LineagesResource, createLineages());
   world.setResource(WatchedResource, createWatched());
   world.setResource(SpeciesResource, {

@@ -306,6 +306,30 @@ export {
 export type { HerbView, PickReply } from './herbs';
 export { giveRemedy, herbSystem } from './systems/herbSystem';
 export type { GiveReply } from './systems/herbSystem';
+export { HOME_MOST, findCode, openPassport, writePassport } from './passport';
+export type { Passport } from './passport';
+export {
+  MailResource,
+  createMail,
+  gardenName,
+  issuePassport,
+  keepHair,
+  nameGarden,
+  passportOf,
+  readMail,
+  readPassport,
+  sendAway,
+  welcome,
+} from './mail';
+export type {
+  LeaveReply,
+  LetterView,
+  Mail,
+  MailView,
+  PassportView,
+  Standing,
+  WelcomeReply,
+} from './mail';
 export {
   LabResource,
   MOST_CHOICES,

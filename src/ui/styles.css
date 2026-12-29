@@ -4293,3 +4293,182 @@ button.finds__by:hover {
     grid-row: 1 / 4;
   }
 }
+
+/* --- O CORREIO --------------------------------------------------------------- */
+.maildoor {
+  position: fixed;
+  left: calc(14px + (var(--mark) + 12px) * 4);
+  bottom: 14px;
+  z-index: 15;
+  width: var(--mark);
+  height: var(--mark);
+}
+
+.mail {
+  height: min(720px, 100%);
+}
+
+.mail__lead {
+  max-width: 62ch;
+  margin: 0 0 14px;
+}
+
+.mail__garden {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-bottom: 16px;
+  color: var(--ink-soft);
+}
+
+.mail__garden input,
+.mail__link {
+  min-height: 38px;
+  padding: 0 10px;
+  border: none;
+  background: #fffaf0;
+  color: var(--ink);
+  font: inherit;
+  /* Abaixo de 16 o iPhone dá zoom na página ao focar. */
+  font-size: 16px;
+  box-shadow: inset 0 0 0 2px var(--edge-soft);
+}
+
+.mail__garden input {
+  flex: 1 1 200px;
+  max-width: 320px;
+}
+
+.mail__link {
+  width: min(420px, 100%);
+}
+
+.mail__desk {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+
+.mail__desk > p {
+  max-width: 56ch;
+  margin: 0;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.postcard {
+  display: block;
+  width: min(620px, 100%);
+  height: auto;
+}
+
+.mail__ways,
+.mail__sure > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.mail__ways .pixbtn {
+  min-height: 42px;
+}
+
+.mail__foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px;
+  width: min(620px, 100%);
+}
+
+.mail__go {
+  padding: 4px 2px;
+  border: none;
+  background: none;
+  color: #a03a2c;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.mail__sure {
+  display: grid;
+  gap: 12px;
+  width: min(620px, 100%);
+  padding: 14px 16px;
+  background: var(--paper-deep);
+}
+
+.mail__sure p {
+  margin: 0;
+}
+
+.mail__knock {
+  font-size: 17px;
+}
+
+.mail__box {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 14px;
+  min-height: 320px;
+  padding: 24px 16px;
+  text-align: center;
+  box-shadow: inset 0 0 0 2px var(--edge-soft);
+}
+
+.mail__box--over {
+  background: #e2f0cd;
+  box-shadow: inset 0 0 0 3px var(--leaf-deep);
+}
+
+.mail__box p {
+  margin: 0;
+  text-wrap: balance;
+}
+
+.mail__away {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mail__away li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  background: var(--paper-deep);
+}
+
+.mail__away .still {
+  width: 48px;
+  height: auto;
+}
+
+.mail__away span {
+  display: grid;
+  /* Com o retrato, enche a linha; os botões descem juntos se não couberem. */
+  flex: 1 1 calc(100% - 340px);
+  min-width: 140px;
+}
+
+.mail__away small {
+  color: var(--ink-soft);
+}
+
+@media (max-width: 560px) {
+  .mail__away span {
+    flex-basis: calc(100% - 70px);
+  }
+}
+
+.mail__long {
+  overflow-wrap: anywhere;
+}

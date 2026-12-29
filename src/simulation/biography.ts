@@ -134,6 +134,8 @@ export interface Life extends Kin {
   grandchildren: number;
   /** Quantas gerações da primeira de todas até ela. */
   steps: number;
+  /** Os jardins por onde passou. */
+  stamps: string[];
 }
 
 const ENDINGS: Record<string, string> = {
@@ -182,7 +184,11 @@ export function readLife(world: World, serial: number): Life | null {
     body: describeLook(person.look),
     born: person.born,
     died: person.died,
-    ending: person.died === null ? null : endingOf(person),
+    ending: person.away
+      ? 'Está em outro jardim. O lugar dela aqui continua guardado.'
+      : person.died === null
+        ? null
+        : endingOf(person),
     lived: person.died === null ? (world.tick - person.born) / 20 : person.lived,
     traits: person.traits ?? [],
     words: person.words ?? 0,
@@ -195,6 +201,7 @@ export function readLife(world: World, serial: number): Life | null {
     children: children.map(asKin),
     grandchildren,
     steps,
+    stamps: person.visa?.stamps ?? [],
   };
 }
 
