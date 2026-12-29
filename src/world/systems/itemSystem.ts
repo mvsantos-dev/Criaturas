@@ -70,7 +70,8 @@ export const itemSystem: System = {
           transform.x = clamp(transform.x + item.vx * dt, 3, config.width - 3);
           transform.y = clamp(transform.y + item.vy * dt, 3, config.height - 3);
         }
-        const decay = Math.max(0, 1 - FRICTION * dt);
+        // A bola tem o atrito dela: voando, quicando e boiando. Ver `ballSystem`.
+        const decay = item.kind === 'ball' ? 1 : Math.max(0, 1 - FRICTION * dt);
         item.vx *= decay;
         item.vy *= decay;
         if (Math.hypot(item.vx, item.vy) < REST_SPEED) {

@@ -22,6 +22,7 @@ import {
   radiusForBiomass,
 } from '@world';
 import { isBaby } from '../age';
+import { carryOn, reachBall } from '../ballPlay';
 import { CreatureIndexResource } from '../creatureIndex';
 
 const EAT_RATE = 3.2;
@@ -65,8 +66,6 @@ const WATCH_SATED = 0.2;
  * intenção é observar: ninguém persegue uma borboleta até encostar nela.
  */
 const WATCH_REACH = 36;
-/** Faixa junto à borda do mundo onde o empurrão passa a apontar para dentro. */
-const EDGE = 60;
 
 const eaten: number[] = [];
 
@@ -124,6 +123,9 @@ export const actionSystem: System = {
       const emotions = emotionsStore.get(entity);
       const attributes = attributesStore.get(entity);
       if (!mind || !transform || !memory || !needs || !emotions || !attributes) return;
+
+      // No meio de um chute o corpo é do chute: a bola sai quando a perna chega nela.
+      if (carryOn(world, entity, dt)) return;
 
       switch (mind.intent) {
         case 'seekFood': {
@@ -247,94 +249,9 @@ export const actionSystem: System = {
           // O mesmo "brincar" serve para os dois casos, e o alvo decide qual:
           // uma criatura brinca com outra criatura ou com a bola. Um segundo
           // caso separado no `switch` seria a mesma intenção com dois nomes.
-          //
-          // O empurrão sai na direção em que ela chegou, não num rumo sorteado:
-          // é o corpo dela que joga. E a bola empurrada rola, quica e vai parar
-          // longe — é isso que faz a brincadeira continuar sozinha.
-          if (world.hasComponent(Ball)) {
-            const ball = world.store(Ball).get(targetId);
-            const ballItem = items.get(targetId);
-            const ballSpot = transforms.get(targetId);
-            if (ball && ballItem && ballSpot && !ballItem.held) {
-              const reach = Math.hypot(ballSpot.x - transform.x, ballSpot.y - transform.y);
-              if (reach > attributes.size + 12) break;
-              const away = reach > 0.001 ? 1 / reach : 0;
-              const force = 90 + attributes.strength * 60;
-              let pushX = (ballSpot.x - transform.x) * away;
-              let pushY = (ballSpot.y - transform.y) * away;
-
-              // A BOLA NÃO VAI CONTRA A PAREDE DO MUNDO.
-              //
-              // Este era o buraco: com a bola encostada na beirada do jardim, o
-              // empurrão saía sempre para fora — a bola não andava, a criatura
-              // ia atrás, empurrava de novo, e ficava ali até cair de cansaço.
-              // Medido: dois minutos no canto, sete pixels percorridos. Não era
-              // uma brincadeira, era um bicho empurrando uma parede.
-              //
-              // Quem está com a bola encurralada dá a volta e joga para dentro,
-              // que é o que qualquer um faria. O empurrão que iria para fora é
-              // espelhado — a criatura passou para o outro lado dela.
-              const { width, height } = world.config;
-              if ((ballSpot.x < EDGE && pushX < 0) || (ballSpot.x > width - EDGE && pushX > 0)) {
-                pushX = -pushX;
-              }
-              if ((ballSpot.y < EDGE && pushY < 0) || (ballSpot.y > height - EDGE && pushY > 0)) {
-                pushY = -pushY;
-              }
-              ballItem.vx += pushX * force;
-              ballItem.vy += pushY * force;
-              // O empurrão também LEVANTA a bola. Não é um chute calculado: é
-              // um bicho batendo com o corpo numa coisa redonda, e coisa
-              // redonda que apanha sobe. Quem é mais forte manda mais longe e
-              // mais alto — dá para ver a diferença entre um filhote e um
-              // adulto sem nenhum número na tela.
-              ball.vz = Math.max(ball.vz, 130 + attributes.strength * 70);
-              mind.actionCooldown = 0.9;
-
-              // Brincar é bom, e fica na lembrança: é daqui que sai a criatura
-              // que vem correndo quando você larga a bola.
-              //
-              // E SACIA. Cada empurrão gasta um pedaço da vontade de brincar —
-              // umas dez trocas de bola e ela está satisfeita, sai da bola e
-              // vai fazer outra coisa. Sem isto a bola era a única coisa do
-              // jardim de que ninguém se cansava: a criatura ficava num canto
-              // empurrando até a energia acabar, esquecida do mundo.
-              emotions.happiness = clamp01(emotions.happiness + 0.06);
-              emotions.loneliness = clamp01(emotions.loneliness - 0.05);
-              needs.energy = clamp01(needs.energy - 0.01);
-              needs.play = clamp01(needs.play - PLAY_SATED);
-              memory.record(subjects.player(), 0.12, 0.05);
-              // E A COISA EM SI FICA NA LEMBRANÇA — não só o jogador, a BOLA.
-              //
-              // Este era um buraco de fundo. O comentário de `subjects.thing`
-              // diz, desde sempre, que é por ali que nasce o gosto: "não existe
-              // 'criatura que gosta de flores' escrito em lugar nenhum do
-              // genoma; existe uma criatura que topou com uma flor num dia bom".
-              // Só que nada no jardim escrevia esse traço sozinho — ele só
-              // aparecia pela mão do jogador ou pela rotina do tesouro. Medido:
-              // num jardim de cinquenta bichos rodando setenta minutos, ZERO
-              // criaturas tinham opinião sobre qualquer coisa do mundo.
-              //
-              // E a nota sai do HUMOR do momento, não da bola: duas criaturas
-              // que empurraram a mesma bola em dias diferentes ficam com
-              // opiniões diferentes sobre ela. É isso que faz o gosto ser
-              // arbitrário, e é de coisa arbitrária que se faz tradição — numa
-              // fruta venenosa todo mundo acaba concordando, porque veneno é
-              // veneno; numa bola, não há verdade a descobrir.
-              memory.record(subjects.thing(ballItem.variant), 0.2 + emotions.happiness * 0.6, 0.08);
-              if (world.rng.chance(0.06)) {
-                memory.addEpisode({
-                  text: 'Brinquei com a bola',
-                  valence: 0.7,
-                  intensity: 0.45,
-                  emotion: 'alegria',
-                  tick: world.tick,
-                  x: transform.x,
-                  y: transform.y,
-                });
-              }
-              break;
-            }
+          if (world.hasComponent(Ball) && world.store(Ball).has(targetId)) {
+            reachBall(world, entity, targetId);
+            break;
           }
 
           const targetTransform = transforms.get(targetId);

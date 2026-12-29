@@ -33,6 +33,8 @@ export interface CreatureRenderRow {
   carrying: number;
   egg: number;
   ball: number;
+  /** Ver `face` no buffer. */
+  face?: -1 | 0 | 1;
   intent: number;
   carried: number;
   lift: number;
@@ -88,6 +90,8 @@ export class CreatureRenderBuffer {
    * se a bola existe é a simulação; é ela que responde aqui.
    */
   readonly ball: Uint8Array;
+  /** Para que lado da TELA ela encara, mesmo parada: -1, 1, ou 0 se tanto faz. */
+  readonly face: Int8Array;
   /** O que ela está tentando fazer (índice em INTENT, de @core). */
   readonly intent: Uint8Array;
   /** 1 enquanto ela está no colo do jogador — no ar, e não no chão. */
@@ -149,6 +153,7 @@ export class CreatureRenderBuffer {
     this.carrying = new Uint8Array(capacity);
     this.egg = new Float32Array(capacity);
     this.ball = new Uint8Array(capacity);
+    this.face = new Int8Array(capacity);
     this.intent = new Uint8Array(capacity);
     this.carried = new Uint8Array(capacity);
     this.lift = new Float32Array(capacity);
@@ -198,6 +203,7 @@ export class CreatureRenderBuffer {
     this.carrying[i] = row.carrying;
     this.egg[i] = row.egg;
     this.ball[i] = row.ball;
+    this.face[i] = row.face ?? 0;
     this.intent[i] = row.intent;
     this.carried[i] = row.carried;
     this.lift[i] = row.lift;

@@ -15,6 +15,7 @@ import {
   Needs,
   Bond,
 } from '@creatures';
+import { Touch } from './ballPlay';
 import { growthScale, isBaby, lifeStage } from './age';
 import { CreatureIndexResource } from './creatureIndex';
 import { Plan } from './systems/planSystem';
@@ -52,6 +53,26 @@ function playsWithBall(world: World, mind: { intent: string; targetEntity: numbe
   const item = world.store(Item).get(mind.targetEntity);
   if (!item || item.held || item.carriedBy >= 0) return 0;
   return world.store(Transform).get(mind.targetEntity) ? 1 : 0;
+}
+
+/**
+ * PARA ONDE ELA OLHA, PARADA.
+ *
+ * O desenho vira para o lado em que ela anda — e um chute é dado de pé parado. Sem isto,
+ * metade dos passes saía pelas costas dela.
+ */
+function facing(world: World, id: number, here: { x: number; y: number }): -1 | 0 | 1 {
+  const touch = world.hasComponent(Touch) ? world.store(Touch).get(id) : undefined;
+  let at: { x: number; y: number } | undefined;
+  if (touch) at = { x: touch.toX, y: touch.toY };
+  else {
+    const mind = world.store(Mind).get(id);
+    if (!mind || playsWithBall(world, mind) === 0) return 0;
+    at = world.store(Transform).get(mind.targetEntity);
+  }
+  if (!at) return 0;
+  const side = at.x - here.x - (at.y - here.y);
+  return Math.abs(side) < 3 ? 0 : side > 0 ? 1 : -1;
 }
 
 /**
@@ -175,6 +196,7 @@ export function writeCreatureBuffer(world: World, buffer: CreatureRenderBuffer):
       carrying: carrying.get(entity) ?? 0,
       egg: NOT_AN_EGG,
       ball: playsWithBall(world, mind),
+      face: facing(world, entity, transform),
       // HESITANDO, ELA AINDA NÃO ESTÁ FAZENDO NADA. A intenção já é a próxima,
       // e com ela o desenho saía na frente do corpo: parada no meio do mato, a
       // criatura aparecia BEBENDO porque tinha acabado de resolver ir ao lago.

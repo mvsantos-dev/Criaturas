@@ -103,6 +103,8 @@ import {
   guessWord,
   beastOf,
   stockOf,
+  rallyNear,
+  passedToYou,
   openedBy,
   tickle,
 } from '@simulation';
@@ -407,6 +409,7 @@ export function createApp(
    * Depressa demais (o jardim em 8×), a poeira continua e o som se cala: sessenta
    * passos por segundo não são passos, são chuva de pedra.
    */
+  let lastPass = world.tick;
   const hearNoises = (): void => {
     const noises = world.getResource(NoisesResource);
     if (noises.length === 0) return;
@@ -414,11 +417,22 @@ export function createApp(
     let flattened = false;
     for (const { kind, x, y, strength } of noises) {
       if (kind === 'thud') flattened = true;
+      // A troca de bola é contada em voz alta, a partir do terceiro toque.
+      if (kind === 'kick' || kind === 'header') {
+        const rally = rallyNear(world, x, y);
+        if (rally > 2)
+          activeRenderer?.say({ text: `${rally}`, tone: 'god', life: 0.9 }, x - 24, y - 24);
+      }
       if (activeRenderer) markNoise(activeRenderer, kind, x, y, strength);
       const heard = calm ? heardFrom(x, y) : null;
       if (heard) sounds.effect(kind, heard.volume * (0.35 + strength * 0.65), heard.pan);
     }
     noises.length = 0;
+    const thrown = passedToYou(world);
+    if (thrown && thrown.tick > lastPass) {
+      lastPass = thrown.tick;
+      note(thrown.id, 'jogou a bola para você');
+    }
     // A pedra deitou o capim onde caiu.
     if (flattened) activeRenderer?.syncProps(props);
   };

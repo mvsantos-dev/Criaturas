@@ -24,7 +24,7 @@ export {
   BOULDER_RADIUS,
 } from './items';
 export type { ItemKind } from './items';
-export { Ball, ballSystem, ballVariant, kickBall } from './ball';
+export { BY_HAND, Ball, ballCarry, ballLanding, ballSystem, ballVariant, kickBall } from './ball';
 export { Plunge } from './plunge';
 export { NoisesResource, makeNoise } from './noises';
 export type { Noise, NoiseKind } from './noises';

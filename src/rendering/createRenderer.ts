@@ -2690,6 +2690,7 @@ export function createRenderer(options: RendererOptions): Renderer {
         // o espelho dele. Parada, vale o último movimento — ou a mão do
         // jogador, se ela estiver curiosa, porque um bicho curioso encara.
         if (moving) slot.facing = heading.mirror ? -1 : 1;
+        else if (creatures.face[i] !== 0) slot.facing = creatures.face[i]!;
         else if (dx > 0.05) slot.facing = 1;
         else if (dx < -0.05) slot.facing = -1;
         else if (mood === MOOD.curious && handWorld.inside) {

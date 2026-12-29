@@ -21,6 +21,7 @@ import {
   AmbientResource,
   DayNightResource,
   Ball,
+  ballLanding,
   Item,
   Plant,
   SceneryResource,
@@ -303,6 +304,7 @@ export const decisionSystem: System = {
     // deve ser. Uma ferramenta de depuração que obriga todo mundo a instalá-la
     // deixou de ser opcional.
     const habitsStore = world.hasComponent(Habits) ? world.store(Habits) : null;
+    const balls = world.hasComponent(Ball) ? world.store(Ball) : null;
     const watched = world.hasResource(WatchedResource) ? world.getResource(WatchedResource) : null;
     const looks = world.hasResource(LineagesResource) ? world.store(Appearance) : null;
     const climate = world.hasResource(BiomeResource);
@@ -645,6 +647,14 @@ export const decisionSystem: System = {
         if (targetTransform) {
           mind.targetX = targetTransform.x;
           mind.targetY = targetTransform.y;
+          // Bola no ar: corre-se para onde ela VAI CAIR.
+          if (mind.intent === 'play' && balls?.has(mind.targetEntity)) {
+            const landing = ballLanding(world, mind.targetEntity);
+            if (landing) {
+              mind.targetX = landing.x;
+              mind.targetY = landing.y;
+            }
+          }
         } else {
           mind.commitment = 0;
         }
@@ -757,7 +767,7 @@ function nearestBall(
     const spot = transforms.get(entity);
     // Na mão do jogador ela não está disponível: ninguém disputa a bola com a
     // mão que a segura.
-    if (!item || !spot || item.held) return;
+    if (!item || !spot || item.held || ball.wet) return;
     const distance = Math.hypot(spot.x - x, spot.y - y);
     // Bola QUICANDO se vê de mais longe do que bola parada. É a diferença entre
     // um objeto largado no mato e um movimento no canto do olho — e é o que faz

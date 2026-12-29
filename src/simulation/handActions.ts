@@ -12,6 +12,7 @@ import {
   Needs,
 } from '@creatures';
 import { Item, MAX_STACK, SceneryResource, VARIANT, itemRadius, kickBall } from '@world';
+import { tossed } from './ballPlay';
 import { PlayerResource } from './player';
 
 /**
@@ -80,8 +81,12 @@ export function releaseItem(world: World, id: number, vx: number, vy: number): D
   item.held = false;
   // Pedra grande é pesada: cai onde foi largada, ninguém a arremessa.
   const heavy = item.kind === 'boulder';
-  item.vx = heavy ? 0 : vx;
-  item.vy = heavy ? 0 : vy;
+  // E a bola voa: o mesmo gesto que joga uma fruta a dez passos a jogaria para fora do
+  // jardim. O que a mão pede é a DISTÂNCIA, e no ar ela vem de menos velocidade.
+  const thrown = Math.hypot(vx, vy);
+  const eased = item.kind === 'ball' && thrown > 1 ? Math.min(0.42, 250 / thrown) : 1;
+  item.vx = heavy ? 0 : vx * eased;
+  item.vy = heavy ? 0 : vy * eased;
   item.hidden = false;
   item.stack = 0;
 
@@ -92,7 +97,10 @@ export function releaseItem(world: World, id: number, vx: number, vy: number): D
   // Bola arremessada VOA. A mão dá o rumo; a altura sai da força do gesto, e é
   // por isso que atirar a bola de longe é diferente de largá-la aos pés de
   // alguém: uma cruza o jardim quicando, a outra fica ali.
-  if (item.kind === 'ball') kickBall(world, id, Math.min(60 + speed * 0.45, 260));
+  if (item.kind === 'ball') {
+    kickBall(world, id, Math.min(60 + speed * 0.32, 215));
+    tossed(world, id);
+  }
   if (speed >= THROW_SPEED) {
     // Um objeto arremessado com força assusta quem estiver por perto.
     if (speed >= 220) scareNear(world, transform.x, transform.y, 60, 0.25);
