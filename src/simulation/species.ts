@@ -90,6 +90,15 @@ const BUD_REST = 60;
  * que conta é a maré, não a onda.
  */
 const BUD_DECAY = 0.5;
+/**
+ * E o quanto regride enquanto são POUCAS.
+ *
+ * Medido em oito jardins: em metade deles as duas primeiras criaturas passavam
+ * quinze minutos sem ter um filhote, porque com fome num terço do tempo e sede
+ * em outro a maré nunca enchia. Quem está sozinha no mundo tem pressa — e quem
+ * joga também: os primeiros minutos são quando se decide se vale a pena ficar.
+ */
+const PIONEER_DECAY = 0.08;
 
 /**
  * O que conta como "vida boa" — todas as condições ao mesmo tempo.
@@ -260,7 +269,8 @@ export const buddingSystem: System = {
         Math.abs(chillOf(world, self)) < TOO_HARSH;
 
       // A vida boa soma; a ruim devolve o caminho andado.
-      state.progress = Math.max(0, state.progress + (wellLived ? dt : -BUD_DECAY * dt));
+      const ebb = creatures.size + eggsLeft <= GARGALO ? PIONEER_DECAY : BUD_DECAY;
+      state.progress = Math.max(0, state.progress + (wellLived ? dt : -ebb * dt));
       if (state.progress >= BUD_TIME) ready.push(self);
     });
 

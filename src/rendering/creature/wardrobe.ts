@@ -1,7 +1,8 @@
-import { lookKey, type Look } from '@core';
+import { EGG_FRAMES, EGG_H, EGG_W, FACE, lookKey, type FaceId, type Look } from '@core';
 import { Rectangle, Texture } from 'pixi.js';
 import type { ClipCatalog } from '../anim/clipCatalog';
-import { EGG_FRAMES, EGG_H, EGG_W, paintEgg } from './eggPainter';
+import { CLIP_FACE } from './clipFaces';
+import { paintEgg } from './eggPainter';
 import { CELL_W, readPose, type Pose, type Raster } from './pose';
 import { CELL_OUT_H, CELL_OUT_W, PAD_TOP, PAD_X, paintStrip } from './stripPainter';
 
@@ -19,52 +20,6 @@ import { CELL_OUT_H, CELL_OUT_W, PAD_TOP, PAD_X, paintStrip } from './stripPaint
 export const DRESSED_ANCHOR_X = (10 + PAD_X) / CELL_OUT_W;
 export const DRESSED_ANCHOR_Y = (23 + PAD_TOP) / CELL_OUT_H;
 export const EGG_ANCHOR_Y = (EGG_H - 1) / EGG_H;
-
-/**
- * As cenas de cara fechada.
- *
- * Em todas as outras o rosto é amaciado (ver `soften` em pose.ts). Aqui não: um
- * bicho com medo ou com raiva tem de parecer com medo ou com raiva.
- */
-const STERN: ReadonlySet<string> = new Set([
-  'ansioso',
-  'assustar',
-  'bravo',
-  'brigar',
-  'cair',
-  'cairMao',
-  'chorando',
-  'chorarT',
-  'congelar',
-  'defenderAmigo',
-  'defenderFilhote',
-  'desculpas',
-  'discutir',
-  'doente',
-  'empurrarOutro',
-  'encolher',
-  'esconderRosto',
-  'estressado',
-  'filhoteCai',
-  'filhoteChora',
-  'filhoteFoge',
-  'fugir',
-  'gritar',
-  'irritado',
-  'medo',
-  'morrendo',
-  'negarCarinho',
-  'negarColo',
-  'negarComida',
-  'panico',
-  'recusarComida',
-  'rejeitar',
-  'repreender',
-  'sacudir',
-  'tapa',
-  'tremer',
-  'triste',
-]);
 
 interface Outfit {
   frames: Texture[];
@@ -128,22 +83,34 @@ export class Wardrobe {
     }
   }
 
-  /** Os quadros de uma animação, no corpo desta criatura. */
-  dress(look: Look, stage: number, clipKey: string): readonly Texture[] | null {
+  /** Os quadros de uma animação, no corpo desta criatura e com o humor dela. */
+  dress(
+    look: Look,
+    stage: number,
+    clipKey: string,
+    mood: FaceId = FACE.calm,
+  ): readonly Texture[] | null {
     const clip = this.catalog.get(clipKey);
     if (!clip) return null;
-    const key = `${this.keyOf(look)}|${stage}|${clipKey}`;
+    let poses = this.poses.get(clipKey);
+    if (!poses) {
+      poses = Array.from({ length: clip.frameCount }, (_unused, i) => readPose(clip.strip, i));
+      this.poses.set(clipKey, poses);
+    }
+    // O humor só entra na conta onde ele aparece: cena de emoção tem cara
+    // própria, e pintar a mesma tira treze vezes seria encher a memória à toa.
+    const scene = CLIP_FACE[clipKey];
+    const worn = scene === undefined && poses.some((pose) => pose?.calmEyes) ? mood : FACE.calm;
+    const key = `${this.keyOf(look)}|${stage}|${clipKey}|${worn}`;
     let outfit = this.outfits.get(key);
     if (!outfit) {
-      let poses = this.poses.get(clipKey);
-      if (!poses) {
-        const stern = STERN.has(clipKey);
-        poses = Array.from({ length: clip.frameCount }, (_unused, i) =>
-          readPose(clip.strip, i, stern),
-        );
-        this.poses.set(clipKey, poses);
-      }
-      const image = paintStrip(clip.strip, poses, look, stage, clip.cut ?? CELL_W);
+      const image = paintStrip(clip.strip, poses, {
+        look,
+        stage,
+        ...(scene === undefined ? {} : { scene }),
+        mood: worn,
+        cut: clip.cut ?? CELL_W,
+      });
       outfit = { frames: toFrames(image, clip.frameCount, CELL_OUT_W), used: this.now };
       this.outfits.set(key, outfit);
     }

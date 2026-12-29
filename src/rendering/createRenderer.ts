@@ -4,6 +4,7 @@ import {
   BIOME,
   BUSH,
   EGG_CRACK_AT,
+  eggFrameAt,
   INTENT_NAMES,
   MOOD,
   ROCK,
@@ -24,7 +25,7 @@ import type { CreatureRenderBuffer, RenderBuffer, TileGrid } from '@engine';
 import { FACING, headingOf, type Heading } from './textures/tintimSheet';
 import { AnimationController } from './anim/AnimationController';
 import { loadClipCatalog, type ClipCatalog } from './anim/clipCatalog';
-import { eggFrameAt } from './creature/eggPainter';
+import { faceOfMood } from './creature/clipFaces';
 import { DRESSED_ANCHOR_X, DRESSED_ANCHOR_Y, EGG_ANCHOR_Y, Wardrobe } from './creature/wardrobe';
 import { PRIORITY, PROP_IN_THE_WORLD, type CreatureSignals } from './anim/states';
 import { loadTerrainArt } from './textures/terrainSheet';
@@ -33,6 +34,7 @@ import { GROUND_PIXEL, paintGround } from './ground/paintGround';
 import { paintCloud, paintSkyBands } from './ground/paintSky';
 import { FLORA_PIXEL, paintBushes, paintRocks, paintTrees } from './flora/paintFlora';
 import { paintAir, paintDetails } from './flora/paintDetails';
+import { paintGrave } from './flora/paintGrave';
 import { footOf, rasterTexture } from './pixel/rasterTexture';
 import type { Raster } from './creature/pose';
 import { loadBallTextures, loadIconTextures } from './textures/toolIcons';
@@ -94,11 +96,21 @@ export interface Renderer {
     biomeAt?: (x: number, y: number) => number,
   ): void;
   /** O jardim visto de cima, em miniatura — para o mapa da interface. */
-  miniature(width: number): HTMLCanvasElement | null;
+  miniature(width: number): Miniature | null;
   /** Empurra a câmera enquanto valer (−1..1 em cada eixo da TELA). */
   steer(x: number, y: number): void;
   /** O pedaço de mundo que está na tela, em coordenadas projetadas. */
   viewport(): { isoX: number; isoY: number; width: number; height: number };
+  /** O ponto do mundo no meio da tela. */
+  center(): [number, number];
+  /** Quão perto a câmera está: 0 é o jardim inteiro na tela, 1 é cara a cara. */
+  closeness(): number;
+  /** Onde um ponto do mundo cai na tela: −1..1 da esquerda à direita, de cima a baixo. */
+  onScreen(worldX: number, worldY: number): { x: number; y: number };
+  /** Avisa quando é o JOGADOR que move a câmera — quem segue alguém solta. */
+  onCameraMoved(callback: () => void): void;
+  /** As pedras de quem já se foi. */
+  setGraves(graves: ReadonlyArray<{ x: number; y: number; color: number; flowers: number }>): void;
   setScenery(pieces: readonly ScenerySpot[]): void;
   /** Detalhes do jardim: grama, flores, pedrinhas, troncos, juncos... */
   setProps(props: readonly PropView[]): void;
@@ -159,6 +171,15 @@ export interface Renderer {
   onSelectedScreen(callback: (x: number, y: number, visible: boolean) => void): void;
   frame(input: FrameInput): void;
   destroy(): void;
+}
+
+/** A ilha desenhada uma vez, e a conta que põe o mundo em cima dela. */
+export interface Miniature {
+  image: HTMLCanvasElement;
+  toMap(worldX: number, worldY: number): [number, number];
+  toWorld(mapX: number, mapY: number): [number, number];
+  /** Pixels da miniatura por unidade projetada. */
+  scale: number;
 }
 
 export interface ScenerySpot {
@@ -485,6 +506,8 @@ export function createRenderer(options: RendererOptions): Renderer {
   let biomeOf: (x: number, y: number) => number = () => BIOME.meadow;
   let groundOrigin = { x: 0, y: 0 };
   const steering = { x: 0, y: 0 };
+  let cameraMoved: (() => void) | null = null;
+  const graveSprites: Sprite[] = [];
   let airTextures: Texture[][] = [];
   const clouds: Cloud[] = [];
   const lamps: Array<{ sprite: Sprite; phase: number }> = [];
@@ -1214,6 +1237,7 @@ export function createRenderer(options: RendererOptions): Renderer {
 
     canvas.addEventListener('pointermove', (event) => {
       if (panning) {
+        cameraMoved?.();
         camera.isoX = panCamX - (event.clientX - panStartX) / camera.zoom;
         camera.isoY = panCamY - (event.clientY - panStartY) / camera.zoom;
         return;
@@ -1230,6 +1254,8 @@ export function createRenderer(options: RendererOptions): Renderer {
 
           // Arrastar com dois dedos move a câmera...
           if (app) {
+            // Dois dedos tremem: só conta como passeio depois de andar de fato.
+            if (Math.hypot(midX - pinchMidX, midY - pinchMidY) > 3) cameraMoved?.();
             camera.isoX -= (midX - pinchMidX) / camera.zoom;
             camera.isoY -= (midY - pinchMidY) / camera.zoom;
           }
@@ -1602,7 +1628,7 @@ export function createRenderer(options: RendererOptions): Renderer {
       groundOrigin = { x: art.originX, y: art.originY };
     },
 
-    miniature(width: number): HTMLCanvasElement | null {
+    miniature(width: number): Miniature | null {
       if (!groundCanvas) return null;
       const small = document.createElement('canvas');
       small.width = width;
@@ -1612,15 +1638,63 @@ export function createRenderer(options: RendererOptions): Renderer {
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(groundCanvas, 0, 0, small.width, small.height);
-      small.dataset.originX = String(groundOrigin.x);
-      small.dataset.originY = String(groundOrigin.y);
-      small.dataset.span = String(groundCanvas.width * GROUND_PIXEL);
-      return small;
+      const scale = width / (groundCanvas.width * GROUND_PIXEL);
+      const { x: left, y: top } = groundOrigin;
+      return {
+        image: small,
+        scale,
+        toMap: (x, y) => [(isoX(x, y) - left) * scale, (isoY(x, y) - top) * scale],
+        toWorld: (mapX, mapY) => {
+          const spot = unIso(mapX / scale + left, mapY / scale + top);
+          return [clamp(spot.x, 0, options.worldWidth), clamp(spot.y, 0, options.worldHeight)];
+        },
+      };
+    },
+
+    center(): [number, number] {
+      const spot = unIso(camera.isoX, camera.isoY);
+      return [spot.x, spot.y];
+    },
+
+    closeness(): number {
+      if (!cameraReady) return 0.5;
+      return clamp((camera.zoom / fitZoom - 1) / (CLOSEST_ZOOM - 1), 0, 1);
+    },
+
+    onScreen(worldX: number, worldY: number) {
+      const halfW = Math.max(1, (app?.screen.width ?? 1) / 2);
+      const halfH = Math.max(1, (app?.screen.height ?? 1) / 2);
+      return {
+        x: ((isoX(worldX, worldY) - camera.isoX) * camera.zoom) / halfW,
+        y: ((isoY(worldX, worldY) - camera.isoY) * camera.zoom) / halfH,
+      };
+    },
+
+    onCameraMoved(callback: () => void): void {
+      cameraMoved = callback;
+    },
+
+    setGraves(graves): void {
+      if (!creatureLayer) return;
+      for (const sprite of graveSprites) {
+        sprite.destroy({ texture: true, textureSource: true });
+      }
+      graveSprites.length = 0;
+      for (const grave of graves) {
+        const sprite = new Sprite(rasterTexture(paintGrave(grave.color, grave.flowers)));
+        sprite.scale.set(FLORA_PIXEL);
+        sprite.anchor.set(0.5, 0.88);
+        sprite.position.set(isoX(grave.x, grave.y), isoY(grave.x, grave.y));
+        sprite.zIndex = isoDepth(grave.x, grave.y);
+        creatureLayer.addChild(sprite);
+        graveSprites.push(sprite);
+      }
     },
 
     steer(x: number, y: number): void {
       steering.x = x;
       steering.y = y;
+      if (x !== 0 || y !== 0) cameraMoved?.();
     },
 
     viewport() {
@@ -1926,14 +2000,13 @@ export function createRenderer(options: RendererOptions): Renderer {
       // vira bolha nova.
       const spotX = isoX(worldX, worldY);
       const spotY = isoY(worldX, worldY) - 16;
+      // E DUAS PALAVRAS NÃO SE ATROPELAM. Numa roda de amigas todas falam ao
+      // mesmo tempo, e sete palavras umas por cima das outras não são conversa,
+      // são borrão. Quem chegou primeiro é lida até o fim.
       for (const alive of bubbles) {
-        if (alive.text.text !== text) continue;
-        if (
-          Math.abs(alive.text.position.x - spotX) < 40 &&
-          Math.abs(alive.text.position.y - spotY) < 60
-        ) {
-          return;
-        }
+        const awayX = Math.abs(alive.text.position.x - spotX);
+        const awayY = Math.abs(alive.text.position.y - spotY);
+        if (alive.text.text === text ? awayX < 40 && awayY < 60 : awayX < 46 && awayY < 16) return;
       }
       const bubble = new Text({
         text,
@@ -2282,13 +2355,16 @@ export function createRenderer(options: RendererOptions): Renderer {
 
         // O QUE DESENHAR: o que o controlador disser, e nada além disso.
         const view = slot.anim.view();
-        const texture = view ? wardrobe.dress(look, stage, view.key)?.[view.frame] : undefined;
+        const face = faceOfMood(mood);
+        const texture = view
+          ? wardrobe.dress(look, stage, view.key, face)?.[view.frame]
+          : undefined;
         if (texture && slot.sprite.texture !== texture) slot.sprite.texture = texture;
 
         // A TRAVESSIA, desenhada: a animação que sai continua na tela por um
         // instante, sumindo por baixo da que entra. É o que tira o "corte
         // seco" da troca de estado — sem isto, parar de correr é um estalo.
-        const leaving = view?.fadingKey ? wardrobe.dress(look, stage, view.fadingKey) : null;
+        const leaving = view?.fadingKey ? wardrobe.dress(look, stage, view.fadingKey, face) : null;
         if (leaving && view) {
           const old = leaving[Math.min(view.fadingFrame, leaving.length - 1)];
           if (old && slot.fading.texture !== old) slot.fading.texture = old;
@@ -2955,6 +3031,7 @@ export function createRenderer(options: RendererOptions): Renderer {
       ambientSprites.length = 0;
       rainDrops.length = 0;
       tallProps.length = 0;
+      graveSprites.length = 0;
       treeSprites.length = 0;
       reflections.length = 0;
       ripples.length = 0;

@@ -117,3 +117,5 @@ export {
   nameLineage,
 } from './lineages';
 export type { Lineages, LineageRecord } from './lineages';
+export { innerVoice } from './innerVoice';
+export type { InnerVoice } from './innerVoice';

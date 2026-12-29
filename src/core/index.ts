@@ -20,9 +20,11 @@ export {
 export { TINTIM } from './tintim';
 export * from './color';
 export * from './look';
+export * from './faces';
+export * from './figure';
 export * from './flora';
 export * from './noise';
-export { EGG_CRACK_AT } from './egg';
+export * from './egg';
 export { TOOL, TOOL_COUNT, TOOL_NAMES, TOOL_HINTS, ICON, ICON_COUNT } from './tools';
 export type { ToolId } from './tools';
 export { Lexicon, WORD, WORD_TEXT, WORD_COUNT, KNOWN } from './language';

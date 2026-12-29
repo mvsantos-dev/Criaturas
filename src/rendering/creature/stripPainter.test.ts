@@ -1,11 +1,29 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { ANCESTRAL_LOOK, COAT, CREST, EARS, TAIL, type Look } from '@core';
+import {
+  EGG_FRAMES,
+  EGG_H,
+  EGG_W,
+  eggFrameAt,
+  FACE,
+  FACES,
+  HEAD_H,
+  HEAD_W,
+  type FaceId,
+  ANCESTRAL_LOOK,
+  COAT,
+  CREST,
+  EARS,
+  PART,
+  TAIL,
+  type Look,
+} from '@core';
 import { readRaster } from '../anim/inkWidth';
-import { CELL_GAP, CELL_W, PART, readPose, type Raster } from './pose';
-import { CELL_OUT_H, CELL_OUT_W, STAGE, paintStrip } from './stripPainter';
-import { EGG_FRAMES, EGG_H, EGG_W, eggFrameAt, paintEgg } from './eggPainter';
+import { CLIP_FACE } from './clipFaces';
+import { CELL_GAP, CELL_H, CELL_W, readPose, type Raster } from './pose';
+import { CELL_OUT_H, CELL_OUT_W, PAD_TOP, PAD_X, STAGE, paintStrip } from './stripPainter';
+import { paintEgg } from './eggPainter';
 
 /**
  * O CORPO PINTADO SOBRE A ANIMAÇÃO.
@@ -30,7 +48,7 @@ const framesOf = (strip: Raster): number =>
 const paint = (key: string, look: Look, stage: number = STAGE.adult): Raster => {
   const strip = strips.get(key)!;
   const poses = Array.from({ length: framesOf(strip) }, (_u, i) => readPose(strip, i));
-  return paintStrip(strip, poses, look, stage);
+  return paintStrip(strip, poses, { look, stage });
 };
 const inked = (image: Raster): number => {
   let n = 0;
@@ -69,6 +87,93 @@ describe('a pose é lida em todos os quadros', () => {
       }
       expect(pale, `${key}: sobrou boneco`).toBeLessThan(8);
     }
+  });
+});
+
+describe('a cara é a de sempre', () => {
+  it('o primeiro de todos sai idêntico à folha original, pixel por pixel', () => {
+    // O estilo do jogo é este bichinho: cor chapada, sem contorno, olho de três
+    // por três. Já se tentou "melhorar" isso com volume e sombreado, e o autor
+    // do jogo pediu de volta. Este teste é o pedido dele, por escrito.
+    for (const key of ['idle', 'caminhar', 'correr', 'olharLados', 'virarDir']) {
+      const strip = strips.get(key)!;
+      const image = paint(key, ANCESTRAL_LOOK);
+      let different = 0;
+      for (let f = 0; f < framesOf(strip); f++) {
+        for (let y = 0; y < CELL_H; y++) {
+          for (let x = 0; x < CELL_W; x++) {
+            const from = (y * strip.width + f * (CELL_W + CELL_GAP) + x) * 4;
+            const to = ((y + PAD_TOP) * image.width + f * CELL_OUT_W + x + PAD_X) * 4;
+            const alpha = strip.data[from + 3]!;
+            // A sombra é do jardim, não do bicho.
+            if (alpha > 0 && alpha < 128) continue;
+            if (alpha !== image.data[to + 3]) different += 1;
+            else if (alpha > 0) {
+              for (let c = 0; c < 3; c++) {
+                if (strip.data[from + c] !== image.data[to + c]) {
+                  different += 1;
+                  break;
+                }
+              }
+            }
+          }
+        }
+      }
+      expect(different, `${key}: pixels diferentes da folha`).toBe(0);
+    }
+  });
+
+  it('cada emoção tem um rosto que não é o de outra', () => {
+    const drawn = new Map<string, string>();
+    for (const [name, id] of Object.entries(FACE)) {
+      const face = FACES[id].frames[0]!.join('/');
+      expect(drawn.get(face), `${name} tem a cara de outra emoção`).toBeUndefined();
+      drawn.set(face, name);
+      for (const frame of FACES[id].frames) {
+        expect(frame, name).toHaveLength(HEAD_H);
+        for (const row of frame) expect(row, name).toHaveLength(HEAD_W);
+      }
+    }
+  });
+
+  it('triste e bravo não se confundem: a sobrancelha cai para lados opostos', () => {
+    const brow = (id: FaceId): [number, number] => {
+      const [top] = FACES[id].frames[0]!;
+      return [top.indexOf('K'), top.lastIndexOf('K')];
+    };
+    const [sadLeft, sadRight] = brow(FACE.sad);
+    const [angryLeft, angryRight] = brow(FACE.angry);
+    // Na tristeza, a ponta alta está no meio da testa; na raiva, nas beiradas.
+    expect(sadLeft).toBeGreaterThan(angryLeft);
+    expect(sadRight).toBeLessThan(angryRight);
+  });
+
+  it('o humor muda o rosto de quem só está andando, e não a boca de quem mastiga', () => {
+    const wear = (key: string, mood: FaceId) => {
+      const strip = strips.get(key)!;
+      const poses = Array.from({ length: framesOf(strip) }, (_u, i) => readPose(strip, i)!);
+      return { poses, image: paintStrip(strip, poses, { look: ANCESTRAL_LOOK, mood }) };
+    };
+    const walking = (mood: FaceId): string => wear('caminhar', mood).image.data.join();
+    expect(walking(FACE.sad) === walking(FACE.calm)).toBe(false);
+    expect(walking(FACE.sad) === walking(FACE.angry)).toBe(false);
+
+    const calm = wear('comer', FACE.calm);
+    const sad = wear('comer', FACE.sad);
+    calm.poses.forEach((pose, f) => {
+      if (pose.calmMouth) return;
+      for (let v = 5; v < HEAD_H; v++) {
+        const y = pose.headY + v + PAD_TOP;
+        const x = f * CELL_OUT_W + pose.headX + PAD_X;
+        const row = ({ data, width }: Raster): string =>
+          data.slice((y * width + x) * 4, (y * width + x + HEAD_W) * 4).join();
+        expect(row(sad.image), `boca do quadro ${f}`).toBe(row(calm.image));
+      }
+    });
+  });
+
+  it('toda cena de emoção citada na tabela existe na folha', () => {
+    for (const key of Object.keys(CLIP_FACE)) expect(strips.has(key), key).toBe(true);
   });
 });
 

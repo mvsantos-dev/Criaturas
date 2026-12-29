@@ -1,7 +1,8 @@
-import { INTENT_NAMES, WORD_TEXT, subjects, type Episode } from '@core';
+import { INTENT_NAMES, WORD_TEXT, subjects, type Episode, type Look } from '@core';
 import { Plan } from './systems/planSystem';
 import { ROUTINE, ROUTINE_NAMES } from './routines';
-import type { World } from '@engine';
+import { Transform, type World } from '@engine';
+import { biomeIn } from '@world';
 import { describePersonality, type PersonalityTraits } from '@genetics';
 import {
   Habits,
@@ -24,7 +25,11 @@ import {
   type Mood,
   type Sex,
 } from '@creatures';
-import { isBaby, isElder } from './age';
+import { isBaby, isElder, lifeStage } from './age';
+import { chillOf } from './climate';
+import { innerVoice, type InnerVoice } from './innerVoice';
+import { lineageOf } from './lineages';
+import { describeLook, originOf, personOf, readFamily, type Family } from './registry';
 import { Goal, goalText } from './systems/goalSystem';
 
 /** Retrato de leitura de uma criatura para a UI (dados planos, sem o ECS). */
@@ -107,6 +112,30 @@ export interface CreatureSnapshot {
   /** Há quantos segundos ela vive em volta disso. */
   goalFor: number;
   memories: Episode[];
+
+  /** O corpo dela, para o retrato. */
+  look: Look;
+  /** 0 filhote, 1 adulta, 2 idosa. */
+  stage: 0 | 1 | 2;
+  dirt: number;
+  /** Calor da sua mão na casca, 0..1. */
+  warmth: number;
+  affection: number;
+  /** O que ela diz — ou o que o corpo dela diz por ela. */
+  voice: InnerVoice;
+  /** O lugar do mapa onde ela está (`BIOME`). */
+  place: number;
+  /** Negativo: passa frio ali. Positivo: passa calor. */
+  chill: number;
+  /** -1 (pele nua) … +1 (lã). */
+  insulation: number;
+  /** O que o corpo dela tem de diferente do primeiro de todos. */
+  body: string;
+  origin: string;
+  people: string | null;
+  family: Family;
+  /** Você já lhe deu um nome? */
+  named: boolean;
   children: string[];
   friends: Array<{ name: string; affinity: number }>;
 }
@@ -127,6 +156,7 @@ export function readCreatureSnapshot(world: World, id: number): CreatureSnapshot
   const traits = world.store(Personality).get(id);
   const memory = world.store(Memory).get(id);
   const genome = world.store(CreatureGenome).get(id);
+  const spot = world.store(Transform).get(id);
   if (
     !needs ||
     !emotions ||
@@ -178,6 +208,20 @@ export function readCreatureSnapshot(world: World, id: number): CreatureSnapshot
     goal: goalText(world, id),
     goalFor: world.store(Goal).get(id)?.elapsed ?? 0,
     memories: memory.episodes.slice(0, 8),
+    look: appearance.look,
+    stage: lifeStage(bio),
+    dirt: needs.dirt,
+    warmth: egg?.warmth ?? 0,
+    affection: mind.affection,
+    voice: innerVoice(world, id),
+    place: spot ? biomeIn(world, spot.x, spot.y) : 0,
+    chill: chillOf(world, id),
+    insulation: attributes.insulation,
+    body: describeLook(appearance.look),
+    origin: originOf(world, id),
+    people: lineageOf(world, id)?.name ?? null,
+    family: readFamily(world, id),
+    named: personOf(world, id)?.named ?? false,
     children: findChildren(world, identity.name),
     friends: findFriends(world, id, memory),
   };

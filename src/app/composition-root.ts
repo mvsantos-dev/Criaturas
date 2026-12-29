@@ -60,6 +60,9 @@ import {
   SpeechResource,
   warmEgg,
   hatchNow,
+  LineagesResource,
+  RegistryResource,
+  renameCreature,
   isEgg,
   forEachEgg,
   shakeFruitFrom,
@@ -71,13 +74,14 @@ import {
   nameThing,
   wordForSpot,
 } from '@simulation';
-import { createRenderer, type FeedbackKind, type Renderer } from '@rendering';
+import { createRenderer, type FeedbackKind, type Miniature, type Renderer } from '@rendering';
 import { AmbientVoice, ambientKindFor } from './ambientSignals';
-import { createMusic } from '@audio';
+import { createMusic, createSoundscape, type VoiceFeeling } from '@audio';
+import { feelingOf, throatOf } from './voices';
 import { FIXED_DT, WORLD_CONFIG, WORLD_SEED, createGarden } from './garden';
 import { App } from '@ui';
 import { cardAnchor } from '@ui/cardAnchor';
-import { useUiStore } from '@ui/store/simulationStore';
+import { useUiStore, type MapDot } from '@ui/store/simulationStore';
 
 export interface AppInstance {
   dispose(): void;
@@ -89,6 +93,8 @@ const CREATURE_CAPACITY = 192;
 const STATS_INTERVAL_FRAMES = 10;
 /** Segundos que a tela fica acesa quando o jogador cutuca a máquina. */
 const COMPUTER_FLASH = 4;
+/** Largura do minimapa em pixels de desenho; na tela, metade disso. */
+const MAP_WIDTH = 360;
 
 export function createApp(rootElement: HTMLElement): AppInstance {
   const { world, scheduler } = createGarden(WORLD_SEED);
@@ -106,10 +112,12 @@ export function createApp(rootElement: HTMLElement): AppInstance {
   const creatureBuffer = new CreatureRenderBuffer(CREATURE_CAPACITY);
 
   let activeRenderer: Renderer | null = null;
+  const sounds = createSoundscape();
   let frameCounter = 0;
-  let cardTimer = 0;
+  let groupTimer = 0;
   const store = useUiStore;
-  const CARD_SECONDS = 7;
+  /** Segundos que um grupo escolhido espera por uma ordem antes de se desfazer. */
+  const GROUP_SECONDS = 7;
 
   /**
    * O QUE ESTÁ NA MÃO.
@@ -244,6 +252,30 @@ export function createApp(rootElement: HTMLElement): AppInstance {
   const clearSelection = (): void => {
     store.getState().setSelectedId(null);
     store.getState().setSelected(null);
+    store.getState().setFollowId(null);
+  };
+
+  /**
+   * A VOZ DE UMA CRIATURA, de onde ela está.
+   *
+   * Quem está fora da tela não se ouve; quem está na beirada, baixinho e só de
+   * um lado. Em marcha alta elas se calam — trinta e duas horas de conversa por
+   * hora não é um jardim, é um viveiro.
+   */
+  const lastVoice = new Map<number, number>();
+  const speakUp = (id: number, feeling: VoiceFeeling, gap = 0.5, beats?: number): void => {
+    const throat = throatOf(world, id);
+    const spot = world.store(Transform).get(id);
+    if (!throat || !spot || !activeRenderer || store.getState().speed > 4) return;
+    const now = performance.now() / 1000;
+    if (now - (lastVoice.get(id) ?? -Infinity) < gap) return;
+    const at = activeRenderer.onScreen(spot.x, spot.y);
+    const away = Math.max(Math.abs(at.x), Math.abs(at.y));
+    if (away > 1.15) return;
+    lastVoice.set(id, now);
+    if (lastVoice.size > CREATURE_CAPACITY) lastVoice.clear();
+    const volume = (0.35 + activeRenderer.closeness() * 0.65) * (1 - away * 0.45);
+    sounds.speak(throat, feeling, volume, Math.max(-1, Math.min(1, at.x)) * 0.8, beats);
   };
 
   const pushSelected = (): void => {
@@ -278,7 +310,12 @@ export function createApp(rootElement: HTMLElement): AppInstance {
       const transforms = world.store(Transform);
       for (const utterance of said) {
         const where = transforms.get(utterance.speaker);
-        if (where) activeRenderer?.say(utterance.word, where.x, where.y);
+        if (where) {
+          activeRenderer?.say(utterance.word, where.x, where.y);
+          // Uma sílaba por sílaba: “fruta” tem duas, e dá para ouvir.
+          const beats = (WORD_TEXT[utterance.word]?.match(/[aeiouáéíóúâêô]+/g) ?? [1]).length;
+          speakUp(utterance.speaker, 'word', 0.6, beats);
+        }
       }
       said.length = 0;
     }
@@ -319,10 +356,12 @@ export function createApp(rootElement: HTMLElement): AppInstance {
       found.length = 0;
     }
 
-    // O cartão some sozinho depois de alguns segundos.
-    if (state.selectedId !== null) {
-      cardTimer -= 1 / 60;
-      if (cardTimer <= 0) clearSelection();
+    // O grupo escolhido se desfaz sozinho; a companheira do painel fica até
+    // você se despedir dela. Sem isto, todo toque no chão continuaria sendo uma
+    // ordem para quem está no painel.
+    if (state.selectedIds.length > 0) {
+      groupTimer -= 1 / 60;
+      if (groupTimer <= 0) state.dismissGroup();
     }
 
     frameCounter += 1;
@@ -333,11 +372,86 @@ export function createApp(rootElement: HTMLElement): AppInstance {
         population: world.store(Creature).size,
         plants: world.store(Plant).size,
         items: world.store(Item).size,
+        darkness: cycle.darkness,
+        rain: weather.intensity,
       });
       pushSelected();
       emitAmbientSignals();
       pushChronicle();
+      pushMap();
+      pushAncestry();
+      hearThePlace();
     }
+  };
+
+  /** Os pontinhos do mapa e o retângulo do que está na tela. */
+  let miniature: Miniature | null = null;
+  const pushMap = (): void => {
+    if (!miniature || !activeRenderer) return;
+    const dots: MapDot[] = [];
+    for (let i = 0; i < creatureBuffer.count; i++) {
+      dots.push({
+        id: creatureBuffer.id[i]!,
+        x: creatureBuffer.x[i]!,
+        y: creatureBuffer.y[i]!,
+        color: creatureBuffer.look[i]?.body ?? 0xf5d010,
+        egg: creatureBuffer.egg[i]! >= 0,
+      });
+    }
+    const view = activeRenderer.viewport();
+    const [centerX, centerY] = miniature.toMap(...activeRenderer.center());
+    const width = view.width * miniature.scale;
+    const height = view.height * miniature.scale;
+    store.getState().setMapState(dots, {
+      x: centerX - width / 2,
+      y: centerY - height / 2,
+      width,
+      height,
+    });
+  };
+
+  /**
+   * As linhagens e as pedras.
+   *
+   * As pedras também existem NO JARDIM, então são vigiadas sempre; a árvore da
+   * vida só é copiada com o livro aberto, que é quando alguém a lê.
+   */
+  let lastGraves = '';
+  const pushAncestry = (): void => {
+    const graves = world.getResource(RegistryResource).graves;
+    const state = store.getState();
+    const signature = graves.map((grave) => `${grave.serial}:${grave.flowers}`).join();
+    const changed = signature !== lastGraves;
+    if (changed && activeRenderer) {
+      lastGraves = signature;
+      activeRenderer.setGraves(graves.map((grave) => ({ ...grave, color: grave.look.body })));
+    }
+    if (!state.bookOpen) return;
+    const lineages = world.getResource(LineagesResource).list;
+    state.setAncestry(
+      lineages.map((one) => ({ ...one })),
+      changed ? [...graves] : state.graves.length === graves.length ? state.graves : [...graves],
+    );
+  };
+
+  /** O que se ouve é o lugar para onde a câmera olha. */
+  const hearThePlace = (): void => {
+    if (!activeRenderer) return;
+    const [x, y] = activeRenderer.center();
+    let water = 0;
+    const view = activeRenderer.viewport();
+    for (let i = 0; i < 9; i++) {
+      const dx = ((i % 3) - 1) * view.width * 0.3;
+      const dy = (Math.floor(i / 3) - 1) * view.height * 0.3;
+      if (isWaterAt(terrain, x + dx / 2 + dy, y + dy - dx / 2)) water += 1 / 9;
+    }
+    sounds.hear({
+      place: biomeAt(biomes, x, y),
+      darkness: cycle.darkness,
+      rain: weather.intensity,
+      water,
+      near: activeRenderer.closeness(),
+    });
   };
 
   /**
@@ -409,6 +523,7 @@ export function createApp(rootElement: HTMLElement): AppInstance {
     if (!voice.speak(picked, world.tick * FIXED_DT)) return;
 
     signal(kind, picked);
+    speakUp(picked, feelingOf(world, picked), 2);
     if (voice.size > CREATURE_CAPACITY) voice.forget((entity) => creatures.has(entity));
   };
 
@@ -439,8 +554,10 @@ export function createApp(rootElement: HTMLElement): AppInstance {
 
     renderer.setHandlers({
       onSelect: (id) => {
+        // Tocar no jardim desfaz o grupo, e só. Quem está no painel fica: ela é
+        // companhia, não um menu que se fecha clicando fora.
         if (id === null) {
-          clearSelection();
+          store.getState().dismissGroup();
           return;
         }
         // LARGAR EM CIMA DE ALGUÉM.
@@ -493,9 +610,12 @@ export function createApp(rootElement: HTMLElement): AppInstance {
         if (isEgg(world, id) && world.store(Creature).size === 0) {
           hatchNow(world, id);
           signal('star', id);
+          speakUp(id, 'born', 0);
         }
+        if (store.getState().followId !== null) store.getState().setFollowId(id);
         store.getState().setSelectedId(id);
-        cardTimer = CARD_SECONDS;
+        groupTimer = GROUP_SECONDS;
+        speakUp(id, feelingOf(world, id, true));
         pushSelected();
       },
       onGrab: (itemId) => grabItem(world, itemId),
@@ -548,7 +668,10 @@ export function createApp(rootElement: HTMLElement): AppInstance {
 
         // ENSINO: o livro em cima da criatura diz o nome dela — "amigo".
         if (tool() === TOOL.book) return;
-        if (petCreature(world, creatureId, dt) === 'accepted') signal('heart', creatureId);
+        if (petCreature(world, creatureId, dt) === 'accepted') {
+          signal('heart', creatureId);
+          speakUp(creatureId, 'purr', 1.1);
+        }
       },
       onPetRemembered: (creatureId) => {
         rememberPetting(world, creatureId);
@@ -557,6 +680,7 @@ export function createApp(rootElement: HTMLElement): AppInstance {
         // em que "você" é uma palavra que ela pode aprender por associação:
         // a coisa nomeada está bem ali, encostada nela.
         showAndTell(world, creatureId, WORD.player);
+        speakUp(creatureId, 'happy');
         pushSelected();
       },
       // O COLO. A criatura sai do chão e atravessa o jardim na mão do jogador
@@ -565,7 +689,10 @@ export function createApp(rootElement: HTMLElement): AppInstance {
       // se debate, e largar depressa é atirar.
       onLiftCreature: (creatureId) => {
         if (isEgg(world, creatureId)) return;
-        if (liftCreature(world, creatureId)) signal('question', creatureId);
+        if (liftCreature(world, creatureId)) {
+          signal('question', creatureId);
+          speakUp(creatureId, feelingOf(world, creatureId, true) === 'afraid' ? 'afraid' : 'ask');
+        }
       },
       onCarryCreature: (creatureId, x, y) => moveCarried(world, creatureId, x, y),
       onDropCreature: (creatureId, _x, _y, vx, vy) => {
@@ -576,11 +703,13 @@ export function createApp(rootElement: HTMLElement): AppInstance {
       onRough: (creatureId, speed, dirX, dirY) => {
         roughGesture(world, creatureId, speed, dirX, dirY);
         signal('anger', creatureId);
+        speakUp(creatureId, 'afraid', 0.3);
         pushSelected();
       },
       onCall: (creatureId) => {
         callAttention(world, creatureId);
         signal('question', creatureId);
+        speakUp(creatureId, 'ask');
       },
       onObserve: (creatureId) => observeCreature(world, creatureId),
       onOffer: (itemId, creatureId) => {
@@ -685,17 +814,16 @@ export function createApp(rootElement: HTMLElement): AppInstance {
       onMarquee: () => {},
       onMarqueeEnd: (x1, y1, x2, y2) => {
         const dentro = renderer.creaturesInBox(x1, y1, x2, y2);
-        store.getState().setSelectedIds(dentro);
         if (dentro.length > 0) {
-          cardTimer = CARD_SECONDS;
+          store.getState().setSelectedIds(dentro);
+          groupTimer = GROUP_SECONDS;
           pushSelected();
-        } else {
-          clearSelection();
         }
       },
       onOrder: (x, y, alvo) => {
         const grupo = store.getState().selectedIds;
         if (grupo.length === 0) return;
+        groupTimer = GROUP_SECONDS;
 
         // O que há no ponto decide a ordem: fruta é "coma aquilo", água é
         // "beba ali", o computador é "vá aprender", chão é "vá até lá". Um
@@ -769,7 +897,14 @@ export function createApp(rootElement: HTMLElement): AppInstance {
       // canto de um jardim de novecentos por novecentos, e o jogador começa a
       // partida procurando o próprio jogo.
       forEachEgg(world, (_id, _progress, x, y) => renderer.lookAt(x, y));
+      // Quem passeia pelo jardim parou de seguir alguém.
+      renderer.onCameraMoved(() => {
+        if (store.getState().followId !== null) store.getState().setFollowId(null);
+      });
       activeRenderer = renderer;
+      lastGraves = '';
+      miniature = renderer.miniature(MAP_WIDTH);
+      store.getState().setMap(miniature);
     });
 
     if (!loop.isRunning) loop.start();
@@ -788,6 +923,49 @@ export function createApp(rootElement: HTMLElement): AppInstance {
   // clique. O jogador nunca precisa apertar "tocar".
   const music = createMusic();
   music.start();
+  const toggleSound = (): void => {
+    const muted = music.toggleMute();
+    sounds.setMuted(muted);
+    store.getState().setMuted(muted);
+  };
+
+  /** Ir até alguém: a câmera chega, o painel abre, e ninguém recebe ordem. */
+  const visit = (id: number): void => {
+    const spot = world.store(Transform).get(id);
+    if (!spot) return;
+    const state = store.getState();
+    state.setSelectedId(id);
+    state.dismissGroup();
+    state.setFollowId(id);
+    activeRenderer?.lookAt(spot.x, spot.y);
+    speakUp(id, feelingOf(world, id, true));
+    pushSelected();
+  };
+
+  store.getState().setActions({
+    select: visit,
+    release: clearSelection,
+    rename: (id, name) => {
+      const done = renameCreature(world, id, name);
+      if (done) speakUp(id, 'happy');
+      pushSelected();
+      return done;
+    },
+    follow: (id) => store.getState().setFollowId(id),
+    call: (id) => {
+      if (isEgg(world, id)) return;
+      callAttention(world, id);
+      signal('question', id);
+      speakUp(id, feelingOf(world, id, true));
+      pushSelected();
+    },
+    goTo: (x, y) => {
+      store.getState().setFollowId(null);
+      activeRenderer?.lookAt(x, y);
+    },
+    toggleSound,
+    newGarden: () => {},
+  });
 
   /**
    * AS SETAS PASSEIAM PELO JARDIM. São cinco lugares agora, e ir de um ao outro
@@ -821,7 +999,11 @@ export function createApp(rootElement: HTMLElement): AppInstance {
       return;
     }
     if (event.key === 'm' || event.key === 'M') {
-      music.toggleMute();
+      toggleSound();
+      return;
+    }
+    if (event.key === 'f' || event.key === 'F') {
+      state.setFollowId(state.followId === null ? state.selectedId : null);
       return;
     }
     if (event.key === 'd' || event.key === 'D') {
@@ -861,6 +1043,7 @@ export function createApp(rootElement: HTMLElement): AppInstance {
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
       music.dispose();
+      sounds.dispose();
       loop.stop();
       root.unmount();
     },
