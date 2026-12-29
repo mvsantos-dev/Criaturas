@@ -18,7 +18,7 @@ import {
 } from '@core';
 import type { World } from '@engine';
 import { Memory } from '@creatures';
-import { Item, SceneryResource, VARIANT, type ItemKind } from '@world';
+import { Item, SceneryResource, VARIANT, type ItemKind, modThing } from '@world';
 import {
   CRAFT_TEXT,
   canPlantAt,
@@ -115,12 +115,13 @@ const GIFT_LORE: Readonly<Record<number, string>> = {
 function loreOf(world: World, id: number, who: number | null): string | undefined {
   const item = world.store(Item).get(id);
   if (!item) return undefined;
-  if (item.kind === 'fruit') return item.toxic ? 'faz mal a quem come' : undefined;
-  const craft = craftOf(item.variant);
+  const foreign = modThing(world, item.variant)?.about || undefined;
+  if (item.kind === 'fruit') return item.toxic ? 'faz mal a quem come' : foreign;
+  const craft = craftOf(world, item.variant);
   if (who !== null && craft !== undefined && knows(world, who, craft)) {
     return `${creatureName(world, who)} sabe ${CRAFT_TEXT[craft]}`;
   }
-  return GIFT_LORE[item.variant] ?? LORE[item.kind];
+  return foreign ?? GIFT_LORE[item.variant] ?? LORE[item.kind];
 }
 
 /** Soltar depressa é arremessar; isto é o que acontece soltando com calma. */

@@ -1,5 +1,5 @@
 import { MACHINE, machineInfo, type MachineId } from '@core';
-import { VARIANT, Item, SceneryResource, type ItemKind } from '@world';
+import { VARIANT, Item, SceneryResource, type ItemKind, modThing } from '@world';
 import { Identity } from '@creatures';
 import { Transform, type World } from '@engine';
 import { AT_DESK, Machine, ORDER, Trasgo, findComputer, type OrderKind } from '@simulation';
@@ -65,6 +65,8 @@ export function itemName(world: World, id: number): string {
     const trasgo = world.hasComponent(Trasgo) ? world.store(Trasgo).get(id) : undefined;
     return trasgo?.name ?? 'isto';
   }
+  const foreign = modThing(world, item.variant);
+  if (foreign) return foreign.the;
   if (item.kind === 'fruit' && item.toxic) return 'o cogumelo';
   return GIFT_NAMES[item.variant] ?? ITEM_NAMES[item.kind];
 }

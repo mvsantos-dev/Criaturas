@@ -15,6 +15,7 @@ import { Item, MAX_STACK, SceneryResource, VARIANT, itemRadius, kickBall } from 
 import { tossed } from './ballPlay';
 import { swallow } from './blood';
 import { PlayerResource } from './player';
+import { feedsOf, savour, tasteOf } from './mods';
 
 /**
  * Ações da "mão" do jogador sobre o mundo. Todas nascem de gestos físicos —
@@ -609,7 +610,7 @@ export function offerItem(world: World, itemId: number, creatureId: number): boo
 
   // A fruta dourada é rara: mata a fome de vez e deixa a criatura radiante.
   const golden = item.variant === VARIANT.goldenFruit;
-  needs.hunger = clamp01(needs.hunger - (golden ? 0.85 : 0.3));
+  needs.hunger = clamp01(needs.hunger - (golden ? 0.85 : 0.3 * feedsOf(world, item.variant)));
   if (golden) emotions.happiness = clamp01(emotions.happiness + 0.3);
   emotions.trust = clamp01(emotions.trust + 0.1);
   emotions.happiness = clamp01(emotions.happiness + 0.1);
@@ -628,7 +629,7 @@ export function offerItem(world: World, itemId: number, creatureId: number): boo
       ...episodeBase(world, creatureId),
     });
   } else {
-    memory.record(subjects.food(item.variant), 0.7, 0.35);
+    memory.record(subjects.food(item.variant), tasteOf(world, item.variant) + 0.1, 0.35);
     memory.addEpisode({
       text: 'Você me alimentou',
       valence: 0.85,
@@ -638,6 +639,8 @@ export function offerItem(world: World, itemId: number, creatureId: number): boo
     });
     mind.affection = 2.5;
   }
+
+  savour(world, creatureId, item.variant, 1);
 
   world.destroyEntity(itemId);
   return true;

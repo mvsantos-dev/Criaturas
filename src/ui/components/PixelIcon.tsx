@@ -234,6 +234,17 @@ const ART = {
     '.kwsssdk.',
     'GkkkkkkkG',
   ],
+  puzzle: [
+    '...kkk...',
+    '...kgk...',
+    'kkkkgkkkk',
+    'kgggggggk',
+    'kgggGGkkk',
+    'kggggGk..',
+    'kgggGGkkk',
+    'kGGGGGGGk',
+    'kkkkkkkkk',
+  ],
   mail: [
     '.........',
     'kkkkkkkkk',

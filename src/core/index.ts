@@ -65,3 +65,5 @@ export type { Feel } from './feels';
 export * from './chemistry';
 export * from './trasgo';
 export * from './parcel';
+export * from './plain';
+export * from './mod';

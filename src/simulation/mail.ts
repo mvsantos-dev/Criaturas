@@ -1,4 +1,4 @@
-import { checksum, clamp01, subjects, type Look } from '@core';
+import { checksum, clamp01, subjects, type Look, plainName } from '@core';
 import { Transform, defineResource, type World } from '@engine';
 import {
   describePersonality,
@@ -34,7 +34,6 @@ import {
   HOME_MOST,
   formsOf,
   openPassport,
-  plainName,
   tongueFrom,
   writePassport,
   type Passport,

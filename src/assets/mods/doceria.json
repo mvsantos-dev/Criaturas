@@ -1,0 +1,135 @@
+{
+  "formato": "criaturas-mod",
+  "versao": 1,
+  "nome": "Doceria",
+  "autor": "Criaturas",
+  "sobre": "Doces que caem das árvores, um cobertor para a serra e uns nomes de sobremesa. Mude o que quiser e abra de novo.",
+  "coisas": [
+    {
+      "tipo": "comida",
+      "nome": "brigadeiro",
+      "artigo": "o",
+      "sobre": "enche pouco e alegra muito; depois dá sono",
+      "desenho": [
+        "...kkkk...",
+        ".kkmmmmkk.",
+        ".kmyMmbmk.",
+        "kmMmmymmrk",
+        "kmbmMmmMmk",
+        "kmmymmbmmk",
+        "krmmMmymmk",
+        "wkmmbmmmkw",
+        "wWkkkkkkWw",
+        ".wWwWwWww."
+      ],
+      "cores": {
+        "k": "#2e1810",
+        "m": "#5b3420",
+        "M": "#7d4c30",
+        "y": "#f2c341",
+        "b": "#6fb0dd",
+        "r": "#d6473f",
+        "w": "#f4e6d0",
+        "W": "#d9c4a4"
+      },
+      "alimenta": 0.4,
+      "alegra": 1,
+      "efeito": "sono",
+      "dose": 0.4,
+      "lugar": "qualquer",
+      "frequencia": 1
+    },
+    {
+      "tipo": "comida",
+      "nome": "sorvete",
+      "artigo": "o",
+      "sobre": "só dá na serra, e limpa o peito",
+      "desenho": [
+        "...pppp...",
+        "..pPPppp..",
+        ".pPPppppp.",
+        ".pppppppp.",
+        ".vpvpvvpv.",
+        ".vVVvvvvv.",
+        "..cCcCcC..",
+        "..cCcCcC..",
+        "...cCcC...",
+        "....cC....",
+        "....cC...."
+      ],
+      "cores": {
+        "p": "#e89ac0",
+        "P": "#f7c6dc",
+        "v": "#8fd0b0",
+        "V": "#c2eed8",
+        "c": "#d79a4e",
+        "C": "#b97a35"
+      },
+      "alimenta": 0.6,
+      "alegra": 0.7,
+      "efeito": "folego",
+      "dose": 0.5,
+      "lugar": "serra",
+      "frequencia": 3
+    },
+    {
+      "tipo": "comida",
+      "nome": "brócolis",
+      "artigo": "o",
+      "sobre": "enche como duas frutas, e quase ninguém gosta",
+      "desenho": [
+        "...ggg.g..",
+        "..gGGggGg.",
+        ".gGGgGGggg",
+        ".ggGgggGgg",
+        "gGggGggggd",
+        "dggdggdgd.",
+        "..dllld...",
+        "...lLl....",
+        "...lLl....",
+        "...lll...."
+      ],
+      "cores": {
+        "g": "#4f9a3f",
+        "G": "#7cc45c",
+        "d": "#33702c",
+        "l": "#a9cf7c",
+        "L": "#cbe6a2"
+      },
+      "alimenta": 2,
+      "alegra": -0.6,
+      "efeito": "digestao",
+      "dose": 0.4,
+      "lugar": "campo",
+      "frequencia": 0.5
+    },
+    {
+      "tipo": "presente",
+      "nome": "cobertor",
+      "artigo": "o",
+      "sobre": "macio: abraça-se quando o mundo pesa",
+      "desenho": [
+        "rrrwwwrrrwww",
+        "rRrwwwrRrwww",
+        "rrrwwwrrrwww",
+        "wwwrrrwwwrrr",
+        "wwwrRrwwwrRr",
+        "wwwrrrwwwrrr",
+        "dddDDDdddDDD",
+        "D.D.D.D.D.D."
+      ],
+      "cores": {
+        "r": "#c8433a",
+        "R": "#e0695c",
+        "w": "#f4e6d0",
+        "d": "#8f2c26",
+        "D": "#c9b28f"
+      },
+      "macio": true,
+      "frequencia": 1
+    }
+  ],
+  "nomes": ["Quindim", "Cocada", "Pudim", "Paçoca", "Bombom", "Suspiro", "Rapadura", "Canjica"],
+  "palavras": {},
+  "regras": {}
+}

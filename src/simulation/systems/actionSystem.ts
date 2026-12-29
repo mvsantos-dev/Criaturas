@@ -21,11 +21,13 @@ import {
   makeNoise,
   itemRadius,
   radiusForBiomass,
+  modThing,
 } from '@world';
 import { isBaby } from '../age';
 import { swallow } from '../blood';
 import { carryOn, reachBall } from '../ballPlay';
 import { CreatureIndexResource } from '../creatureIndex';
+import { feedsOf, savour, tasteOf } from '../mods';
 
 const EAT_RATE = 3.2;
 const NUTRITION = 0.21;
@@ -172,7 +174,7 @@ export const actionSystem: System = {
             behavior.duration = POSE_DURATION[POSE.eat] ?? 0.8;
           }
           if (plant) plant.biomass -= bite;
-          needs.hunger = clamp01(needs.hunger - bite * NUTRITION);
+          needs.hunger = clamp01(needs.hunger - bite * NUTRITION * feedsOf(world, variant));
 
           if (toxic) {
             // Consequência ruim → memória negativa forte daquele alimento.
@@ -184,7 +186,7 @@ export const actionSystem: System = {
             memory.record(subjects.food(variant), -1, 0.5 * lesson);
             // Uma refeição ruim é UMA lembrança. Cada mordida virava outra, e um pé de
             // cogumelo sozinho empurrava para fora da memória tudo o que ela tinha vivido.
-            const text = `Comi ${nameOf(variant)} e passei mal`;
+            const text = `Comi ${modThing(world, variant)?.one ?? nameOf(variant)} e passei mal`;
             const told = memory.episodes.some(
               (one) => one.text === text && world.tick - one.tick < SAME_MEAL,
             );
@@ -201,9 +203,10 @@ export const actionSystem: System = {
             }
           } else {
             if (item && item.freshness < ROTTEN) swallow(world, entity, 'rot', 0.55);
-            memory.record(subjects.food(variant), 0.6, 0.25 * lesson);
+            memory.record(subjects.food(variant), tasteOf(world, variant), 0.25 * lesson);
             emotions.happiness = clamp01(emotions.happiness + 0.05 * lesson);
           }
+          savour(world, entity, variant, lesson);
 
           // Uma fruta é consumida de uma vez; uma planta, aos poucos.
           if (item || (plant && plant.biomass <= PLANT_MIN_BIOMASS)) {

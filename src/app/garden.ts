@@ -16,6 +16,8 @@ import {
   propSystem,
   sceneryGrowthSystem,
   weatherSystem,
+  ModsResource,
+  createMods,
 } from '@world';
 import {
   actionSystem,
@@ -189,6 +191,7 @@ export function createGarden(seed: number): Garden {
   world.setResource(BurrowResource, createBurrow());
   world.setResource(LabResource, createLab(seed));
   world.setResource(MailResource, createMail());
+  world.setResource(ModsResource, createMods());
   world.setResource(LineagesResource, createLineages());
   world.setResource(WatchedResource, createWatched());
   world.setResource(SpeciesResource, {

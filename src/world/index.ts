@@ -26,6 +26,17 @@ export {
 export type { ItemKind } from './items';
 export { BY_HAND, Ball, ballCarry, ballLanding, ballSystem, ballVariant, kickBall } from './ball';
 export { Plunge } from './plunge';
+export {
+  MOD_FIRST,
+  MOD_LAST,
+  ModsResource,
+  createMods,
+  forEachModThing,
+  modRules,
+  modThing,
+  modsOf,
+} from './mods';
+export type { Installed, Mods } from './mods';
 export { NoisesResource, makeNoise } from './noises';
 export type { Noise, NoiseKind } from './noises';
 export {

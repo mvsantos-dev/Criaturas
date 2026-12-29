@@ -17,6 +17,7 @@ import {
 import { isBaby } from '../age';
 import { chronicle } from '../chronicle';
 import { crowding, reluctance } from '../room';
+import { modRules } from '@world';
 
 const MATING_COOLDOWN = 90;
 const MATE_REACH = 16;
@@ -130,7 +131,7 @@ export const reproductionSystem: System = {
     });
 
     for (const birth of births) {
-      const childGenome = breed(birth.genomeA, birth.genomeB, world.rng);
+      const childGenome = breed(birth.genomeA, birth.genomeB, world.rng, modRules(world).mutation);
       const child = spawnCreature(
         world,
         clamp(birth.x + world.rng.range(-8, 8), 4, world.config.width - 4),

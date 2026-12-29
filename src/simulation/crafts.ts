@@ -11,7 +11,7 @@ import {
   Needs,
   Personality,
 } from '@creatures';
-import { DayNightResource, Item, VARIANT } from '@world';
+import { DayNightResource, Item, VARIANT, modThing } from '@world';
 import { isBaby } from './age';
 import { chronicle } from './chronicle';
 import { aweOf } from './faith';
@@ -79,7 +79,8 @@ const TEACHES: Readonly<Record<number, Craft>> = {
 };
 
 /** O ofício que esta coisa ensina, ou nada. */
-export const craftOf = (variant: number): Craft | undefined => TEACHES[variant];
+export const craftOf = (world: World, variant: number): Craft | undefined =>
+  TEACHES[variant] ?? (modThing(world, variant)?.soft ? CRAFT.cuddle : undefined);
 
 /** O que se diz quando dá certo. A palavra junto do feito: é assim que ela pega. */
 const CRIES: readonly (readonly number[])[] = [
@@ -256,7 +257,7 @@ export function discover(world: World, id: number, variant: number): void {
   if (!world.hasComponent(Crafts)) return;
   const crafts = craftsOf(world, id);
   const curious = world.store(Personality).get(id)?.curiosity ?? 0.5;
-  const craft = TEACHES[variant];
+  const craft = craftOf(world, variant);
   const emotions = world.store(Emotions).get(id);
   if (emotions) emotions.curiosity = clamp01(emotions.curiosity - 0.15);
   // Não se estraga o gosto: mexer numa coisa deixa uma opinião pequena sobre ela.

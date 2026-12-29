@@ -1,7 +1,7 @@
 import { MEANING, POSE, clamp01, subjects } from '@core';
 import { Transform, type World } from '@engine';
 import { Behavior, Emotions, Identity, Memory, Mind, Needs, Nest, Personality } from '@creatures';
-import { Item, PropsResource, SceneryResource, VARIANT, swayPropsNear } from '@world';
+import { Item, PropsResource, SceneryResource, VARIANT, swayPropsNear, modThing } from '@world';
 import { chronicle } from './chronicle';
 import { CRAFT, discover, knowOf, learn, perform, show } from './crafts';
 import { plantSeed } from './sceneryActions';
@@ -414,8 +414,8 @@ const keepGift: Step[] = [
       memory?.addEpisode({
         text:
           other >= 0
-            ? `Guardei ${THING_NAMES[treasure.variant] ?? 'uma coisa'} que ${nameOf(world, other)} me deu`
-            : `Achei ${THING_NAMES[treasure.variant] ?? 'uma coisa'} e guardei no meu canto`,
+            ? `Guardei ${thingName(world, treasure.variant, 'uma coisa')} que ${nameOf(world, other)} me deu`
+            : `Achei ${thingName(world, treasure.variant, 'uma coisa')} e guardei no meu canto`,
         valence: 0.75,
         intensity: 0.5,
         emotion: 'contentamento',
@@ -427,7 +427,7 @@ const keepGift: Step[] = [
       chronicle(
         world,
         `tesouro-${treasure.variant}`,
-        `${nameOf(world, self)} guardou ${THING_NAMES[treasure.variant] ?? 'uma coisa'} no canto dela`,
+        `${nameOf(world, self)} guardou ${thingName(world, treasure.variant, 'uma coisa')} no canto dela`,
         true,
       );
     },
@@ -613,7 +613,7 @@ const cuddle: Step[] = [
         remember(
           world,
           self,
-          `Abracei ${THING_NAMES[thing.variant] ?? 'uma coisa macia'} até passar`,
+          `Abracei ${thingName(world, thing.variant, 'uma coisa macia')} até passar`,
           'alívio',
         );
       }
@@ -646,7 +646,7 @@ const present: Step[] = [
       const thing = world.store(Item).get(item);
       dropCarried(world, self);
       if (!thing || !near(world, self, other, REACH * 2)) return;
-      const name = THING_NAMES[thing.variant] ?? 'uma coisa';
+      const name = thingName(world, thing.variant, 'uma coisa');
       const theirs = world.store(Emotions).get(other);
       const mine = world.store(Emotions).get(self);
       if (theirs) {
@@ -705,6 +705,9 @@ const THING_NAMES: Record<number, string> = {
   [VARIANT.stone]: 'uma pedrinha',
   [VARIANT.shell]: 'uma concha',
 };
+
+const thingName = (world: World, variant: number, unknown: string): string =>
+  modThing(world, variant)?.one ?? THING_NAMES[variant] ?? unknown;
 
 export const ROUTINE_STEPS: Record<number, Step[]> = {
   [ROUTINE.bringFood]: bringFood,

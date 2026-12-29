@@ -115,6 +115,12 @@ import {
   keepHair,
   nameGarden,
   readMail,
+  addMod,
+  modPictures,
+  placeModThing,
+  readMods,
+  removeMod,
+  setMod,
   readPassport,
   sendAway,
   welcome as letIn,
@@ -1087,6 +1093,12 @@ export function createApp(
     pushLab(focus);
   };
 
+  /** Desenhos novos no jardim, e a lista na janela, se ela estiver aberta. */
+  const showMods = (): void => {
+    activeRenderer?.setThingArt(modPictures(world));
+    if (store.getState().mods) store.getState().setMods(readMods(world));
+  };
+
   /** Um link chegou: a visita espera até a primeira de todas ter nome. */
   let knocking: string | null = null;
   const openMail = (open: boolean, id?: number, arriving: string | null = null): void => {
@@ -1700,6 +1712,7 @@ export function createApp(
         terrain.born,
       );
       renderer.setScenery(scenery);
+      renderer.setThingArt(modPictures(world));
       renderer.setProps(props);
       // O jogo abre OLHANDO para o primeiro ovo. Sem isto ele nasce em algum
       // canto de um jardim de novecentos por novecentos, e o jogador começa a
@@ -1929,7 +1942,29 @@ export function createApp(
       visit(egg);
       return reply;
     },
+    openMods: (open) => store.getState().setMods(open ? readMods(world) : null),
+    addMod: (pack) => {
+      const reply = addMod(world, pack);
+      showMods();
+      return reply;
+    },
+    setMod: (id, on) => {
+      setMod(world, id, on);
+      showMods();
+    },
+    removeMod: (id) => {
+      removeMod(world, id);
+      showMods();
+    },
+    placeModThing: (variant) => {
+      const [x, y] = activeRenderer?.center() ?? [world.config.width / 2, world.config.height / 2];
+      const reply = placeModThing(world, variant, x, y);
+      if (reply === 'placed') sounds.effect('pluck');
+      showMods();
+      return reply;
+    },
     openMail,
+    knock: (code) => openMail(true, undefined, code),
     nameGarden: (text) => {
       nameGarden(world, text);
       refreshMail();
@@ -2038,7 +2073,8 @@ export function createApp(
       state.selectedId !== null &&
       !state.bookOpen &&
       !state.lab &&
-      !state.mail
+      !state.mail &&
+      !state.mods
     )
       clearSelection();
   };

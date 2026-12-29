@@ -25,7 +25,7 @@ import {
   Tongue,
   Words,
 } from './components';
-import { CREATURE_NAMES, freeName } from './names';
+import { CREATURE_NAMES, foreignName, freeName } from './names';
 
 export interface SpawnOptions {
   genome?: Genome;
@@ -107,13 +107,11 @@ export function spawnCreature(
   // O ovo NÃO é marcado como criatura: é isso que o mantém fora de todos os
   // sistemas do jogo sem que nenhum deles precise saber que ovos existem.
   if (options.asEgg) {
-    world
-      .store(Egg)
-      .set(entity, {
-        time: 0,
-        duration: options.eggSeconds ?? incubation(phenotype.size, !!phenotype.look.rare),
-        warmth: 0,
-      });
+    world.store(Egg).set(entity, {
+      time: 0,
+      duration: options.eggSeconds ?? incubation(phenotype.size, !!phenotype.look.rare),
+      warmth: 0,
+    });
   } else {
     world.store(Creature).set(entity, true);
   }
@@ -182,9 +180,9 @@ export function spawnCreature(
   });
   const taken = new Set<string>();
   world.store(Identity).forEach((identity) => taken.add(identity.name));
-  world
-    .store(Identity)
-    .set(entity, { name: options.name ?? freeName(rng.pick(CREATURE_NAMES), taken) });
+  const name =
+    options.name ?? foreignName(world, taken) ?? freeName(rng.pick(CREATURE_NAMES), taken);
+  world.store(Identity).set(entity, { name });
   world.store(Mind).set(entity, {
     intent: 'wander',
     mood: 'neutral',

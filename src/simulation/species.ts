@@ -17,6 +17,7 @@ import {
 import { chronicle } from './chronicle';
 import { crowding, reluctance } from './room';
 import { TOO_HARSH, chillOf } from './climate';
+import { modRules } from '@world';
 
 /**
  * A ORIGEM DA ESPÉCIE.
@@ -287,7 +288,11 @@ export const buddingSystem: System = {
         here.y + Math.sin(angle) * BUD_DISTANCE,
         // Mutação de um genitor só: é o mesmo DNA com um empurrão. E o broto
         // sai como OVO: mesmo a duplicação passa pela casca.
-        { genome: mutate(genome, world.rng), ageFraction: 0, asEgg: true },
+        {
+          genome: mutate(genome, world.rng, modRules(world).mutation),
+          ageFraction: 0,
+          asEgg: true,
+        },
       );
 
       const childBio = bios.get(child);

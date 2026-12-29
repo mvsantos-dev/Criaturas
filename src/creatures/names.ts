@@ -1,3 +1,5 @@
+import { defineResource, type World } from '@engine';
+
 /** Nomes iniciais aleatórios (o jogador pode renomear). */
 export const CREATURE_NAMES: readonly string[] = [
   'Bibo',
@@ -102,6 +104,19 @@ export const CREATURE_NAMES: readonly string[] = [
   'Zeca',
   'Zazá',
 ];
+
+/** Nomes que vieram de um mod. Vazio, ou ausente: só os da casa. */
+export const ExtraNames = defineResource<string[]>('ExtraNames');
+/** Com nomes de fora, quantos batizados saem deles. */
+const EXTRA_SHARE = 0.6;
+
+/** Um nome de fora que ninguém vivo tenha, se houver e se for a vez dele. */
+export function foreignName(world: World, taken: ReadonlySet<string>): string | null {
+  const extra = world.hasResource(ExtraNames) ? world.getResource(ExtraNames) : [];
+  if (extra.length === 0 || !world.rng.chance(EXTRA_SHARE)) return null;
+  const free = extra.filter((name) => !taken.has(name));
+  return free.length > 0 ? world.rng.pick(free) : null;
+}
 
 const ROMAN = ['', '', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X'];
 

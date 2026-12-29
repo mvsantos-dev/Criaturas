@@ -1,7 +1,7 @@
 import { POSE, clamp01 } from '@core';
 import { Transform, Velocity, type System } from '@engine';
 import { Behavior, Bio, Creature, Emotions, Identity, Mind, Needs, Personality } from '@creatures';
-import { TerrainResource, WeatherResource, findNearestWater } from '@world';
+import { TerrainResource, WeatherResource, findNearestWater, modRules } from '@world';
 import { DeathsResource } from './socialSystem';
 import { growthScale, isBaby } from '../age';
 import { illnessOf, killedBy } from '../bloodCard';
@@ -63,6 +63,8 @@ export const metabolismSystem: System = {
       ? world.getResource(WeatherResource).intensity
       : 0;
 
+    const rules = modRules(world);
+
     deaths.length = 0;
 
     creatures.forEach((_tag, entity) => {
@@ -77,8 +79,12 @@ export const metabolismSystem: System = {
       // de fome antes de crescer — nenhuma geração chegava à idade adulta.
       const captive = isCaptive(world, entity);
       const body = growthScale(bio) * (captive ? CAPTIVE_BODY : 1);
-      needs.hunger = clamp01(needs.hunger + HUNGER_RATE * bio.metabolism * body * dt);
-      needs.thirst = clamp01(needs.thirst + THIRST_RATE * bio.metabolism * body * dt);
+      needs.hunger = clamp01(
+        needs.hunger + HUNGER_RATE * rules.hunger * bio.metabolism * body * dt,
+      );
+      needs.thirst = clamp01(
+        needs.thirst + THIRST_RATE * rules.thirst * bio.metabolism * body * dt,
+      );
 
       // BEBE ATÉ SACIAR.
       //
@@ -149,7 +155,7 @@ export const metabolismSystem: System = {
       );
       if (needs.dirt > 0.75) emotions.happiness = clamp01(emotions.happiness - 0.002 * dt);
 
-      bio.age += dt;
+      bio.age += dt * rules.aging;
       bio.matingCooldown = Math.max(0, bio.matingCooldown - dt);
 
       if (needs.hunger >= 1 || needs.thirst >= 1) {

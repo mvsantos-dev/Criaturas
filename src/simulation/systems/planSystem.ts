@@ -1,7 +1,15 @@
 import { POSE, subjects } from '@core';
 import { Transform, defineComponent, type System, type World } from '@engine';
 import { Behavior, Bond, Creature, Emotions, Memory, Mind, Needs, Nest } from '@creatures';
-import { DayNightResource, Item, SceneryResource, VARIANT, loose, maxItems } from '@world';
+import {
+  DayNightResource,
+  Item,
+  SceneryResource,
+  VARIANT,
+  loose,
+  maxItems,
+  modThing,
+} from '@world';
 import { CRAFT, Crafts, isNovel, knows } from '../crafts';
 import { plantingSpot } from '../sceneryActions';
 import {
@@ -573,7 +581,7 @@ function craftScene(
     }
     if (item.kind === 'stick') closer('stick', NOTICE * 1.4);
     if (item.kind === 'seed') closer('seed', NOTICE);
-    if (SOFT.has(item.variant)) closer('soft', NOTICE_GIFT);
+    if (SOFT.has(item.variant) || modThing(world, item.variant)?.soft) closer('soft', NOTICE_GIFT);
     if (LOVELY.has(item.kind) && !home) closer('lovely', NOTICE);
     if (TREASURE.has(item.kind) && item.kind !== 'gift' && isNovel(world, self, item.variant)) {
       closer('novel', NOTICE);

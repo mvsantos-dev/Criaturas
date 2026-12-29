@@ -5,6 +5,7 @@ import { TerrainResource } from './terrainResource';
 import { countIn } from './density';
 import { Ball } from './ball';
 import { Plunge } from './plunge';
+import { pickModThing } from './mods';
 
 /**
  * Objeto físico do mundo: pode ser pego, arrastado, arremessado e — no caso
@@ -181,12 +182,17 @@ export function spawnFruit(
   const variant =
     options.variant ??
     (golden ? VARIANT.goldenFruit : toxic ? TOXIC_FRUIT_VARIANT : rng.pick(FRUIT_VARIANTS));
+  // E, de vez em quando, o que cai é de um mod.
+  const foreign =
+    options.variant === undefined
+      ? pickModThing(world, 'food', toxic ? 1 : FRUIT_VARIANTS.length, x, y, toxic)
+      : -1;
   const entity = world.createEntity();
 
   world.store(Transform).set(entity, { x, y, prevX: x, prevY: y });
   const item: Item = {
     kind: 'fruit',
-    variant,
+    variant: foreign >= 0 ? foreign : variant,
     freshness: options.freshness ?? 1,
     toxic,
     held: false,
@@ -249,11 +255,12 @@ export const GIFTS: readonly number[] = [
  * jogo não escolhe isso por ela — o acaso oferece, e a memória decide.
  */
 export function spawnGift(world: World, x: number, y: number, variant?: number): number {
+  const foreign = variant === undefined ? pickModThing(world, 'gift', GIFTS.length, x, y) : variant;
   const entity = world.createEntity();
   world.store(Transform).set(entity, { x, y, prevX: x, prevY: y });
   const item: Item = {
     kind: 'gift',
-    variant: variant ?? world.rng.pick(GIFTS),
+    variant: foreign >= 0 ? foreign : world.rng.pick(GIFTS),
     freshness: 1,
     toxic: false,
     held: false,

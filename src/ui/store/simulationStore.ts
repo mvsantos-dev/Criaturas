@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { MEANING, TOOL, isPower, type Look } from '@core';
+import { MEANING, TOOL, isPower, type Look, type ModPack } from '@core';
 import type { ScoredOption } from '@ai';
 import type {
   Web,
@@ -12,7 +12,10 @@ import type {
   FindCard,
   GeneLine,
   LabView,
+  AddReply,
   LeaveReply,
+  ModView,
+  PlaceReply,
   MailView,
   PassportView,
   WelcomeReply,
@@ -235,8 +238,16 @@ export interface GardenActions {
   dropSample(id: number): void;
   readMixture(a: number, b: number | null, recipe: Recipe): Mixture | null;
   mix(a: number, b: number | null, recipe: Recipe): MixReply;
+  /** Os mods deste jardim. */
+  openMods(open: boolean): void;
+  addMod(pack: ModPack): AddReply;
+  setMod(id: string, on: boolean): void;
+  removeMod(id: string): void;
+  placeModThing(variant: number): PlaceReply;
   /** O correio. Com `id`, já com o cartão dela na mesa. */
   openMail(open: boolean, id?: number): void;
+  /** Alguém bate à porta: abre o correio com quem está neste código. */
+  knock(code: string): void;
   nameGarden(text: string): void;
   issuePassport(id: number): { code: string; view: PassportView } | null;
   sendAway(id: number): { reply: LeaveReply; code: string };
@@ -277,7 +288,13 @@ const NOBODY: GardenActions = {
   dropSample: () => {},
   readMixture: () => null,
   mix: () => 'gone',
+  openMods: () => {},
+  addMod: () => 'full',
+  setMod: () => {},
+  removeMod: () => {},
+  placeModThing: () => 'nowhere',
   openMail: () => {},
+  knock: () => {},
   nameGarden: () => {},
   issuePassport: () => null,
   sendAway: () => ({ reply: 'gone', code: '' }),
@@ -386,6 +403,7 @@ interface UiState {
   /** O laboratório, quando aberto. */
   lab: LabCard | null;
   mail: MailCard | null;
+  mods: ModView[] | null;
   /** O livro está aberto? Só então vale a pena copiar linhagens e pedras. */
   bookOpen: boolean;
   lineages: LineageRecord[];
@@ -460,6 +478,7 @@ interface UiState {
   setRival: (rival: TrasgoCard | null) => void;
   setLab: (lab: LabCard | null) => void;
   setMail: (mail: MailCard | null) => void;
+  setMods: (mods: ModView[] | null) => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -497,6 +516,7 @@ export const useUiStore = create<UiState>((set) => ({
   thinking: null,
   lab: null,
   mail: null,
+  mods: null,
   bookOpen: false,
   lineages: [],
   graves: [],
@@ -572,6 +592,7 @@ export const useUiStore = create<UiState>((set) => ({
   setRival: (rival) => set({ rival }),
   setLab: (lab) => set({ lab }),
   setMail: (mail) => set({ mail }),
+  setMods: (mods) => set({ mods }),
   nextMoment: () => set((state) => ({ moments: state.moments.slice(1) })),
   setSpeech: (speech) => set((state) => ({ speech: { ...state.speech, ...speech } })),
 }));

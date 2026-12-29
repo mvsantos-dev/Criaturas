@@ -381,3 +381,16 @@ export {
 } from './trasgos';
 export type { Burrow, TrasgoCard, TrasgoDoing, TrasgoView } from './trasgos';
 export { washGarden } from './wash';
+
+export {
+  PACKS_MOST,
+  addMod,
+  feedsOf,
+  modPictures,
+  placeModThing,
+  readMods,
+  removeMod,
+  setMod,
+  tasteOf,
+} from './mods';
+export type { AddReply, ModView, PlaceReply } from './mods';

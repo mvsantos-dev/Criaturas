@@ -8,6 +8,7 @@ import {
   favourite,
   fromCode,
   isRude,
+  plainName,
   toCode,
   type TongueState,
 } from '@core';
@@ -125,16 +126,6 @@ const letters = (text: string, allowed: string): string =>
 
 /** Só o que uma boca delas diz, e nada que ninguém devia dizer. */
 const sayable = (form: string): string => (/^[a-z]{2,10}$/.test(form) && !isRude(form) ? form : '');
-
-/** Um nome é letra, número, espaço, hífen e apóstrofo. Nem controle, nem emoji, nem truque. */
-export const plainName = (text: string, most: number): string =>
-  text
-    .normalize('NFC')
-    .replace(/[^\p{L}\p{N} '’.-]/gu, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, most)
-    .trim();
 
 /** A língua que ela traz, pronta para morar na boca dela. */
 export function tongueFrom(passport: Passport): TongueState {

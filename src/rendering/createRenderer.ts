@@ -11,6 +11,7 @@ import {
   EGG_CRACK_AT,
   eggFrameAt,
   INTENT_NAMES,
+  type ModPicture,
   MOOD,
   ROCK,
   TILE,
@@ -27,6 +28,7 @@ import {
   tileRows,
 } from '@core';
 import type { CreatureRenderBuffer, RenderBuffer, TileGrid } from '@engine';
+import { makeThingTexture } from './textures/things';
 import { FACING, headingOf, type Heading } from './textures/tintimSheet';
 import { AnimationController } from './anim/AnimationController';
 import { loadClipCatalog, type ClipCatalog } from './anim/clipCatalog';
@@ -155,6 +157,8 @@ export interface Renderer {
    * Pinta o chão inteiro. `biomeAt` diz de que lugar é cada ponto; um jardim sem
    * biomas é campo de ponta a ponta.
    */
+  /** Os desenhos que vieram de mods, cada um no número dele (`@world/mods`). */
+  setThingArt(art: ReadonlyArray<{ variant: number; picture: ModPicture }>): void;
   setTerrain(
     grid: TileGrid,
     waterValue: number,
@@ -670,6 +674,14 @@ export function createRenderer(options: RendererOptions): Renderer {
    */
   const wardrobe = new Wardrobe();
   let resourceTextures: Texture[] = [];
+  /** De mod, e trocadas quando eles mudam. O número delas começa depois das da casa. */
+  const thingTextures = new Map<number, Texture>();
+  /** Desligar e ligar de novo não redesenha: é o mesmo desenho. */
+  const drawnThings = new WeakMap<ModPicture, Texture>();
+  const textureFor = (variant: number): Texture =>
+    thingTextures.get(variant) ??
+    resourceTextures[variant] ??
+    resourceTextures[variant % resourceTextures.length]!;
   let waterFrames: Texture[] = [];
   /** O desenho de cada peça de cenário: por tipo e por variante. */
   let pieceArt: Map<string, PieceArt> | null = null;
@@ -1952,6 +1964,15 @@ export function createRenderer(options: RendererOptions): Renderer {
       attachInput(instance.canvas);
     },
 
+    setThingArt(art) {
+      thingTextures.clear();
+      for (const { variant, picture } of art) {
+        const texture = drawnThings.get(picture) ?? makeThingTexture(picture);
+        drawnThings.set(picture, texture);
+        thingTextures.set(variant, texture);
+      }
+    },
+
     setTerrain(
       grid: TileGrid,
       waterValue: number,
@@ -3033,7 +3054,7 @@ export function createRenderer(options: RendererOptions): Renderer {
             if (kind === BOULDER_VARIANT) {
               standing.stone(id, gx, gy, inHand ? HELD_STONE_LIFT : lift, inHand, dt);
             } else {
-              const texture = resourceTextures[kind];
+              const texture = textureFor(kind);
               if (texture) {
                 standing.ball(
                   id,
@@ -3058,7 +3079,7 @@ export function createRenderer(options: RendererOptions): Renderer {
             itemLayer.addChild(sprite);
             itemSprites[i] = sprite;
           }
-          sprite.texture = resourceTextures[items.variant[i]! % resourceTextures.length]!;
+          sprite.texture = textureFor(items.variant[i]!);
           const px = items.prevX[i]!;
           const py = items.prevY[i]!;
           const itemX = px + (items.x[i]! - px) * input.alpha;

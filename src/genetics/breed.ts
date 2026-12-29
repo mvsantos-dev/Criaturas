@@ -52,8 +52,8 @@ const LEAPERS: readonly number[] = [
   GENE.hue,
   GENE.glow,
 ];
-function leap(child: Genome, rng: Rng): void {
-  if (!rng.chance(LEAP_CHANCE)) return;
+function leap(child: Genome, rng: Rng, wild: number): void {
+  if (!rng.chance(LEAP_CHANCE * wild)) return;
   // Longe do meio, para qualquer um dos lados: um salto que cai perto do ancestral
   // não é um salto.
   child[rng.pick(LEAPERS)] = rng.chance(0.5) ? rng.range(0, 0.28) : rng.range(0.72, 1);
@@ -86,14 +86,16 @@ function inheritInside(child: Genome, a: Genome, b: Genome, vigor: number, rng: 
  * Cruzamento uniforme: cada gene vem de um dos pais, com pequena chance de
  * mutação. Genes ocasionalmente "mesclam" (média dos pais), o que produz
  * variação contínua além do sorteio binário.
+ *
+ * `wild` é o quanto este jardim muta a mais, ou a menos, que o de fábrica (`core/mod`).
  */
-export function breed(parentA: Genome, parentB: Genome, rng: Rng): Genome {
+export function breed(parentA: Genome, parentB: Genome, rng: Rng, wild = 1): Genome {
   const child = new Float32Array(GENE_COUNT);
   for (let i = 0; i < CORE_GENES; i++) {
     const a = parentA[i] ?? 0.5;
     const b = parentB[i] ?? 0.5;
     let gene = rng.chance(0.25) ? (a + b) / 2 : rng.chance(0.5) ? a : b;
-    if (rng.chance(MUTATION_CHANCE)) {
+    if (rng.chance(MUTATION_CHANCE * wild)) {
       const strength = MUTATION_STRENGTH * leapOf(i);
       gene += rng.range(-strength, strength);
     }
@@ -106,7 +108,7 @@ export function breed(parentA: Genome, parentB: Genome, rng: Rng): Genome {
   const body = bodyRng(rng, child);
   for (let i = CORE_GENES; i < FORM_GENES; i++) {
     let gene = (body.chance(0.5) ? parentA[i] : parentB[i]) ?? 0.5;
-    if (body.chance(BODY_MUTATION_CHANCE)) {
+    if (body.chance(BODY_MUTATION_CHANCE * wild)) {
       gene += body.range(-BODY_MUTATION_STRENGTH, BODY_MUTATION_STRENGTH);
     }
     child[i] = clamp01(gene);
@@ -114,7 +116,7 @@ export function breed(parentA: Genome, parentB: Genome, rng: Rng): Genome {
   const vigor = vigorOf(parentA, parentB);
   child[GENE.longevity] = clamp01(child[GENE.longevity]! + vigor);
   inheritInside(child, parentA, parentB, vigor, body);
-  leap(child, body);
+  leap(child, body, wild);
   inheritRarity(child, parentA, parentB, body);
   mutateRarity(child, body);
   return child;
@@ -138,11 +140,11 @@ const BUD_MUTATION_STRENGTH = 0.14;
 const BUD_BODY_CHANCE = 0.32;
 const BUD_BODY_STRENGTH = 0.26;
 
-export function mutate(parent: Genome, rng: Rng): Genome {
+export function mutate(parent: Genome, rng: Rng, wild = 1): Genome {
   const child = new Float32Array(GENE_COUNT);
   for (let i = 0; i < CORE_GENES; i++) {
     let gene = parent[i] ?? 0.5;
-    if (rng.chance(COLOR_GENES.has(i) ? BUD_BODY_CHANCE : BUD_MUTATION_CHANCE)) {
+    if (rng.chance((COLOR_GENES.has(i) ? BUD_BODY_CHANCE : BUD_MUTATION_CHANCE) * wild)) {
       const strength = BUD_MUTATION_STRENGTH * leapOf(i);
       gene += rng.range(-strength, strength);
     }
@@ -151,13 +153,13 @@ export function mutate(parent: Genome, rng: Rng): Genome {
   const body = bodyRng(rng, child);
   for (let i = CORE_GENES; i < FORM_GENES; i++) {
     let gene = parent[i] ?? 0.5;
-    if (body.chance(BUD_BODY_CHANCE)) {
+    if (body.chance(BUD_BODY_CHANCE * wild)) {
       gene += body.range(-BUD_BODY_STRENGTH, BUD_BODY_STRENGTH);
     }
     child[i] = clamp01(gene);
   }
   inheritInside(child, parent, parent, 0, body);
-  leap(child, body);
+  leap(child, body, wild);
   copyRarity(child, parent, body);
   mutateRarity(child, body);
   return child;
